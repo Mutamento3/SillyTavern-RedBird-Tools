@@ -401,20 +401,26 @@ function paintRow(): void {
     row.setAttribute('role', 'status');
     row.innerHTML = '<i class="rbt-gen-bird fa-solid fa-crow" aria-hidden="true"></i><span></span>';
   }
-  // 酒馆随后才把玩家刚发的消息、AI 这一楼加进来，所以每次都确认小鸟还在最后
+  // 酒馆随后才把玩家刚发的消息、AI 这一楼加进来，所以每次都确认小鸟紧跟在最后一条消息后面。
+  // 不抢「最后一个」：别的插件也会往聊天最后放东西（贴底用的空元素、输入中提示），抢的话每秒互相挤一次
   const chat = document.getElementById('chat');
-  if (chat && chat.lastElementChild !== row) {
+  const msgs = chat?.querySelectorAll(':scope > .mes');
+  const lastMes = msgs?.[msgs.length - 1];
+  if (chat && (lastMes ? row.previousElementSibling !== lastMes : row.parentElement !== chat)) {
     // 本来就看着最底下的话，挪完也滚到底，不然它在输入框下面看不到
     const atBottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 160;
-    chat.append(row);
+    if (lastMes) lastMes.after(row); else chat.append(row);
     if (atBottom) chat.scrollTop = chat.scrollHeight;
   }
-  // 和上一条消息的正文左边对齐（电脑上正文在头像右边，手机上在最左边）。
-  // 每次都量：刚加进来的消息要等工具箱排完版（手机上头像挪到名字旁边），正文才到最终的位置
-  const msgs = chat?.querySelectorAll(':scope > .mes');
-  const last = msgs?.[msgs.length - 1]?.querySelector(':scope > .mes_block > .mes_text');
-  if (last) {
-    const pad = `${Math.max(0, Math.round(last.getBoundingClientRect().left - row.getBoundingClientRect().left))}px`;
+  // 小红鸟和输入框里第一个按钮（☰）上下对齐（两个图标中线对齐）：它离输入框最近，对齐输入框看着最正。
+  // 没有这个按钮时对齐输入框的左边。每次都量：窗口宽窄、手机电脑布局、换美化都会让输入框挪位置
+  const first = [...document.querySelectorAll<HTMLElement>('#leftSendForm > *')].find((e) => e.getClientRects().length);
+  const form = document.getElementById('send_form');
+  const bird = row.firstElementChild as HTMLElement;
+  const left = first ? (() => { const r = first.getBoundingClientRect(); return r.left + r.width / 2 - bird.getBoundingClientRect().width / 2; })()
+    : form?.getClientRects().length ? form.getBoundingClientRect().left : null;
+  if (left != null) {
+    const pad = `${Math.max(0, Math.round(left - row.getBoundingClientRect().left))}px`;
     if (row.style.paddingLeft !== pad) row.style.paddingLeft = pad;
   }
   if (row.dataset.s !== state) row.dataset.s = state;
@@ -448,10 +454,9 @@ export function lineParts(m: Any): { full: string; short: string }[] {
 
 const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
-function renderOne(id: number): void {
+function renderOne(id: number, el = document.querySelector(`#chat > .mes[mesid="${id}"]`)): void {
   // 最新一楼变了（写完、插件又花了钱、换了版本）：小红鸟那一行也跟着改
   if (id === (ctx().chat?.length ?? 0) - 1) paintRow();
-  const el = document.querySelector(`#chat > .mes[mesid="${id}"]`);
   const m = ctx().chat?.[id];
   if (!el || !m) return;
   const timer = el.querySelector('.mes_timer');
@@ -473,7 +478,7 @@ function renderOne(id: number): void {
 
 export function renderAll(): void {
   const t0 = performance.now();
-  for (const el of document.querySelectorAll('#chat > .mes[mesid]')) renderOne(Number(el.getAttribute('mesid')));
+  for (const el of document.querySelectorAll('#chat > .mes[mesid]')) renderOne(Number(el.getAttribute('mesid')), el);
   paintRow();
   slow('聊天里的用量', t0);
 }
@@ -526,9 +531,17 @@ export function installUsage(): void {
   for (const ev of [et.CHARACTER_MESSAGE_RENDERED, et.USER_MESSAGE_RENDERED, et.MESSAGE_SWIPED, et.MESSAGE_UPDATED, et.MESSAGE_EDITED]) {
     if (ev) es.on(ev, (id: unknown) => setTimeout(() => renderOne(Number(id)), 0));
   }
-  for (const ev of [et.CHAT_CHANGED, et.MORE_MESSAGES_LOADED, et.MESSAGE_DELETED]) {
-    if (ev) es.on(ev, () => setTimeout(renderAll, 50));
-  }
+  if (et.MESSAGE_DELETED) es.on(et.MESSAGE_DELETED, () => setTimeout(renderAll, 50));
+  // 输入框出现、变宽变窄（打开页面时输入框比聊天晚显示、窗口大小、手机电脑布局、换美化）：小红鸟重新对齐 ☰
+  const form = document.getElementById('send_form');
+  if (form) new ResizeObserver(() => { if (document.querySelector(`#chat > .${LIVE}`)) paintRow(); }).observe(form);
+  // 消息放进聊天时画上那一行：换聊天、「显示更多」，还有别的插件或 TT 把滚出去的楼层拿掉又放回来（不发事件）
+  const chatEl = document.getElementById('chat');
+  if (chatEl) new MutationObserver((list) => {
+    for (const r of list) for (const n of r.addedNodes) {
+      if (n instanceof Element && n.matches('.mes[mesid]')) renderOne(Number(n.getAttribute('mesid')), n);
+    }
+  }).observe(chatEl, { childList: true });
   // 在酒馆「用户设置」里改了这两个勾，这边也跟着重画
   window.jQuery?.(document).on('input', '#mesIDDisplayEnabled, #messageTimerEnabled, #messageTokensEnabled', () => setTimeout(() => { renderAll(); usageTick.value++; }, 0));
   setTimeout(renderAll, 500);

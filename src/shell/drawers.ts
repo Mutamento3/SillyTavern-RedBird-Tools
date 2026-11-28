@@ -5,9 +5,10 @@
  * 原则：每个时刻用户只关注一件事。打开面板就是要专心调它，所以给足空间，不和聊天挤在一起。
  * 开关一律通过点击酒馆自己的 .drawer-toggle 完成，所以酒馆的逻辑（互斥、钉住、动画）都保留。
  */
-import { signal } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import { titleBarElement } from '../ui/TitleBar';
 import { currentChatKey } from './recent';
+import { shellOn } from './Shell';
 
 export type DrawerKey =
   | 'preset' | 'api' | 'persona' | 'extensions' | 'settings' | 'backgrounds' | 'formatting'
@@ -259,6 +260,8 @@ function describe(holder: HTMLElement, toggle: HTMLElement): { label: string; ic
 
 let extSeq = 0;
 function scanExtDrawers(): void {
+  // 三栏界面关着时不碰别的插件的面板（不加标题栏、不起 id）
+  if (!shellOn.value) return;
   const host = document.getElementById('top-settings-holder');
   if (!host) return;
   const found: ExtDrawer[] = [];
@@ -320,7 +323,8 @@ function closeAllOpen(): void {
 
 function installExtDrawers(): void {
   extMo = new MutationObserver(syncOpenState);
-  scanExtDrawers();
+  // 打开三栏界面时找一遍（关着时 scanExtDrawers 什么都不做）
+  effect(() => { if (shellOn.value) scanExtDrawers(); });
   const host = document.getElementById('top-settings-holder');
   if (!host) return;
   // 插件常常在酒馆启动后才把按钮加进来，有变动就再找一遍

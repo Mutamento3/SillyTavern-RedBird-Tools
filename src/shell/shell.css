@@ -1867,7 +1867,7 @@ body.rbt-shell #create_button_label {
 body.rbt-shell #create_button_label::after { content: '创建角色'; font-family: var(--rbd-font, var(--mainFontFamily, sans-serif)); font-weight: 600; font-size: 14px; }
 
 /* 设置里开了「每条消息都能切换回复」时，手机上其他消息的箭头（酒馆放在两边、盖在正文上）藏掉；只有最后一条在下面那一行切换 */
-body.rbt-shell.rbt-compact .mes:not(.last_mes) > :is(.swipe_left, .swipeRightBlock) { display: none; }
+body.rbt-shell.rbt-compact.rbt-mes-layout .mes:not(.last_mes) > :is(.swipe_left, .swipeRightBlock) { display: none; }
 /* 编辑角色标题栏的 token 数：卡太大时和酒馆一样标黄 */
 body.rbt-shell .rbt-sheet-head .rbt-char-tokens.warn { color: #f0a43a; }
 

@@ -1278,15 +1278,15 @@ html.rbt-look:is(.rbt-look-light, .rbt-look-warm) .rbt-header-tabs .rbt-tabs but
 #rbt_settings .rbt-set-tip a { color: var(--rbd-accent, #0a84ff); text-decoration: none; }
 /* 酒馆助手开了「流式渲染」时，消息会复制一份到 .TH-streaming 里显示，原来的 .mes_text 藏起来。
    酒馆只给 .mes_text 写了行距、段距、对话和斜体的颜色，复制出来的那份全没了：对话不上色，字距一跳。照着酒馆自己的规则补上 */
-.TH-streaming { padding: 5px 0; font-weight: 500; line-height: calc(var(--mainFontSize) + .5rem); max-width: 100%; overflow-wrap: anywhere; }
-.TH-streaming p { margin: 0 0 10px; }
-.TH-streaming p:last-child { margin-bottom: 0; }
-.TH-streaming q { color: var(--SmartThemeQuoteColor); }
-.TH-streaming :is(i, em) { color: var(--SmartThemeEmColor); }
-.TH-streaming u { color: var(--SmartThemeUnderlineColor); }
-.TH-streaming q :is(i, em),
-.TH-streaming font[color] :is(em, i, u, q) { color: inherit; }
-.TH-streaming blockquote { border-left: 3px solid var(--SmartThemeQuoteColor); padding-left: 10px; background-color: var(--black30a); margin: 0; }
+:where(.TH-streaming) { padding: 5px 0; font-weight: 500; line-height: calc(var(--mainFontSize) + .5rem); max-width: 100%; overflow-wrap: anywhere; }
+:where(.TH-streaming) p { margin: 0 0 10px; }
+:where(.TH-streaming) p:last-child { margin-bottom: 0; }
+:where(.TH-streaming) q { color: var(--SmartThemeQuoteColor); }
+:where(.TH-streaming) :is(i, em) { color: var(--SmartThemeEmColor); }
+:where(.TH-streaming) u { color: var(--SmartThemeUnderlineColor); }
+:where(.TH-streaming) q :is(i, em),
+:where(.TH-streaming) font[color] :is(em, i, u, q) { color: inherit; }
+:where(.TH-streaming) blockquote { border-left: 3px solid var(--SmartThemeQuoteColor); padding-left: 10px; background-color: var(--black30a); margin: 0; }
 /* 工具箱收起的思考过程（tools/thinkFold.ts）。样式照酒馆自己的思考框：灰底小标题 + 左边一条竖线的正文。
    酒馆会给消息里的 class 加 custom- 前缀 */
 :is(.mes_text, .TH-streaming) details.custom-rbt-think { margin: 0 0 0.6em; }

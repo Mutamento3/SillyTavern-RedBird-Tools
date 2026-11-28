@@ -2,6 +2,7 @@
  * 三栏外壳：左栏「角色」列表的数据。全部读写酒馆自己的角色数据（置顶 = 酒馆的收藏，和标签一样与原版互通）。
  * 浏览/切换角色是"导航"，放在左栏；编辑角色是专注任务，用 overlay 打开酒馆原来的编辑页。
  */
+import { saveFiles } from '../st/saveFile';
 import { signal } from '@preact/signals';
 import { cleanPreview } from './recent';
 import { canSwitchChat, charaFileName, ctx, escHtml, loaded, openGroup, stModule, toast, type Any } from '../st/st';
@@ -243,20 +244,21 @@ function charOf(it: CharItem): Any | null {
   return it.kind === 'character' ? ctx().characters?.[Number(it.ref)] ?? null : null;
 }
 
-/** Download a character as PNG (card with picture) or JSON. */
-export async function exportCharacter(it: CharItem, format: 'png' | 'json' = 'png'): Promise<void> {
+/** A character as a PNG (card with picture) or JSON file, from ST's own export. Null (with a notice) when it fails. */
+async function cardFile(it: CharItem, format: 'png' | 'json'): Promise<File | null> {
   const ch = charOf(it);
-  if (!ch) return;
+  if (!ch) return null;
   const res = await fetch('/api/characters/export', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ format, avatar_url: ch.avatar }) });
-  if (!res.ok) { toast('error', `没能导出「${ch.name}」。请再试一次。（错误 ${res.status}）`); return; }
+  if (!res.ok) { toast('error', `没能导出「${ch.name}」。请再试一次。（错误 ${res.status}）`); return null; }
   const blob = await res.blob();
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = String(ch.avatar).replace(/\.png$/i, `.${format}`);
-  document.body.appendChild(a);
-  a.click();
-  URL.revokeObjectURL(a.href);
-  a.remove();
+  return new File([blob], String(ch.avatar).replace(/\.png$/i, `.${format}`), { type: blob.type });
+}
+
+/** Save these characters as files (one share sheet / download per batch, see saveFile.ts). */
+export async function exportCharacters(items: CharItem[], format: 'png' | 'json' = 'png'): Promise<void> {
+  const files: File[] = [];
+  for (const it of items) { const f = await cardFile(it, format); if (f) files.push(f); }
+  await saveFiles(files);
 }
 
 /** Make a copy of a character (ST names the copy itself). */

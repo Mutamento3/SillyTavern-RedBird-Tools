@@ -13,7 +13,7 @@ import './shell/shell.css';
 import './look/look.css';
 import { LOOK_COPY } from './ui/copy';
 import { installLongTaskLog, slow, withTimeout } from './st/perf';
-import { applyLook, lookOn, retireOldTheme, setLook, useBuiltInLook, watchStThemeSwitch, watchSurface } from './look/look';
+import { applyLook, lookOn, setLook, useBuiltInLook, watchStThemeSwitch, watchSurface } from './look/look';
 import { watchBackground } from './look/bgShade';
 import { installCardLook } from './look/cardLook';
 import { APP_NAME, ctx, preloadModules, reloadChatSafe, saveSettings, settings, toast } from './st/st';
@@ -242,7 +242,6 @@ function addSlashCommand(): void {
 async function init(): Promise<void> {
   installLongTaskLog();
   applyLook();
-  void retireOldTheme();
   watchStThemeSwitch();
   // 别人的主题底色是半透明的时候，三栏界面的底色垫一层实色（见 look.ts）
   watchSurface();

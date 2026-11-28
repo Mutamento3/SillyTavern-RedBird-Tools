@@ -298,35 +298,6 @@ export async function useStTheme(name: string): Promise<void> {
   themeTick.value++;
 }
 
-/**
- * 旧美化「RedBird Dark」已经被这套美化取代。它的样式存在酒馆设置的自定义 CSS 里，
- * 开着的旧页面保存设置时会把它写回去，所以在页面自己这里清掉。自定义 CSS 里可能还有用户自己加的东西，
- * 所以清之前先把整段备份到 data/<用户>/user/files；备份失败就不动。
- */
-export async function retireOldTheme(): Promise<void> {
-  const pu = ctx().powerUserSettings;
-  const css = String(pu?.custom_css ?? '');
-  if (!css.includes('RedBird Dark')) return;
-  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..+$/, '').replace('T', '-');
-  const file = `rbt-custom-css-backup-${stamp}.css`;
-  try {
-    const up = await fetch('/api/files/upload', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ name: file, data: toBase64(css) }) });
-    if (!up.ok) throw new Error(String(up.status));
-  } catch (e) {
-    console.warn('[RedBird] 旧美化的自定义 CSS 备份失败，先不清除', e);
-    return;
-  }
-  const $ = window.jQuery;
-  if ($ && $('#customCSS').length) $('#customCSS').val('').trigger('input');
-  else pu.custom_css = '';
-  if (pu.theme === 'RedBird Dark') {
-    pu.theme = 'Dark V 1.0';
-    if ($) { $('#themes').val('Dark V 1.0'); $('#themes option[value="RedBird Dark"]').remove(); }
-  }
-  ctx().saveSettingsDebounced();
-  toast('info', `旧美化 RedBird Dark 已换成${LOOK_NAME}。原来的自定义 CSS 备份在 data/你的用户名/user/files/${file}`, '美化', { timeOut: 10000 });
-}
-
 /** Whether the ST theme in use carries its own custom CSS (someone else's 美化). */
 export function stThemeHasCss(): boolean {
   const css = String(ctx().powerUserSettings?.custom_css ?? '');
@@ -394,13 +365,6 @@ export async function useBuiltInLook(id?: string): Promise<void> {
   }
   setLook(true);
   themeTick.value++;
-}
-
-function toBase64(text: string): string {
-  const bytes = new TextEncoder().encode(text);
-  let bin = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(bin);
 }
 
 /**

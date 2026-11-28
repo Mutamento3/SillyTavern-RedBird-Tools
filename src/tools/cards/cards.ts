@@ -6,6 +6,7 @@
  * Hand-filled data lives in extension_settings.redbird_tools (cards / regexOwners); the recommended
  * preset is the `preset` of the 换卡体检 profile, so switching cards can restore it.
  */
+import { saveFiles } from '../../st/saveFile';
 import { signal } from '@preact/signals';
 import { track } from '../../st/busy';
 import {
@@ -668,14 +669,7 @@ export function exportArchive(): void {
     cards: s.cards, profiles: s.profiles, regexOwners: s.regexOwners,
     presetInfo: s.presetInfo, pluginInfo: s.pluginInfo, worldSources: s.worldSources, themeInfo: s.themeInfo,
   };
-  const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `RedBird-角色档案-${new Date().toISOString().slice(0, 10)}.json`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  void saveFiles([new File([JSON.stringify(file, null, 2)], `RedBird-角色档案-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' })]);
 }
 
 export async function importArchive(text: string, mode: 'merge' | 'overwrite'): Promise<void> {

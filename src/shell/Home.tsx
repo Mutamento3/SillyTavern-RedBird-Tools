@@ -18,7 +18,7 @@ import {
   deleteCharacters,
   duplicateCharacter,
   editCharacter,
-  exportCharacter,
+  exportCharacters,
   setFavorite,
   listCharacters,
   openCharacter,
@@ -167,8 +167,8 @@ function CardMenu({ it, onClose }: { it: CharItem; onClose: () => void }) {
       <button type="button" role="menuitem" onClick={run(() => toggleFavorite(it))}><i class="fa-solid fa-thumbtack fa-fw" /> {it.fav ? '取消置顶' : '置顶'}</button>
       <button type="button" role="menuitem" onClick={run(() => editCharacter(it))}><i class="fa-solid fa-address-card fa-fw" /> 编辑角色</button>
       <button type="button" role="menuitem" onClick={run(() => openSaves(it))}><i class="fa-solid fa-clock-rotate-left fa-fw" /> 所有存档</button>
-      <button type="button" role="menuitem" onClick={run(() => exportCharacter(it, 'png'))}><i class="fa-solid fa-file-image fa-fw" /> 导出 PNG</button>
-      <button type="button" role="menuitem" onClick={run(() => exportCharacter(it, 'json'))}><i class="fa-solid fa-file-code fa-fw" /> 导出 JSON</button>
+      <button type="button" role="menuitem" onClick={run(() => exportCharacters([it], 'png'))}><i class="fa-solid fa-file-image fa-fw" /> 导出 PNG</button>
+      <button type="button" role="menuitem" onClick={run(() => exportCharacters([it], 'json'))}><i class="fa-solid fa-file-code fa-fw" /> 导出 JSON</button>
       <button type="button" role="menuitem" onClick={run(() => duplicateCharacter(it))}><i class="fa-solid fa-clone fa-fw" /> 复制一份</button>
       <button type="button" role="menuitem" class="danger" onClick={run(() => deleteCharacters([it]))}><i class="fa-solid fa-trash-can fa-fw" /> 删除…</button>
     </Menu>
@@ -283,7 +283,7 @@ function TagMenu({ picked, onClose }: { picked: CharItem[]; onClose: () => void 
 function ManageBar({ picked, total, onAll, onDone }: { picked: CharItem[]; total: number; onAll: () => void; onDone: () => void }) {
   const n = picked.length;
   const allFav = n > 0 && picked.every((x) => x.fav);
-  const exportAll = async () => { for (const it of picked) await exportCharacter(it, 'png'); };
+  const exportAll = () => exportCharacters(picked, 'png');
   const [tagsOpen, setTagsOpen] = useState(false);
   return (
     <div class="rbt-manage-bar" role="toolbar" aria-label="批量管理">
