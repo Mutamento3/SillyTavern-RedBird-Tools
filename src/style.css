@@ -737,9 +737,14 @@ body.rbt-resizing #sheld { transition: none !important; }
 .rbt-detail-actions .rbt-btn i { font-size: 10px; margin-left: 2px; }
 /* 「专用它的卡」：一行一张卡，右边 ⋯ */
 .rbt-cardrows { display: flex; flex-direction: column; }
-.rbt-cardrow { position: relative; display: flex; align-items: center; gap: var(--rbd-s-2); }
-.rbt-cardrow > .rbt-navrow { flex: 1; min-width: 0; width: auto; margin-right: 0; }
-.rbt-cardrow + .rbt-cardrow::before { content: ""; position: absolute; top: 0; left: var(--rbd-s-2); right: 0; border-top: 1px solid var(--hair); }
+/* 专用 / 关联的角色卡：头像、名字，右边「角色档案」「取消专用」两个按钮（整行不可点） */
+.rbt-cardrow { position: relative; display: flex; align-items: center; gap: var(--rbd-s-2); padding: var(--rbd-row-y) 0; }
+.rbt-cardrow > .rbt-navrow-img { margin-right: 2px; }
+.rbt-cardrow > .rbt-btn { flex: none; }
+/* 第三层按钮（DESIGN.md「按钮」）：只有字，没有底色和边框，悬停时才有底色。用在「取消专用」这种不常点、也不该抢眼的操作上 */
+:is(.rbt-panel, .rbt-scope) .rbt-btn.rbt-btn-quiet { background: transparent; border-color: transparent; box-shadow: none; color: var(--t2); }
+:is(.rbt-panel, .rbt-scope) .rbt-btn.rbt-btn-quiet:hover { background: var(--g2h); color: var(--t1); }
+.rbt-cardrow + .rbt-cardrow::before { content: ""; position: absolute; top: 0; left: 0; right: 0; border-top: 1px solid var(--hair); }
 /* 我的备注 */
 .rbt-notes { display: flex; flex-direction: column; gap: 6px; line-height: 1.6; }
 .rbt-notes-text { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -1100,6 +1105,15 @@ input.rbt-cb.rbt-cb[type='checkbox']:focus-visible { outline: 2px solid var(--rb
 .rbt-card-section-hint { margin: 2px 0 0; font-size: 12px; line-height: 1.45; color: var(--t3); }
 /* 卡片里的一组（美化库里的「红鸟适配美化」「其他美化」）：没有自己的底色，组和组之间一条细线 */
 .rbt-card-section.rbt-subsec { padding: 0; border-radius: 0; background: none; }
+/* 聊天工具箱和全局工具箱（以及其他整页）用同一套：卡片之间、卡片内边距都是 12px。
+   聊天工具箱是窄栏，面板边也用 12px，标题、标签和卡片的左边对成一条线。 */
+:is(.rbt-panel, .rbt-scope) { --rbd-card: var(--rbd-s-3); }
+.rbt-panel .rbt-dock-titlebar { padding-left: var(--rbd-s-3); }
+.rbt-panel .rbt-header-tabs { padding-left: var(--rbd-s-3); padding-right: var(--rbd-s-3); }
+.rbt-panel .rbt-body { padding: var(--rbd-s-3) var(--rbd-s-3) var(--rbd-s-5); }
+:is(.rbt-panel, .rbt-scope) .rbt-page { gap: var(--rbd-s-3); }
+:is(.rbt-panel, .rbt-scope) .rbt-card-section:not(.rbt-subsec) { padding: var(--rbd-card); }
+:is(.rbt-panel, .rbt-scope) .rbt-attn { padding: var(--rbd-s-3); }
 /* 从别处点进来要看的那一块：闪一下强调色的框 */
 .rbt-flash { animation: rbt-flash 1.8s ease-out; }
 @keyframes rbt-flash { 0%, 35% { box-shadow: 0 0 0 2px var(--rbd-accent, #0a84ff); } 100% { box-shadow: 0 0 0 2px transparent; } }
@@ -1374,12 +1388,16 @@ html.rbt-look:is(.rbt-look-light, .rbt-look-warm) .rbt-header-tabs .rbt-tabs but
 /* 文件夹之间、文件夹和下面散着的那几行之间，和行与行之间一样的细线 */
 .rbt-folder + .rbt-folder, :is(.rbt-navrow, .rbt-pickrow) + .rbt-folder { border-top: 1px solid var(--hair); }
 .rbt-folder + :is(.rbt-navrow, .rbt-pickrow)::before { content: ""; position: absolute; top: 0; left: var(--rbd-s-2); right: var(--rbd-s-2); border-top: 1px solid var(--hair); }
-/* 「名字相近」：平时一行小字 */
+/* 「名字相近」：列表最上面的一行小字。放在卡片里，没有底色，和下面各行的名字左对齐 */
 .rbt-series-tip {
-  display: flex; align-items: center; gap: var(--rbd-s-2); width: 100%; min-height: 36px; padding: 0 var(--rbd-s-3);
-  border: 0; border-radius: var(--rbd-r-m, 12px); background: var(--rbd-bg2, rgba(255, 255, 255, 0.04));
+  display: flex; align-items: center; gap: var(--rbd-s-2); width: 100%; min-height: 36px; padding: 0;
+  border: 0; background: none;
   color: var(--rbd-text2, var(--t2)); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer;
 }
+.rbt-series-tip:hover { color: var(--t1); }
+.rbt-series-tip-row { display: flex; align-items: center; gap: var(--rbd-s-2); }
+.rbt-series-tip-row > .rbt-series-tip { flex: 1; min-width: 0; width: auto; }
+.rbt-series-tip-row > .rbt-btn { flex: none; }
 .rbt-series-tip > i { color: #f0a43a; }
 .rbt-series-tip-go { margin-left: auto; color: var(--rbd-accent, #0a84ff); white-space: nowrap; }
 .rbt-series-tip-go i { font-size: 10px; }
@@ -1700,8 +1718,15 @@ html.rbt-look:is(.rbt-look-light, .rbt-look-warm) .rbt-header-tabs .rbt-tabs but
   border-radius: 16px 16px 0 0; border: 0; padding-bottom: calc(8px + env(safe-area-inset-bottom));
 }
 .rbt-menu-portal .rbt-menu-title { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 6px 16px; font-size: 15px; font-weight: 600; color: var(--t1); }
-/* 手机：角色档案里的按钮至少 36px 高，好点 */
-@media (max-width: 1000px) { .rbt-card-page .rbt-btn-small { min-height: 36px; } }
+/* 小按钮和只有图标的按钮（铅笔、⋯）：聊天工具箱、全局工具箱一样，都是 26px 高（字上下 4px）。
+   手机上看起来一样矮，能点的范围用一层透明的 ::after 往外撑 5px，还是 36px 高，好点 */
+:is(.rbt-panel, .rbt-scope) .rbt-iconbtn { width: 26px; height: 26px; }
+@media (max-width: 1000px) {
+  :is(.rbt-panel, .rbt-scope) .rbt-btn-small { min-height: 26px; position: relative; }
+  :is(.rbt-panel, .rbt-scope) .rbt-btn-small::after { content: ''; position: absolute; inset: -5px 0; }
+  :is(.rbt-panel, .rbt-scope) .rbt-iconbtn { width: 26px; height: 26px; position: relative; }
+  :is(.rbt-panel, .rbt-scope) .rbt-iconbtn::after { content: ''; position: absolute; inset: -5px; }
+}
 .rbt-group-head { display: flex; align-items: baseline; gap: 8px; margin-top: var(--rbd-s-3); padding: 4px 0 2px; font-size: 13px; font-weight: 600; color: var(--t2); }
 .rbt-group-head:first-child { margin-top: 0; }
 .rbt-group-head small { font-weight: 400; color: var(--t3); font-size: 12px; }

@@ -131,6 +131,7 @@ function goHome(): void {
 /** Only offered inside a chat: a new save for the current character / group (ST asks to confirm). */
 /** 手机顶栏：现在用的人设的头像，点了打开人设面板（和电脑状态栏里的人设一样）。 */
 function PersonaButton() {
+  void personaTick.value; // 酒馆换了人设（人设面板里换、换聊天时自动换）就重画
   const p = personaStatus();
   if (!p.avatar) return null;
   return (

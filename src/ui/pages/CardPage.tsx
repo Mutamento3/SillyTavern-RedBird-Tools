@@ -207,13 +207,13 @@ function LookSetupSection({ info }: { info: CardInfo }) {
     ...names.map((n) => ({ key: n, title: n, selected: own === n, onPick: () => pick(n) })),
   ];
   return (
-    <FoldSection title="美化" summary={shown} defaultOpen action={<PanelBtn label="查看全部美化" onClick={goAll} />}>
+    <FoldSection title="美化" summary={shown} defaultOpen action={<PanelBtn label="美化库" onClick={goAll} />}>
       <PickRow k="美化" value={shown} pill={<Pill kind={own ? 'card' : 'global'} img={thumbnailUrl(info.avatar)} />} open={open} onToggle={() => setOpen(!open)} onClose={() => setOpen(false)}
         top={<MenuOpt title="全局" sub={`和其他卡一样：${global}`} selected={!own} onPick={() => pick(null)} />}
         head={`${info.name}专用`} options={options}
         bottom={<>
           {shownTheme && <MenuFoot inside label={`「${shownTheme}」的详情`} onClick={() => { setOpen(false); openGlobal('looks'); openDetail({ kind: 'theme', name: shownTheme }, GLOBAL_TAB_LABELS.looks); }} />}
-          <MenuFoot label="查看全部美化" onClick={() => { setOpen(false); goAll(); }} />
+          <MenuFoot label="美化库" onClick={() => { setOpen(false); goAll(); }} />
         </>} />
       {info.isCurrent && ctx().getCurrentChatId?.() && <ChatBgRow />}
     </FoldSection>

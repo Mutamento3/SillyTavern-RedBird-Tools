@@ -7,8 +7,8 @@
   "css": "dist/style.css",
   "generate_interceptor": "rbtThinkInterceptor",
   "author": "RedBird",
-  "version": "0.6.46",
+  "version": "0.6.47",
   "auto_update": true,
   "homePage": "https://github.com/RebBirdTD/SillyTavern-RedBird-Tools",
-  "rbt_whats_new": "变量页马上显示 AI 改过的值；角色档案的「背景」能一键用卡图或上传图片；用红鸟适配美化时，弹出提示不再看不清。"
+  "rbt_whats_new": "手机顶栏的人设跟着你在酒馆里换的人设变；人设页加了「高级设置 ↗」和描述的 Token 数；「名字相近」的提醒可以一键忽略；两个工具箱的卡片和按钮更紧凑。"
 }

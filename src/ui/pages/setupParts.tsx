@@ -388,6 +388,8 @@ export function PersonaSetupSection({ info }: { info: CardInfo }) {
     } catch (e) { toast('error', `没能复制人设。请再试一次。（${(e as Error).message}）`); }
   };
   const newFor = (d: Detail) => { close(); openGlobal('personas'); openDetail(d, GLOBAL_TAB_LABELS.personas); };
+  // 编辑现在这个人设：打开全局工具箱里它的页面（不用先换成正在用的；不常用的设置在那页的「高级设置 ↗」里）
+  const edit = () => { close(); if (cur) newFor({ kind: 'persona', id: cur }); else openDrawer('persona'); };
   const chatScope = live && scope === 'chat';
   const makeDefault = (id: string) => {
     close();
@@ -402,7 +404,7 @@ export function PersonaSetupSection({ info }: { info: CardInfo }) {
     });
   };
   return (
-    <FoldSection title="用户人设" summary={cur ? personaLabel(cur) : '没有人设'} defaultOpen action={<PanelBtn label="人设设置" onClick={() => openDrawer('persona')} />}>
+    <FoldSection title="用户人设" summary={cur ? personaLabel(cur) : '没有人设'} defaultOpen action={<PanelBtn label="编辑人设" onClick={edit} />}>
       <PickRow k="人设" value={cur ? personaName(cur) : '没有人设'} sub={cur ? personaTitle(cur) || undefined : undefined} lead={cur ? personaThumb(cur) : undefined}
         pill={<Pill kind={kind} img={thumbnailUrl(info.avatar)} />} open={open === 'p'} onToggle={openMenu} onClose={close}
         above={live && <div class="rbt-menu-scope">
@@ -428,7 +430,7 @@ export function PersonaSetupSection({ info }: { info: CardInfo }) {
             ? <MenuAct icon="fa-plus" title="给本存档新建人设" onPick={() => newFor({ kind: 'persona-new', forChat: chatId })} />
             : <MenuAct icon="fa-plus" title={`给「${info.name}」新建人设`} onPick={() => newFor({ kind: 'persona-new', forCard: info.avatar })} />}
           {cur && <MenuAct icon="fa-copy" title={chatScope ? `复制「${personaName(cur)}」给本存档用` : `复制「${personaName(cur)}」给「${info.name}」用`} sub={`在原来的基础上改，不影响「${personaName(cur)}」`} onPick={() => { void copyFor(cur, chatScope ? 'chat' : 'card'); }} />}
-          <MenuFoot label="人设设置" onClick={() => { close(); openDrawer('persona'); }} />
+          <MenuFoot label="编辑人设" onClick={edit} />
         </>} />
       {locked && <div class="rbt-pick-hint">只有这段聊天用「{personaName(locked)}」。{cardLevel ? `这张卡的其他聊天用「${personaName(cardLevel)}」。` : ''}</div>}
     </FoldSection>

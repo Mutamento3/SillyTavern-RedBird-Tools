@@ -9,7 +9,7 @@
  */
 import { signal } from '@preact/signals';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { askText, confirmText, ctx, currentCharacter, loaded, saveSettings, settings, toast } from '../../st/st';
+import { APP_NAME, askText, confirmText, ctx, currentCharacter, loaded, saveSettings, settings, toast } from '../../st/st';
 import { createPersona, currentPersona, deletePersona, lockChatPersona, personaCards, personaDesc, personaIds, personaImage, personaLabel, personaName, personaThumb, personaTitle, pickAvatar, renamePersona, setPersonaAvatar, setPersonaDesc, setPersonaTitle, type PickedAvatar } from '../../st/personas';
 import {
   allCharacters,
@@ -40,7 +40,7 @@ import { openBookInEditor } from '../../shell/worldNote';
 import { Empty, NavRow, CheckRow, Tag, Toggle } from '../common';
 import { attachBook, detachBook, globalValue, setCardItem, setGlobal, trueGlobalWorlds } from '../../tools/env/setup';
 import { currentModel, modelLabel, modelsApply, presetBindsConnection, presetConnection, SOURCE_LABEL, stModelList, type ModelChoice } from '../../tools/model';
-import { currentDetail, detailStack, GLOBAL_TAB_ICONS, GLOBAL_TAB_LABELS, GLOBAL_TABS, globalTab, goBack, openDetail, setGlobalTab, type GlobalTab } from '../views';
+import { currentDetail, detailStack, GLOBAL_TAB_ICONS, GLOBAL_TAB_LABELS, GLOBAL_TABS, globalTab, goBack, openDetail, setGlobalTab, VIEW_LABELS, type GlobalTab } from '../views';
 import { installPlugin } from '../../tools/importer';
 import { importOpen, openImport } from '../ImportDialog';
 import { CardPage } from './CardPage';
@@ -124,18 +124,28 @@ function SeriesSuggestions({ kind, names }: { kind: SourceKind; names: string[] 
   const no = settings().seriesNoSuggest?.[kind] ?? [];
   const list = suggestSeries(kind, names).filter((g) => !no.includes(g.series));
   if (!list.length) return null;
-  const dismiss = (series: string) => {
+  const setNo = (next: string[]) => {
     const s = settings();
     s.seriesNoSuggest ??= {};
-    s.seriesNoSuggest[kind] = [...new Set([...(s.seriesNoSuggest[kind] ?? []), series])];
+    s.seriesNoSuggest[kind] = next;
     saveSettings();
     bump((n) => n + 1);
   };
+  const dismiss = (series: string) => setNo([...new Set([...no, series])]);
+  // 收起时的「忽略」：这一次提醒的几组一起忽略，8 秒内可以撤销（之后没有地方能找回来）
+  const dismissAll = () => {
+    const before = no;
+    setNo([...new Set([...no, ...list.map((g) => g.series)])]);
+    toast('success', `已忽略 ${list.length} 组名字相近的提醒。点这里撤销。`, APP_NAME, { timeOut: 8000, onclick: () => setNo(before) });
+  };
   if (!open) {
     return (
-      <button type="button" class="rbt-series-tip" onClick={() => setOpen(true)}>
-        <i class="fa-solid fa-lightbulb" /> 有 {list.length} 组名字相近，可以各放进一个文件夹 <span class="rbt-series-tip-go">查看 <i class="fa-solid fa-chevron-down" /></span>
-      </button>
+      <div class="rbt-series-tip-row">
+        <button type="button" class="rbt-series-tip" onClick={() => setOpen(true)}>
+          <i class="fa-solid fa-lightbulb" /> 有 {list.length} 组名字相近，可以各放进一个文件夹 <span class="rbt-series-tip-go">查看 <i class="fa-solid fa-chevron-down" /></span>
+        </button>
+        <button type="button" class="rbt-btn rbt-btn-small rbt-btn-quiet" onClick={dismissAll}>忽略</button>
+      </div>
     );
   }
   return (
@@ -374,8 +384,10 @@ function BoundCards({ title, hint, cards, back, empty, onAdd, onRemove, removeTe
             const why = fixed?.(c.avatar);
             return (
               <div key={c.avatar} class="rbt-cardrow">
-                <NavRow img={thumbnailUrl(c.avatar)} title={c.name} sub={why ?? note} onClick={() => openDetail({ kind: 'card', avatar: c.avatar }, back)} />
-                {!why && <MoreMenu title={c.name} items={[{ icon: 'fa-xmark', text: removeText, onClick: () => { void onRemove(c); } }]} />}
+                <img class="rbt-navrow-img" src={thumbnailUrl(c.avatar)} alt="" loading="lazy" />
+                <span class="rbt-navrow-main"><span class="rbt-navrow-title">{c.name}</span>{(why ?? note) && <span class="rbt-navrow-sub">{why ?? note}</span>}</span>
+                <button type="button" class="rbt-btn rbt-btn-small" onClick={() => openDetail({ kind: 'card', avatar: c.avatar }, back)}>{VIEW_LABELS.card} <i class="fa-solid fa-chevron-right" aria-hidden="true" /></button>
+                {!why && <button type="button" class="rbt-btn rbt-btn-small rbt-btn-quiet" onClick={() => { void onRemove(c); }}>{removeText}</button>}
               </div>
             );
           })}
@@ -577,6 +589,7 @@ function PersonaDetail({ id }: { id: string }) {
   const [desc, setDesc] = useState(personaDesc(id));
   const [title, setTitle] = useState(personaTitle(id));
   const [busy, setBusy] = useState(false);
+  const tokens = useTokenCount(desc);
   if (pu.personas?.[id] === undefined) return <div class="rbt-warn">找不到这个人设，可能被删除了。</div>;
   const cards = personaCards(id);
   const isDef = String(pu.default_persona ?? '') === id;
@@ -591,10 +604,11 @@ function PersonaDetail({ id }: { id: string }) {
     toast('success', `已复制成「${to}」。`);
     openDetail({ kind: 'persona', id: nid }, personaName(id));
   });
-  // 酒馆的人设面板只能改正在用的人设：不是正在用的，先问要不要换过去
-  const more = async () => {
+  // 不常用的设置（描述放在哪一段、人设世界书、改名后同步旧消息）留在酒馆的人设面板里。
+  // 酒馆只能改正在用的人设：不是正在用的，先问要不要换过去
+  const advanced = async () => {
     if (!isNow) {
-      if (!(await confirmText('切换人设并打开设置？', `酒馆只能编辑当前人设。继续会切换到「${personaName(id)}」。`, '切换并打开'))) return;
+      if (!(await confirmText('切换人设并打开高级设置？', `酒馆只能编辑当前人设。继续会切换到「${personaName(id)}」。`, '切换并打开'))) return;
       await loaded.personas?.setUserAvatar?.(id);
       personaTick.value++;
     }
@@ -608,7 +622,7 @@ function PersonaDetail({ id }: { id: string }) {
         actions={<>
           {!isDef && <button type="button" class="rbt-btn rbt-btn-primary rbt-btn-small" disabled={busy} onClick={() => void run(() => setGlobalPersona(id))}>设为全局人设</button>}
           <button type="button" class="rbt-btn rbt-btn-small" disabled={busy} onClick={() => void copy()}><i class="fa-regular fa-copy" aria-hidden="true" /> 复制一份</button>
-          <button type="button" class="rbt-btn rbt-btn-small" title="插入位置、绑定世界书在这里改" onClick={() => void more()}>编辑人设 <i class="fa-solid fa-arrow-up-right-from-square" /></button>
+          <button type="button" class="rbt-btn rbt-btn-small" onClick={() => void advanced()}>高级设置 <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" /></button>
         </>} />
       <Section title="头像和资料">
         <div class="rbt-persona-av">
@@ -628,7 +642,7 @@ function PersonaDetail({ id }: { id: string }) {
             onBlur={(e) => { const v = (e.currentTarget as HTMLInputElement).value.trim(); setTitle(v); void run(() => setPersonaTitle(id, v)); }} />
         </label>
         <label class="rbt-field">
-          <span class="rbt-field-head"><span class="rbt-field-label">描述</span><small class="rbt-field-hint">发给 AI。</small></span>
+          <span class="rbt-field-head"><span class="rbt-field-label">描述</span><small class="rbt-field-hint">{tokens === null ? '发给 AI。' : `发给 AI · 约 ${tokens} Token`}</small></span>
           <textarea class="text_pole" rows={6} placeholder="简述人设的身份或背景。" value={desc} onInput={(e) => { const v = (e.currentTarget as HTMLTextAreaElement).value; setDesc(v); setPersonaDesc(id, v); }} />
         </label>
       </Section>
@@ -637,6 +651,17 @@ function PersonaDetail({ id }: { id: string }) {
       <button type="button" class="rbt-btn rbt-btn-small rbt-btn-danger rbt-delete-one" disabled={busy} onClick={async () => { if (await deletePersona(id, () => { personaTick.value++; })) { personaTick.value++; goBack(); } }}>删除人设</button>
     </div>
   );
+}
+
+/** 描述大约多少 Token：停止输入半秒后再算（和酒馆人设面板一样用酒馆的分词器）。还没算出来是 null。 */
+function useTokenCount(text: string): number | null {
+  const [n, setN] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    const t = setTimeout(() => { void Promise.resolve(ctx().getTokenCountAsync?.(text)).then((v) => { if (live && typeof v === 'number') setN(v); }).catch(() => {}); }, 500);
+    return () => { live = false; clearTimeout(t); };
+  }, [text]);
+  return n;
 }
 
 /** 新建人设：头像、名字、描述。从某张卡点进来的（forCard），建好就给这张卡用；从某段聊天点进来的（forChat），建好就锁定在这段聊天上。 */
