@@ -7,8 +7,8 @@
   "css": "dist/style.css",
   "generate_interceptor": "rbtThinkInterceptor",
   "author": "RedBird",
-  "version": "0.6.45",
+  "version": "0.6.46",
   "auto_update": true,
   "homePage": "https://github.com/RebBirdTD/SillyTavern-RedBird-Tools",
-  "rbt_whats_new": "手机上用别的美化时，消息按美化原样显示；iPhone 导出改成弹分享菜单；小红鸟和输入框的 ☰ 对齐。"
+  "rbt_whats_new": "变量页马上显示 AI 改过的值；角色档案的「背景」能一键用卡图或上传图片；用红鸟适配美化时，弹出提示不再看不清。"
 }

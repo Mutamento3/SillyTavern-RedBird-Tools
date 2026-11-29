@@ -12,7 +12,7 @@ import { panelOpen } from '../ui/Panel';
 import { chatTick } from './Shell';
 import { openDrawers } from './drawers';
 import { sourcesTick } from '../tools/sources';
-import { cardGroup, setGroupAllowed } from '../tools/scripts/th';
+import { cardGroup, setGroupAllowed, thTick } from '../tools/scripts/th';
 
 /** Bumped after actions so the panel re-reads ST state. */
 export const statusTick = signal(0);
@@ -21,13 +21,20 @@ export type Level = 'ok' | 'warn' | 'info';
 export interface Line { level: Level; text: string; detail?: string; action?: { label: string; run: () => void | Promise<void> }; edit?: () => void }
 interface Section { title: string; lines: Line[] }
 
-function hasMvu(char: Any): boolean {
-  const ext = char.data?.extensions ?? {};
-  try {
-    return /MagVarUpdate/i.test(JSON.stringify(ext.tavern_helper ?? ext.TavernHelper_scripts ?? ''));
-  } catch {
-    return false;
-  }
+/**
+ * 这张卡带的 MVU 脚本在不在跑：卡的脚本允许运行、所在文件夹开着、脚本自己开着，三样都要。
+ * 卡里没有 MVU 脚本时是 null。
+ */
+function mvuState(avatar: string): { running: boolean; why: string } | null {
+  const g = cardGroup(avatar);
+  if (!g) return null;
+  const found = g.nodes.flatMap((n) => (n.type === 'folder' ? n.scripts.map((s) => ({ s, folderOn: n.enabled })) : [{ s: n, folderOn: true }]))
+    .filter(({ s }) => /MagVarUpdate/i.test(s.content));
+  if (!found.length) return null;
+  if (!g.allowed) return { running: false, why: '因为角色脚本未启用' };
+  if (found.some(({ s, folderOn }) => folderOn && s.enabled)) return { running: true, why: '随角色脚本一起运行' };
+  const { s, folderOn } = found[0];
+  return { running: false, why: folderOn ? `因为脚本「${s.name}」已关闭` : `因为脚本「${s.name}」所在的文件夹已关闭` };
 }
 
 /**
@@ -36,7 +43,8 @@ function hasMvu(char: Any): boolean {
  */
 let genN = 0;
 // 档案、绑定改了（archiveVersion）也要重算：不然在角色表里解绑后，「需要注意」还显示旧的
-const envGen = computed(() => { void chatTick.value; void statusTick.value; void sourcesTick.value; void openDrawers.value; void archiveVersion.value; return ++genN; });
+// 在工具箱里开关脚本（thTick）也算：MVU 那一行看的是脚本开没开
+const envGen = computed(() => { void chatTick.value; void statusTick.value; void sourcesTick.value; void openDrawers.value; void archiveVersion.value; void thTick.value; return ++genN; });
 
 function cached<T>(fn: (char: Any) => T): (char: Any) => T {
   let last: { gen: number; avatar: string; val: T } | null = null;
@@ -113,7 +121,8 @@ function buildSectionsNow(char: Any): { sections: Section[]; issues: number } {
       ? { level: 'ok', text: `酒馆助手角色脚本 ${info.scripts.total} 个已启用`, detail: info.scripts.names.slice(0, 4).join('、') }
       : { level: 'warn', text: '这张卡的脚本还没允许运行', detail: `${info.scripts.total} 个`,
         action: { label: '允许运行', run: async () => { const g = cardGroup(info.avatar); if (g) await setGroupAllowed(g, true); bump(); } } });
-    if (hasMvu(char)) sc.push({ level: info.scripts.enabled ? 'ok' : 'warn', text: info.scripts.enabled ? 'MVU 变量正常更新' : 'MVU 变量不会更新', detail: info.scripts.enabled ? '随角色脚本一起运行' : '因为角色脚本未启用' });
+    const mvu = mvuState(info.avatar);
+    if (mvu) sc.push({ level: mvu.running ? 'ok' : 'warn', text: mvu.running ? 'MVU 变量正常更新' : 'MVU 变量不会更新', detail: mvu.why });
   } else sc.push({ level: 'info', text: '这张卡没有酒馆助手脚本' });
   sections.push({ title: '脚本', lines: sc });
 

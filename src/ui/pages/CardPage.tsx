@@ -4,10 +4,10 @@
  * 规则见 dev/角色档案重做-spec.md；本卡专用的读写在 tools/env/setup.ts。
  */
 import { LOOK_NAME } from '../copy';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { APP_NAME, confirmBox, confirmText, ctx, currentCharacter, loaded, toast } from '../../st/st';
 import { panelOpen } from '../Panel';
-import { bgFiles, currentChatBg, CUSTOM_BG, AVATAR_BG, loadBgFiles, lockedFile, setChatBg } from '../../look/chatBg';
+import { bgFiles, chatUploads, currentChatBg, CUSTOM_BG, AVATAR_BG, loadBgFiles, lockedFile, setChatBg, uploadChatBg } from '../../look/chatBg';
 import { apiLabel, archiveTarget, archiveVersion, cardInfo, checkWorld, ensureFullCharacter, findChar, importCardWorld, presetApi, setCardTheme, thumbnailUrl, updateCardBook, worldNames, type CardInfo } from '../../tools/cards/cards';
 import { globalValue, liveValue, overriddenKeys, profileOf, regexName, revertCard } from '../../tools/env/setup';
 import { modelLabel, sameModel, type ModelChoice } from '../../tools/model';
@@ -18,7 +18,7 @@ import { countScripts, currentGroups, thInstalled, thTick, cardGroup } from '../
 import { AllowRow, NodeRows } from './ScriptsPage';
 import { EditButton, openRegexManager, openScriptManager } from './GlobalPage';
 import { bindPersona, boundPersonas, CardHeader, DiffList, ExtSection, openWorldInST, personaTick, SourceSection, unbindPersona, withCardOpen } from './parts';
-import { FoldSection, UseRow, MenuFoot, MenuOpt, PanelBtn, PickRow, Pill, PersonaSetupSection, PresetModelSection, RegexSetupSection, WorldSetupSection, type Opt } from './setupParts';
+import { FoldSection, UseRow, MenuAct, MenuFoot, MenuOpt, PanelBtn, PickRow, Pill, PersonaSetupSection, PresetModelSection, RegexSetupSection, WorldSetupSection, type Opt } from './setupParts';
 import { currentStTheme, loadThemes, lookOn, LOOKS, stThemes, themesLoading } from '../../look/look';
 import { appliedCardTheme, cardLookTick, cardThemeOf, globalLookLabel, lookLabel, RBT_LOOK } from '../../look/cardLook';
 import { GLOBAL_TAB_LABELS, openDetail, openGlobal } from '../views';
@@ -207,7 +207,7 @@ function LookSetupSection({ info }: { info: CardInfo }) {
     ...names.map((n) => ({ key: n, title: n, selected: own === n, onPick: () => pick(n) })),
   ];
   return (
-    <FoldSection title="美化" summary={shown} action={<PanelBtn label="查看全部美化" onClick={goAll} />}>
+    <FoldSection title="美化" summary={shown} defaultOpen action={<PanelBtn label="查看全部美化" onClick={goAll} />}>
       <PickRow k="美化" value={shown} pill={<Pill kind={own ? 'card' : 'global'} img={thumbnailUrl(info.avatar)} />} open={open} onToggle={() => setOpen(!open)} onClose={() => setOpen(false)}
         top={<MenuOpt title="全局" sub={`和其他卡一样：${global}`} selected={!own} onPick={() => pick(null)} />}
         head={`${info.name}专用`} options={options}
@@ -220,29 +220,65 @@ function LookSetupSection({ info }: { info: CardInfo }) {
   );
 }
 
-/** 这个存档的背景（酒馆的「锁定到这个聊天」）：选一张只给这个存档用，「跟着全局背景」就解开。 */
+/** 上传的图的文件名里带着时间（卡名_2026-11-28@14h05m12s）：写成「上传的图 11/28 14:05」 */
+function uploadTitle(path: string): string {
+  const m = path.match(/(\d{4})-(\d{1,2})-(\d{1,2})@(\d{1,2})h(\d{1,2})m/);
+  return m ? `上传的图 ${Number(m[2])}/${Number(m[3])} ${m[4].padStart(2, '0')}:${m[5].padStart(2, '0')}` : '上传的图';
+}
+
+/**
+ * 这个存档的背景（酒馆的「锁定到这个聊天」）：选一张只给这个存档用，「跟着全局背景」就解开。
+ * 菜单里每张带缩略图，最上面能「上传图片…」（只给这个存档用）。下面一个「用卡图」按钮，一点就换上。
+ */
 function ChatBgRow() {
   const bg = currentChatBg();
   const locked = lockedFile();
   const files = bgFiles.value;
+  const uploads = chatUploads();
   useEffect(() => { void loadBgFiles(); }, []);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const name = (f: string) => f.replace(/\.[^.]+$/, '');
-  const label = locked === AVATAR_BG ? '用卡图' : locked === CUSTOM_BG ? '这个存档自己上传的图' : locked ? name(locked) : '跟着全局背景';
+  const isUpload = locked.startsWith('user/images/');
+  const label = locked === AVATAR_BG ? '用卡图' : locked === CUSTOM_BG || isUpload ? '这个存档自己上传的图' : locked ? name(locked) : '跟着全局背景';
   const pick = async (v: string | null) => { setOpen(false); setBusy(true); try { await setChatBg(v); } finally { setBusy(false); } };
-  const opt = (v: string, t: string): Opt => ({ key: v, title: t, selected: locked === v, onPick: () => { void pick(v); } });
-  const hasAvatar = String(currentCharacter()?.avatar ?? 'none') !== 'none';
+  const opt = (v: string, t: string, lead?: string): Opt => ({ key: v, title: t, lead, wideLead: true, selected: locked === v, onPick: () => { void pick(v); } });
+  const avatar = String(currentCharacter()?.avatar ?? 'none');
+  const hasAvatar = avatar !== 'none';
+  const bgThumb = (f: string) => ctx().getThumbnailUrl?.('bg', f) ?? `backgrounds/${encodeURIComponent(f)}`;
   const options: Opt[] = [
-    ...(hasAvatar ? [opt(AVATAR_BG, '用卡图')] : []),
+    ...(hasAvatar ? [opt(AVATAR_BG, '用卡图', thumbnailUrl(avatar))] : []),
+    ...uploads.map((p) => opt(p, uploadTitle(p), p)),
+    ...(isUpload && !uploads.includes(locked) ? [opt(locked, '这个存档自己上传的图', locked)] : []),
     ...(locked === CUSTOM_BG ? [opt(CUSTOM_BG, '这个存档自己上传的图')] : []),
-    ...(locked && locked !== CUSTOM_BG && locked !== AVATAR_BG && !files.includes(locked) ? [opt(locked, name(locked))] : []),
-    ...files.map((f) => opt(f, name(f))),
+    ...(locked && locked !== CUSTOM_BG && locked !== AVATAR_BG && !isUpload && !files.includes(locked) ? [opt(locked, name(locked))] : []),
+    ...files.map((f) => opt(f, name(f), bgThumb(f))),
   ];
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    setOpen(false);
+    setBusy(true);
+    try { await uploadChatBg(file); } catch (e) { toast('error', `没能上传背景。请再试一次。（${(e as Error).message}）`); } finally { setBusy(false); }
+  };
   return (
-    <PickRow k="背景" value={label} pill={<Pill kind={locked ? 'chat' : 'global'} />} thumb={bg.thumb || undefined} disabled={busy} open={open} onToggle={() => setOpen(!open)} onClose={() => setOpen(false)}
-      top={<MenuOpt title="跟着全局背景" selected={!locked} onPick={() => { void pick(null); }} />}
-      head="只给这个存档用" options={options} />
+    <div class="rbt-bg-row">
+      <PickRow k="背景" value={label} pill={<Pill kind={locked ? 'chat' : 'global'} />} thumb={bg.thumb || undefined} busy={busy} open={open} onToggle={() => setOpen(!open)} onClose={() => setOpen(false)}
+        top={<>
+          <MenuOpt title="跟着全局背景" selected={!locked} onPick={() => { void pick(null); }} />
+          {/* 背景库可能有几十张，放最上面不用往下翻 */}
+          <MenuAct icon="fa-upload" title="上传图片…" onPick={() => fileRef.current?.click()} />
+        </>}
+        head="只给这个存档用" options={options} />
+      {hasAvatar && locked !== AVATAR_BG && (
+        <div class="rbt-bg-quick">
+          <button type="button" class="rbt-btn rbt-btn-small" disabled={busy} onClick={() => { void pick(AVATAR_BG); }}>
+            <img src={thumbnailUrl(avatar)} alt="" />用卡图
+          </button>
+        </div>
+      )}
+      <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const i = e.currentTarget as HTMLInputElement; void upload(i.files?.[0]); i.value = ''; }} />
+    </div>
   );
 }
 
@@ -373,10 +409,10 @@ export function CardPage({ avatar: forced, embedded }: { avatar?: string; embedd
       <WorldSetupSection info={info} openWorld={openWorldInST} cardBook={<CardBook info={info} />} />
       <PresetModelSection info={info} />
       <PersonaSetupSection info={info} />
+      <LookSetupSection info={info} />
       <RegexSetupSection info={info} openScoped={() => { void withCardOpen(info, () => openRegexManager('scoped')); }} />
       <ScriptsSetupSection info={info} />
       <PluginsSetupSection info={info} />
-      <LookSetupSection info={info} />
       <RevertRow info={info} />
       <TagHelp info={info} />
     </div>

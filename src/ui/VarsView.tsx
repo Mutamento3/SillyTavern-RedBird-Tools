@@ -16,6 +16,7 @@ import {
   wholeTreeReaders,
   type TextSource,
 } from '../tools/vars/vars';
+import { currentChat } from '../tools/flow/capture';
 import { Empty } from './common';
 
 interface Row {
@@ -116,10 +117,14 @@ function LocalVars({ data }: { data: Record<string, unknown> }) {
 }
 
 export function VarsView() {
-  void varsTick.value; // re-render when chat variables change
-  const floors = collectFloors();
-  const diffs = floorDiffs(floors);
+  const tick = varsTick.value; // re-render when chat variables change
+  const chatId = currentChat.value;
+  // 只在变量变了、换了聊天时重算；搜索框打字、切换楼层不重算（长聊天每楼都要比一遍）
+  const floors = useMemo(() => collectFloors(), [tick, chatId]);
+  const diffs = useMemo(() => floorDiffs(floors), [floors]);
   const [selected, setSelected] = useState<number | null>(null);
+  // 换了聊天：回到最新一楼（不然会接着看上一个聊天选的楼号）
+  useEffect(() => { setSelected(null); }, [chatId]);
   const [sources, setSources] = useState<TextSource[] | null>(null);
   const [q, setQ] = useState('');
   const [onlyChanged, setOnlyChanged] = useState(false);
@@ -129,7 +134,7 @@ export function VarsView() {
     let alive = true;
     loadTextSources().then((s) => { if (alive) setSources(s); }).catch(() => setSources([]));
     return () => { alive = false; };
-  }, [floors.length]);
+  }, [chatId, floors.length]);
 
   const current = diffs.find((d) => d.floor.index === selected) ?? diffs[diffs.length - 1];
   const latest = current && current === diffs[diffs.length - 1];

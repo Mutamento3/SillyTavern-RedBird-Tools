@@ -36,22 +36,23 @@ export function Pill({ kind, img }: { kind: PillKind; img?: string }) {
 }
 
 
-export interface Opt { key: string; title: string; sub?: string; /** 选项右边的小东西（比如美化的色块） */ trail?: ComponentChildren; /** 分组：和上一个不同时，前面加一个小标题 */ group?: string; lead?: string; selected?: boolean; disabled?: boolean; onPick: () => void }
+export interface Opt { key: string; title: string; sub?: string; /** 选项右边的小东西（比如美化的色块） */ trail?: ComponentChildren; /** 分组：和上一个不同时，前面加一个小标题 */ group?: string; lead?: string; /** lead 是横图（背景）：长方形，不是圆头像 */ wideLead?: boolean; selected?: boolean; disabled?: boolean; onPick: () => void }
 
 /**
  * 一行：左边小字名字，右边整行是框（全名换行、标签在右、箭头图标）。点框弹出选择框：
  * 电脑上盖在下面的内容上；手机上从底部弹出（点外面关掉）。选项多（超过 8 个）时上面有搜索框。
  * 选择框里：top（「全局」和「让所有卡都用」，都是关于全局的，放最上面不用往下翻）→ head（「卡名专用」小标题）+ options → bottom（去面板的按钮）。
  */
-export function PickRow({ k, title, placeholder, value, sub, lead, pill, thumb, disabled, busy, open, onToggle, onClose, above, top, head, options, bottom }: {
+export function PickRow({ k, title, placeholder, value, sub, lead, pill, thumb, disabled, busy, open, onToggle, onClose, above, top, head, options, bottom, cls }: {
   k: string; title?: string; placeholder?: string; value: ComponentChildren; sub?: string; lead?: string; pill?: ComponentChildren; thumb?: string; disabled?: boolean;
   /** 正在换：箭头换成转圈，框不变淡（变淡 + 还是旧的值，看着像卡住了） */
   busy?: boolean;
   open: boolean; onToggle: () => void; onClose: () => void;
   above?: ComponentChildren; top?: ComponentChildren; head?: string; options?: Opt[]; bottom?: ComponentChildren;
+  cls?: string;
 }) {
   return (
-    <Popup title={title ?? k} placeholder={placeholder} open={open} onClose={onClose} above={above} top={top} head={head} options={options} bottom={bottom}>
+    <Popup title={title ?? k} placeholder={placeholder} open={open} onClose={onClose} above={above} top={top} head={head} options={options} bottom={bottom} cls={cls}>
       <div class="rbt-pick-row">
         <span class="rbt-pick-k">{k}</span>
         <button type="button" class={`rbt-pick-box ${open ? 'open' : ''}`} disabled={disabled || busy} aria-busy={busy || undefined} aria-expanded={open} aria-haspopup="listbox" onClick={onToggle}>
@@ -124,7 +125,7 @@ export function Popup({ title, placeholder, open, onClose, above, top, head, opt
           <div class="rbt-menu-scroll">
             {!q.trim() && top}
             {head && <>{!q.trim() && top && <MenuLine />}<MenuHead>{head}</MenuHead></>}
-            {list.map((o, i) => [o.group && o.group !== list[i - 1]?.group && <MenuHead key={`g:${o.group}`}>{o.group}</MenuHead>, <MenuOpt key={o.key} title={o.title} sub={o.sub} lead={o.lead} trail={o.trail} selected={o.selected} disabled={o.disabled} onPick={o.onPick} />])}
+            {list.map((o, i) => [o.group && o.group !== list[i - 1]?.group && <MenuHead key={`g:${o.group}`}>{o.group}</MenuHead>, <MenuOpt key={o.key} title={o.title} sub={o.sub} lead={o.lead} wideLead={o.wideLead} trail={o.trail} selected={o.selected} disabled={o.disabled} onPick={o.onPick} />])}
             {q.trim() && !list.length && <div class="rbt-menu-empty">没有找到「{q.trim()}」</div>}
             {!q.trim() && bottom}
           </div>
@@ -134,11 +135,11 @@ export function Popup({ title, placeholder, open, onClose, above, top, head, opt
   );
 }
 
-export function MenuOpt({ title, sub, lead, trail, selected, disabled, onPick }: { title: ComponentChildren; sub?: string; lead?: string; trail?: ComponentChildren; selected?: boolean; disabled?: boolean; onPick: () => void }) {
+export function MenuOpt({ title, sub, lead, wideLead, trail, selected, disabled, onPick }: { title: ComponentChildren; sub?: string; lead?: string; wideLead?: boolean; trail?: ComponentChildren; selected?: boolean; disabled?: boolean; onPick: () => void }) {
   return (
     <button type="button" role="option" aria-selected={!!selected} aria-disabled={disabled || undefined} disabled={disabled} class={`rbt-menu-opt ${selected ? 'cur' : ''}`} onClick={onPick}>
       <span class="rbt-menu-tick">{selected && <i class="fa-solid fa-check" aria-hidden="true" />}</span>
-      {lead && <img class="rbt-pick-lead" src={lead} alt="" />}
+      {lead && <img class={`rbt-pick-lead ${wideLead ? 'wide' : ''}`} src={lead} alt="" />}
       <span class="rbt-menu-t">{title}{sub && <small>{sub}</small>}</span>
       {trail}
     </button>
@@ -147,7 +148,7 @@ export function MenuOpt({ title, sub, lead, trail, selected, disabled, onPick }:
 export const MenuHead = ({ children }: { children: ComponentChildren }) => <div class="rbt-menu-head">{children}</div>;
 const MenuLine = () => <div class="rbt-menu-line" />;
 /** 菜单里的一个动作（不是选项）：左边灰色图标。 */
-function MenuAct({ icon, title, sub, onPick }: { icon: string; title: string; sub?: string; onPick: () => void }) {
+export function MenuAct({ icon, title, sub, onPick }: { icon: string; title: string; sub?: string; onPick: () => void }) {
   return (
     <button type="button" class="rbt-menu-opt rbt-menu-all" onClick={onPick}>
       <span class="rbt-menu-tick"><i class={`fa-solid ${icon}`} aria-hidden="true" /></span>

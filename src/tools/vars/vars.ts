@@ -127,10 +127,12 @@ export function installVarsWatch(): void {
   const es = c.eventSource;
   const et = c.eventTypes;
   const bump = () => { varsTick.value++; };
-  for (const ev of [et.MESSAGE_RECEIVED, et.MESSAGE_UPDATED, et.MESSAGE_SWIPED, et.MESSAGE_DELETED, et.CHAT_CHANGED, et.MESSAGE_EDITED, et.GENERATION_ENDED]) {
+  // MVU 在 MESSAGE_RECEIVED 之后才写变量，写完发 mag_before_message_update，再重画这一楼（CHARACTER_MESSAGE_RENDERED）。
+  // 实测（雾生村卡）：只听 mag_variable_update_ended 的话，变量页停在写入之前的值
+  for (const ev of [et.MESSAGE_RECEIVED, et.MESSAGE_UPDATED, et.MESSAGE_SWIPED, et.MESSAGE_DELETED, et.CHAT_CHANGED, et.MESSAGE_EDITED, et.GENERATION_ENDED, et.CHARACTER_MESSAGE_RENDERED]) {
     if (ev) es.on(ev, bump);
   }
   es.on(et.CHAT_CHANGED, () => { sourceCache = null; });
-  // MVU emits its own events when it finishes updating variables.
-  for (const ev of ['mag_variable_update_ended', 'mag_variable_updated']) es.on(ev, bump);
+  // MVU 自己的事件：写完变量、新聊天初始化变量（名字是 MVU 原样的拼法）。等它这一步做完再刷新
+  for (const ev of ['mag_variable_update_ended', 'mag_variable_updated', 'mag_before_message_update', 'mag_variable_initiailized']) es.on(ev, () => setTimeout(bump, 0));
 }

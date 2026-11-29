@@ -65,6 +65,8 @@ export function diffVars(before: unknown, after: unknown): VarChange[] {
     const old = a.get(path);
     if (!old) changes.push({ path, kind: 'added', after: leaf.value, desc: leaf.desc });
     else if (!same(old.value, leaf.value)) changes.push({ path, kind: 'changed', before: old.value, after: leaf.value, desc: leaf.desc ?? old.desc });
+    // 第二项变了：其实不是「值 + 说明」，是两项的列表（比如 ["流血", "力竭"]）。整个列表算变了
+    else if (old.desc !== leaf.desc) changes.push({ path, kind: 'changed', before: [old.value, old.desc], after: [leaf.value, leaf.desc] });
   }
   for (const [path, leaf] of a) {
     if (!b.has(path)) changes.push({ path, kind: 'removed', before: leaf.value, desc: leaf.desc });

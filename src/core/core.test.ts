@@ -111,4 +111,9 @@ describe('vars', () => {
     expect(d).toContainEqual(expect.objectContaining({ path: '角色.状态', kind: 'added' }));
     expect(d.find((c) => c.path === '角色.位置')).toBeUndefined();
   });
+
+  it('reports a change when only the second item of a two-item list changes', () => {
+    const d = diffVars({ 状态: ['流血', '力竭'] }, { 状态: ['流血', '中毒'] });
+    expect(d).toContainEqual(expect.objectContaining({ path: '状态', kind: 'changed', before: ['流血', '力竭'], after: ['流血', '中毒'] }));
+  });
 });
