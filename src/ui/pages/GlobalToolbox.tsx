@@ -59,7 +59,7 @@ import { PresetScriptsSection, ScriptsPage } from './ScriptsPage';
 import { MenuHead, MenuOpt, ModelForm, PickRow, Popup, type Opt } from './setupParts';
 import { MoreMenu } from '../Menu';
 import {
-  ACCENTS, accentId, currentStTheme, loadThemes, LOOKS, lookId, lookOn, quoteId, READ_WIDTHS, readWidth, setAccent, setQuoteColor, setReadWidth, setStChatWidth, stChatWidth, stThemes, themeHasCss, themesLoading,
+  ACCENTS, accentId, BG_SHADES, bgShade, currentStTheme, loadThemes, LOOKS, lookId, lookOn, quoteId, READ_WIDTHS, readWidth, setAccent, setBgShade, setQuoteColor, setReadWidth, setStChatWidth, stChatWidth, stThemes, themeHasCss, themesLoading,
   useBuiltInLook, useStTheme, type StTheme,
 } from '../../look/look';
 
@@ -1060,14 +1060,20 @@ function LooksPage() {
                     ))}
                   </div>
                   <QuoteColorRow />
+                  {/* 有背景图时聊天区盖多暗：自动按图的亮度调，看着花就往暗里调 */}
+                  <div class="rbt-frow rbt-look-frow">
+                    <span class="rbt-frow-k">背景图调暗</span>
+                    <select class="text_pole rbt-select" value={bgShade.value} onChange={(e) => setBgShade((e.currentTarget as HTMLSelectElement).value as typeof bgShade.value)}>
+                      {BG_SHADES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+                    </select>
+                  </div>
                   {/* 手机屏幕本来就窄，正文总是铺满，这一项只在电脑上有用 */}
                   {!compact.value && (
-                    <div class="rbt-frow">
+                    <div class="rbt-frow rbt-look-frow">
                       <span class="rbt-frow-k">阅读宽度</span>
                       <select class="text_pole rbt-select" value={readWidth.value} onChange={(e) => setReadWidth((e.currentTarget as HTMLSelectElement).value as 'normal' | 'wide' | 'full')}>
                         {READ_WIDTHS.map((w) => <option key={w.id} value={w.id}>{w.label}</option>)}
                       </select>
-                      <span />
                     </div>
                   )}
                 </>

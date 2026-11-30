@@ -7,7 +7,8 @@ import { signal } from '@preact/signals';
 import { ctx, saveSettings, settings, toast, escHtml } from '../st/st';
 import { LOOK_COPY, LOOK_NAME } from '../ui/copy';
 import { quoteColor, type LookKind } from '../core/quote';
-import { refreshShade } from './bgShade';
+import { refreshShade, type BgShade } from './bgShade';
+export { BG_SHADES } from './bgShade';
 
 export const ACCENTS: { id: string; label: string; color: string }[] = [
   { id: 'blue', label: '蓝', color: '#0a84ff' },
@@ -67,6 +68,7 @@ export function applyLook(): void {
   // 有背景图时聊天区用深色那套的字，对白也用深色那套调好的值（look.css「有背景图」）
   const qd = quoteColor(quoteId.value, 'dark');
   if (qd) root.style.setProperty('--rbd-quote-onbg', qd); else root.style.removeProperty('--rbd-quote-onbg');
+  bgShade.value = s.bgShade ?? 'auto';
   refreshShade();
   readWidth.value = s.readWidth ?? 'normal';
   root.classList.toggle('rbt-read-wide', readWidth.value === 'wide');
@@ -86,6 +88,14 @@ export function setReadWidth(id: 'normal' | 'wide' | 'full'): void {
   settings().readWidth = id;
   saveSettings();
   applyLook();
+}
+
+export const bgShade = signal<BgShade>('auto');
+export function setBgShade(id: BgShade): void {
+  settings().bgShade = id;
+  bgShade.value = id;
+  saveSettings();
+  refreshShade();
 }
 
 /** 酒馆「用户设置 › 聊天宽度」：屏幕宽度的百分之几（25–100）。别的美化在三栏界面里用它（见 shell.css「正文宽度」）。 */

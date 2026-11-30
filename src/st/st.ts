@@ -254,6 +254,8 @@ export interface RbtSettings {
   quoteColor?: string;
   /** 电脑上正文多宽（红鸟适配美化）：适中（默认，一行约 44 字）/ 宽（约 60 字）/ 铺满 */
   readWidth?: 'normal' | 'wide' | 'full';
+  /** 有背景图时聊天区盖多暗（红鸟适配美化）：自动（默认，按图的亮度算）/ 更暗 / 最暗 */
+  bgShade?: 'auto' | 'darker' | 'darkest';
   /** Don't warn again before switching to someone else's look. */
   themeWarnOff?: boolean;
   /** 「可能是同一系列」的提示里点了「不是」的：按种类（preset / world / theme）记下那个词，以后不再提。 */

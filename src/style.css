@@ -970,6 +970,9 @@ input.rbt-cb.rbt-cb[type='checkbox']:focus-visible { outline: 2px solid var(--rb
 .rbt-look-now-text small { font-size: 12px; color: var(--t2); }
 .rbt-look-accents { display: flex; align-items: center; gap: 10px; padding: var(--rbd-s-1) 0 var(--rbd-s-3); }
 .rbt-look-accents small { flex: none; min-width: 8.5em; margin-right: 2px; font-size: 12px; color: var(--t2); }
+/* 「背景图调暗」「阅读宽度」：标签和上面两行一样宽，选择框从圆点那一列开始 */
+.rbt-frow.rbt-look-frow { grid-template-columns: auto minmax(0, 1fr); }
+.rbt-look-frow .rbt-frow-k { min-width: 8.5em; margin-right: 4px; font-size: 12px; color: var(--t2); }
 /* 电脑上两行的圆点从同一列开始：标签都占同样宽 */
 .rbt-accent-dot { flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: var(--c); cursor: pointer; }
 .rbt-accent-dot.on { box-shadow: 0 0 0 2px var(--rbd-bg1, #1e1e21), 0 0 0 4px var(--c); }
@@ -985,6 +988,7 @@ input.rbt-cb.rbt-cb[type='checkbox']:focus-visible { outline: 2px solid var(--rb
   /* 放不下一行：标签单独一行，圆点排在下面 */
   .rbt-look-accents { flex-wrap: wrap; }
   .rbt-look-accents small { flex-basis: 100%; min-width: 0; }
+  .rbt-look-frow .rbt-frow-k { min-width: 0; }
 }
 /* 主题的几个关键颜色，叠在一起的小圆点 */
 .rbt-swatches { display: inline-flex; align-items: center; margin-left: 8px; }
