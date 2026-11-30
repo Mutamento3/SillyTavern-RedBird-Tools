@@ -16,7 +16,7 @@ import { DRAWERS, drawerButtonHandlers, extButtonHandlers, extDrawers, openDrawe
 import { ToolboxButton } from './EnvStatus';
 import { applyingCard, applyingPreset } from '../tools/env/autoapply';
 import { lookApplying } from '../look/cardLook';
-import { personaStatus, StatusBar, worldStatus } from './StatusBar';
+import { openPersonaPicker, personaStatus, StatusBar, worldStatus } from './StatusBar';
 import { personaThumb } from '../st/personas';
 import { DropHint, ImportButton, installWindowDrop, windowDrag } from '../ui/pages/GlobalToolbox';
 import { HomeGallery } from './Home';
@@ -135,7 +135,7 @@ function PersonaButton() {
   const p = personaStatus();
   if (!p.avatar) return null;
   return (
-    <button type="button" class="rbt-icon-btn rbt-nav-persona" title={`人设：${p.name}`} aria-label={`人设：${p.name}`} {...drawerButtonHandlers('persona')}>
+    <button type="button" class="rbt-icon-btn rbt-nav-persona" title={`人设：${p.name}`} aria-label={`人设：${p.name}`} onClick={openPersonaPicker}>
       <img src={personaThumb(p.avatar)} alt="" />
     </button>
   );

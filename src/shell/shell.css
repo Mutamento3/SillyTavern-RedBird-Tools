@@ -180,6 +180,9 @@ body.rbt-shell #top-settings-holder #left-nav-panel {
 body.rbt-shell #lm_button_panel_pin_div,
 body.rbt-shell #rm_button_panel_pin_div,
 body.rbt-shell #WI_panel_pin_div { display: none !important; }
+/* TT 手机：全屏面板打开时藏起聊天背景图、底色换成面板色，TT 就把状态栏和底部横条涂成面板色（见 ttBackdrop.ts） */
+body.rbt-tt-cover { background-color: var(--rbt-tt-cover) !important; background-image: none !important; }
+body.rbt-tt-cover :is(#bg1, #bg_custom) { visibility: hidden !important; }
 /* 压暗背景。点它就是"点在面板外"，酒馆自己会把面板关掉。 */
 body.rbt-shell.rbt-open-modal::after {
   content: '';

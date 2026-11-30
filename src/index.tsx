@@ -25,6 +25,7 @@ import { installModelGuard } from './tools/model';
 import { installCharactersWatch } from './shell/characters';
 import { closeDrawer, installDrawers, openDrawers } from './shell/drawers';
 import { installWorldNote } from './shell/worldNote';
+import { installTTBackdrop } from './shell/ttBackdrop';
 import { installWorldEntries } from './shell/worldEntries';
 import { installMesActions, mesLayoutOn, setMesLayout } from './shell/mesActions';
 import { installThWatch } from './tools/scripts/th';
@@ -270,6 +271,7 @@ async function init(): Promise<void> {
 
   installFlowCapture();
   installUsage();
+  installTTBackdrop();
   installKeep();
   installVarsWatch();
   installEnvWatch();

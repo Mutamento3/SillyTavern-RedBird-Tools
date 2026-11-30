@@ -7,8 +7,8 @@
   "css": "dist/style.css",
   "generate_interceptor": "rbtThinkInterceptor",
   "author": "RedBird",
-  "version": "0.6.48",
+  "version": "0.6.49",
   "auto_update": true,
   "homePage": "https://github.com/RebBirdTD/SillyTavern-RedBird-Tools",
-  "rbt_whats_new": "花费明细修好了：开着回复前先找 AI 的插件时，回复不再显示 0 Token、用时不再只算等待；接口没返回用量时显示酒馆数的 Token 数。"
+  "rbt_whats_new": "顶栏点人设头像，直接打开工具箱里的人设选择框，换人设、改人设都在这里；TauriTavern 手机版打开全屏面板时，顶上和底下那两条换成面板的颜色；手机上点过的勾选行不再一直留着灰底。"
 }

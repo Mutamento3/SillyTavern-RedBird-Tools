@@ -3,6 +3,7 @@
  * 规则见 dev/角色档案重做-spec.md；读写本卡专用走 tools/env/setup.ts。
  */
 import type { ComponentChildren } from 'preact';
+import { signal } from '@preact/signals';
 import { matchSearch } from '../../core/text';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
@@ -171,12 +172,16 @@ export function PanelBtn({ label, onClick }: { label: string; onClick: () => voi
  * 角色档案的一块：标题行（标题、收起时的摘要、面板按钮、箭头），点标题那一行在原地展开 / 收起。
  * 常用的几块（预设和模型、世界书、人设）默认展开，其余默认收起。
  */
-export function FoldSection({ title, summary, tone, action, defaultOpen = false, children }: {
-  title: string; summary?: string; tone?: 'ok' | 'warn' | 'dim'; action?: ComponentChildren; defaultOpen?: boolean; children?: ComponentChildren;
+export function FoldSection({ title, summary, tone, action, defaultOpen = false, want, children }: {
+  title: string; summary?: string; tone?: 'ok' | 'warn' | 'dim'; action?: ComponentChildren; defaultOpen?: boolean;
+  /** 变成 true 时展开这一块、滚到它（顶栏点人设头像时，聊天工具箱里的「用户人设」） */
+  want?: boolean;
+  children?: ComponentChildren;
 }) {
   const ref = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(defaultOpen);
   useFocusSection(title, ref, () => setOpen(true));
+  useEffect(() => { if (want) { setOpen(true); ref.current?.scrollIntoView({ block: 'start' }); } }, [want]);
   const can = !!children;
   return (
     <section ref={ref} class="rbt-card-section rbt-setup rbt-fold">
@@ -325,10 +330,17 @@ export function ModelForm({ initial, onUse }: { initial?: ModelChoice; onUse: (m
 
 // ----------------------------------------------------------- 人设 ---
 
+/**
+ * 顶栏点人设头像（手机上角色名后面的头像、电脑上状态栏里的人设）：打开聊天工具箱「角色档案」，
+ * 展开「用户人设」并打开人设选择框——换人设、新建、复制、「编辑人设 ↗」都在里面。PersonaSetupSection 接住后清掉。
+ */
+export const pickPersona = signal(false);
+
 export function PersonaSetupSection({ info }: { info: CardInfo }) {
   void personaTick.value;
   useEffect(watchPersonas, []);
   const [open, toggle, close] = useOpen();
+  const want = pickPersona.value && info.isCurrent;
   const c = ctx();
   const pu = c.powerUserSettings ?? {};
   const all = personaIds();
@@ -346,6 +358,12 @@ export function PersonaSetupSection({ info }: { info: CardInfo }) {
   // 菜单改的是哪一层：打开时这段聊天锁定了就先显示「本存档」
   const [scope, setScope] = useState<'card' | 'chat'>('card');
   const openMenu = () => { if (open !== 'p') setScope(locked ? 'chat' : 'card'); toggle('p'); };
+  // 等这一块展开、滚到位，再打开选择框（选择框按那一行的位置摆）
+  useEffect(() => {
+    if (!want) return;
+    const t = setTimeout(() => { pickPersona.value = false; if (open !== 'p') openMenu(); }, 300);
+    return () => clearTimeout(t);
+  }, [want]);
   const use = async (id: string | null) => {
     close();
     const before = bound.slice();
@@ -404,7 +422,7 @@ export function PersonaSetupSection({ info }: { info: CardInfo }) {
     });
   };
   return (
-    <FoldSection title="用户人设" summary={cur ? personaLabel(cur) : '没有人设'} defaultOpen action={<PanelBtn label="编辑人设" onClick={edit} />}>
+    <FoldSection title="用户人设" summary={cur ? personaLabel(cur) : '没有人设'} defaultOpen want={want} action={<PanelBtn label="编辑人设" onClick={edit} />}>
       <PickRow k="人设" value={cur ? personaName(cur) : '没有人设'} sub={cur ? personaTitle(cur) || undefined : undefined} lead={cur ? personaThumb(cur) : undefined}
         pill={<Pill kind={kind} img={thumbnailUrl(info.avatar)} />} open={open === 'p'} onToggle={openMenu} onClose={close}
         above={live && <div class="rbt-menu-scope">
