@@ -7,8 +7,8 @@
   "css": "dist/style.css",
   "generate_interceptor": "rbtThinkInterceptor",
   "author": "RedBird",
-  "version": "0.6.50",
+  "version": "0.6.51",
   "auto_update": true,
   "homePage": "https://github.com/RebBirdTD/SillyTavern-RedBird-Tools",
-  "rbt_whats_new": "背景图太花、字看着累？在全局工具箱 › 美化里把「背景图调暗」换成「更暗」或「最暗」。"
+  "rbt_whats_new": "编辑角色时，「高级定义」里的「创作者的元数据」能点开了，点里面的标题不会再把它关掉。"
 }
