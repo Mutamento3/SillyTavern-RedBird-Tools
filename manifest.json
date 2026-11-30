@@ -7,8 +7,8 @@
   "css": "dist/style.css",
   "generate_interceptor": "rbtThinkInterceptor",
   "author": "RedBird",
-  "version": "0.6.47",
+  "version": "0.6.48",
   "auto_update": true,
   "homePage": "https://github.com/RebBirdTD/SillyTavern-RedBird-Tools",
-  "rbt_whats_new": "手机顶栏的人设跟着你在酒馆里换的人设变；人设页加了「高级设置 ↗」和描述的 Token 数；「名字相近」的提醒可以一键忽略；两个工具箱的卡片和按钮更紧凑。"
+  "rbt_whats_new": "花费明细修好了：开着回复前先找 AI 的插件时，回复不再显示 0 Token、用时不再只算等待；接口没返回用量时显示酒馆数的 Token 数。"
 }
