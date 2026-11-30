@@ -832,6 +832,9 @@ body.rbt-shell.rbt-home #sheld { visibility: hidden; }
   background: var(--rbd-bg1, #1e1e21); color: var(--rbd-text3, #8a8f98); font-size: 13px; font-weight: 600; text-align: center;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+/* 一张角色卡的菜单：顶上是头像和全名（表格里名字可能被截断，这里写全） */
+.rbt-asheet-title.who { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 16px; color: var(--rbd-text1, #e6e6e6); font-size: 15px; white-space: normal; overflow-wrap: anywhere; }
+.rbt-asheet-title.who img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
 .rbt-asheet-title + .rbt-asheet-items { border-top-left-radius: 0; border-top-right-radius: 0; border-top: 1px solid var(--rbd-hairline, rgba(255, 255, 255, 0.07)); }
 .rbt-asheet-items button {
   display: flex; align-items: center; justify-content: center; gap: 8px; height: 54px; padding: 0 16px;
@@ -1293,7 +1296,7 @@ body.rbt-shell #top-settings-holder .menu_button { white-space: nowrap; }
   .rbt-imp-foot { justify-content: flex-end; }
   .rbt-imp-foot .rbt-btn { padding: 9px 18px; font-size: 14px; }
 
-  /* ---- 首页：角色画廊一行两张 ---- */
+  /* ---- 首页：角色画廊手机一行两张；iPad 竖着这种宽度按宽度排（一行三到五张），两张太大 ---- */
   .rbt-home-gallery { padding: var(--rbd-s-4) var(--rbd-inset) var(--rbd-s-6); }
   .rbt-home-head { gap: 10px; }
   .rbt-home-head h1 { font-size: 22px; }
@@ -1303,6 +1306,7 @@ body.rbt-shell #top-settings-holder .menu_button { white-space: nowrap; }
   .rbt-home-actions::-webkit-scrollbar { display: none; }
   .rbt-home-btn { flex: none; }
   .rbt-home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  @media (min-width: 600px) { .rbt-home-grid:not(.list) { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); } }
   .rbt-home-view button { width: 40px; height: 36px; }
   .rbt-hcard { border-radius: var(--rbd-r-l); }
   .rbt-hcard:hover { transform: none; }

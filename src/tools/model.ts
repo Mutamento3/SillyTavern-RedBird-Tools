@@ -1,9 +1,9 @@
 /**
- * 推荐模型：角色卡和预设可以各记一个「API + 模型」，换卡时自动切过去（能撤销）。
+ * 模型：读、换酒馆现在的 API + 模型，读写预设文件里的模型（预设模型）。
  *
- * 优先级：这张卡的推荐模型 > 它的推荐预设的推荐模型。
- * 另外提醒一个酒馆的暗坑：「预设绑定连接」（默认开着）时，换预设会顺带换成预设文件里存的 API 和模型。
- * 作者导出的预设大多不带连接；带了的（比如 Default 带着 OpenAI）一换过去 API 就跟着变了。
+ * 换卡时的顺序（见 tools/env/setup.ts 的 modelFor）：角色卡专用模型 > 预设模型 > 全局模型。
+ * 预设模型就是预设文件里存的 API 和模型：酒馆保存预设时顺手存进去，「将预设与 API 配置绑定」（默认开着）时换预设就换上。
+ * 作者导出的预设大多不带；带了的（比如 Default 带着 OpenAI）一换过去 API 就跟着变了。
  */
 import type { ModelChoice } from '../core/cards';
 import { ctx, loaded, runSlash, slashQuote, toast, type Any } from '../st/st';
@@ -88,6 +88,30 @@ export function presetConnection(name: string): ModelChoice | null {
     return model ? { source: String(p.chat_completion_source), model: String(model) } : { source: String(p.chat_completion_source), model: '' };
   } catch {
     return null;
+  }
+}
+
+/**
+ * 把模型写进预设文件（null = 不指定：删掉预设里的 API 和这个 API 的模型，酒馆换预设时就不换模型）。
+ * 只改这两项，预设里的其他设置不动。用 skipUpdate 存：酒馆默认存完会选中这个预设（等于换预设），这里不能换；
+ * 所以内存里的预设列表自己更新。返回存没存成。
+ */
+export async function writePresetModel(name: string, m: ModelChoice | null): Promise<boolean> {
+  try {
+    const pm = ctx().getPresetManager?.('openai');
+    const list = pm?.getPresetList?.();
+    const idx = list?.preset_names?.[name];
+    if (!pm || idx === undefined || !list.presets[idx]) return false;
+    const p = structuredClone(list.presets[idx]);
+    const field = (src: string) => MODEL_FIELD[src] ?? `${src}_model`;
+    if (m) { p.chat_completion_source = m.source; p[field(m.source)] = m.model; }
+    else { if (p.chat_completion_source) delete p[field(String(p.chat_completion_source))]; delete p.chat_completion_source; }
+    await pm.savePreset(name, p, { skipUpdate: true });
+    list.presets[idx] = p;
+    return true;
+  } catch (e) {
+    console.error('[RedBird] could not save the preset model', e);
+    return false;
   }
 }
 

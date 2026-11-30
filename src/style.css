@@ -1501,17 +1501,29 @@ html.rbt-look:is(.rbt-look-light, .rbt-look-warm) .rbt-header-tabs .rbt-tabs but
 .rbt-ct-table td { padding: 10px 8px; vertical-align: top; border-bottom: 1px solid var(--rbd-hairline, rgba(255, 255, 255, 0.07)); }
 .rbt-ct-table tr.current td { background: color-mix(in srgb, var(--rbd-text1) 3%, var(--rbd-bg1, #17191e)); }
 .rbt-ct-table td:last-child { width: 1%; text-align: right; }
-.rbt-ct-who { display: flex; align-items: center; gap: 8px; min-width: 150px; }
+/* 头像和名字是按钮：点了打开这一行的菜单（和行末 ⋯ 同一个） */
+.rbt-ct-table td:first-child .rbt-more { display: block; }
+/* 固定的列一样高（z-index 1），菜单会被下一行固定的格子盖住：菜单开着时这一格排到最上面 */
+.rbt-ct-table td:has(.rbt-more-menu) { z-index: 3; }
+.rbt-more-trigger { display: block; width: 100%; margin: -4px; padding: 4px; border: 0; border-radius: var(--rbd-r-xs, 6px); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; box-sizing: content-box; }
+.rbt-more-trigger:hover, .rbt-more-trigger[aria-expanded='true'] { background: color-mix(in srgb, var(--rbd-text1) 6%, transparent); }
+.rbt-ct-who { display: flex; align-items: center; gap: 8px; min-width: 150px; max-width: 240px; }
 .rbt-ct-avatar { flex: none; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+.rbt-ct-who-t { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+/* 长的名字、值：放得下就一行，放不下最多两行，再长加「…」。值先按自己的长度排（max-content），超过上限才换行，
+   不然表格会把列压到最窄，短的值也被折成两行 */
+.rbt-ct-name, .rbt-ct-pill-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .rbt-ct-name { font-weight: 600; color: var(--rbd-text1); }
 .rbt-ct-pills { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.rbt-ct-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .rbt-ct-cellitem { display: inline-flex; flex-direction: column; gap: 2px; max-width: 100%; }
-.rbt-ct-pill { display: inline-flex; align-items: center; gap: 2px; max-width: 220px; padding: 2px 2px 2px 8px; border-radius: var(--rbd-r-xs, 6px); background: var(--rbd-bg2, rgba(255, 255, 255, 0.06)); color: var(--rbd-text1); }
-.rbt-ct-pill-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rbt-ct-pill { display: inline-flex; align-items: center; gap: 2px; padding: 2px 2px 2px 8px; border-radius: var(--rbd-r-xs, 6px); background: var(--rbd-bg2, rgba(255, 255, 255, 0.06)); color: var(--rbd-text1); }
+.rbt-ct-pill-text { width: max-content; max-width: 200px; }
 .rbt-ct-pill.tone-warn { color: var(--warnc, #e0a040); }
 .rbt-ct-x { flex: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--rbd-text3); cursor: pointer; font-size: 11px; }
 .rbt-ct-x:hover { background: color-mix(in srgb, var(--rbd-text1) 10%, transparent); color: var(--rbd-text1); }
-.rbt-ct-sub { font-size: 12px; color: var(--rbd-text3); }
+/* 值下面的提示（预设不可用…）完整显示，在列宽里换行 */
+.rbt-ct-sub { display: block; max-width: 220px; font-size: 12px; color: var(--rbd-text3); }
 .rbt-ct-sub.tone-warn, .rbt-ct-warn { color: var(--warnc, #e0a040); }
 .rbt-ct-none { color: var(--rbd-text3); }
 .rbt-ct-soft { display: inline-flex; flex-direction: column; color: var(--rbd-text2); }
@@ -1524,20 +1536,21 @@ html.rbt-look:is(.rbt-look-light, .rbt-look-warm) .rbt-header-tabs .rbt-tabs but
 .rbt-more-menu > button { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 0; border-radius: var(--rbd-r-s); background: none; color: var(--rbd-text1); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
 .rbt-more-menu > button:hover { background: var(--rbd-bg2); }
 .rbt-more-menu > button.danger { color: #ff6961; }
-/* 手机 */
-.rbt-ct-list { display: flex; flex-direction: column; }
-.rbt-ct-list .rbt-navrow-img { border-radius: 50%; }
-.rbt-ct-list .rbt-tag { margin-left: 6px; }
-.rbt-ct-detail-title { margin: 0 0 var(--rbd-s-2); font-size: 18px; }
-.rbt-ct-sec { margin: var(--rbd-s-4) 0 var(--rbd-s-1); font-size: 13px; color: var(--rbd-text3); }
-.rbt-ct-item { display: flex; align-items: center; gap: var(--rbd-s-3); min-height: 48px; padding: 4px 0; border-bottom: 1px solid var(--rbd-hairline, rgba(255, 255, 255, 0.07)); }
-.rbt-ct-item-k { flex: none; width: 4em; color: var(--rbd-text2); }
-.rbt-ct-item-v { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
-.rbt-ct-item-v small { font-size: 12px; }
-.rbt-ct-note { display: block; margin-top: 6px; }
-.rbt-ct-actions { display: flex; flex-direction: column; gap: var(--rbd-s-2); margin-top: var(--rbd-s-5, 20px); }
-.rbt-ct-actions .rbt-btn { min-height: 44px; justify-content: center; }
-.rbt-ct-actions .rbt-btn-danger { color: #ff6961; }
+/* 手机也用这张表：「角色」列收窄（「正在聊」换到名字下面一行），没有 ⋯ 列（点头像和名字打开同一个菜单），好让中间多露出设置。
+   小按钮看起来不变，用透明的 ::after 把能点的范围撑到 32px 以上 */
+@media (max-width: 1000px) {
+  .rbt-ct-who { min-width: 0; width: 96px; gap: 6px; }
+  .rbt-ct-avatar { width: 28px; height: 28px; }
+  .rbt-ct-name { font-size: 13px; line-height: 1.3; }
+  .rbt-ct-table :is(td, th):first-child { padding-left: 4px; padding-right: 6px; }
+  .rbt-ct-table :is(td, th):last-child { display: none; }
+  .rbt-ct-th-g { max-width: 140px; }
+  .rbt-ct-pill-text { max-width: 128px; }
+  .rbt-ct-sub { max-width: 150px; }
+  .rbt-ct-add { min-height: 32px; }
+  .rbt-ct-x, .rbt-ct-more { position: relative; }
+  .rbt-ct-x::after, .rbt-ct-more::after { content: ''; position: absolute; inset: -6px; }
+}
 
 /* ============================================================ 正则 / 脚本：分段（见 ui/pages/scope.tsx） === */
 .rbt-scope-seg { display: flex; width: 100%; }

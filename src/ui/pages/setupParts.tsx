@@ -11,7 +11,7 @@ import { isPhone } from '../Menu';
 import { APP_NAME, ctx, loaded, settings, toast, type Any } from '../../st/st';
 import { apiLabel, archiveVersion, bindCardWorld, currentPresetName, presetApi, presetNames, thumbnailUrl, worldNames, type CardInfo } from '../../tools/cards/cards';
 import { currentModel, modelLabel, modelsApply, sameModel, SOURCE_LABEL, stModelList, type ModelChoice } from '../../tools/model';
-import { attachBook, attachedBooks, bookOwners, cardUses, detachBook, globalRegex, globalValue, makeGlobal, profileOf, setCardItem, setCardUse, worldFacts } from '../../tools/env/setup';
+import { attachBook, attachedBooks, bookOwners, cardUses, detachBook, globalRegex, globalValue, makeGlobal, presetModel, profileOf, setCardItem, setCardUse, worldFacts } from '../../tools/env/setup';
 import { unnamedRegex } from '../../core/setup';
 import { buildEnvReport } from '../../tools/env/env';
 import { openDrawer } from '../../shell/drawers';
@@ -261,10 +261,10 @@ export function PresetModelSection({ info }: { info: CardInfo }) {
   const run = async (next: NonNullable<typeof pending>, f: () => Promise<void>) => { close(); setPending(next); try { await f(); } finally { setPending(null); } };
   const pickModel = (m: ModelChoice) => run({ k: 'model', value: m.model, sub: SOURCE_LABEL[m.source] ?? m.source }, () => setCardItem(info.avatar, info.name, 'model', m));
 
-  // 模型：本卡专用 > 本预设专用（预设推荐的） > 全局
-  const presetModel: ModelChoice | undefined = settings().presetInfo?.[preset]?.model;
-  const model: ModelChoice | null = live ? currentModel() : p?.model ?? presetModel ?? (globalValue('model') as ModelChoice | null);
-  const modelKind: PillKind = p?.model ? 'card' : presetModel && sameModel(presetModel, model) ? 'preset' : 'global';
+  // 模型：本卡专用 > 预设模型 > 全局
+  const fromPreset = presetModel(preset) ?? undefined;
+  const model: ModelChoice | null = live ? currentModel() : p?.model ?? fromPreset ?? (globalValue('model') as ModelChoice | null);
+  const modelKind: PillKind = p?.model ? 'card' : fromPreset && sameModel(fromPreset, model) ? 'preset' : 'global';
   const globalModel = globalValue('model') as ModelChoice | null;
   const cardImg = thumbnailUrl(info.avatar);
 

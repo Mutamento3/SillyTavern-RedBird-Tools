@@ -9,7 +9,7 @@ import { signal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 
 export type ViewId = 'flow' | 'vars' | 'card' | 'global';
-export type GlobalTab = 'cards' | 'presets' | 'personas' | 'worlds' | 'regex' | 'scripts' | 'plugins' | 'looks' | 'backup';
+export type GlobalTab = 'cards' | 'presets' | 'models' | 'personas' | 'worlds' | 'regex' | 'scripts' | 'plugins' | 'looks' | 'backup';
 
 export const VIEW_LABELS: Record<ViewId, string> = {
   card: '角色档案',
@@ -18,10 +18,11 @@ export const VIEW_LABELS: Record<ViewId, string> = {
   global: '全局工具箱',
 };
 
-export const GLOBAL_TABS: GlobalTab[] = ['cards', 'presets', 'personas', 'worlds', 'regex', 'looks', 'plugins', 'scripts', 'backup'];
+export const GLOBAL_TABS: GlobalTab[] = ['cards', 'presets', 'models', 'personas', 'worlds', 'regex', 'looks', 'plugins', 'scripts', 'backup'];
 export const GLOBAL_TAB_LABELS: Record<GlobalTab, string> = {
   cards: '角色',
   presets: '预设',
+  models: '模型',
   personas: '人设',
   worlds: '世界书',
   regex: '正则',
@@ -34,6 +35,7 @@ export const GLOBAL_TAB_LABELS: Record<GlobalTab, string> = {
 export const GLOBAL_TAB_ICONS: Record<GlobalTab, string> = {
   cards: 'fa-address-card',
   presets: 'fa-sliders',
+  models: 'fa-plug',
   personas: 'fa-face-smile',
   worlds: 'fa-book-atlas',
   regex: 'fa-code',
@@ -64,7 +66,7 @@ const LEGACY: Record<string, { view: ViewId; tab?: GlobalTab }> = {
   env: { view: 'card' }, cards: { view: 'card' },
   maintain: { view: 'global', tab: 'backup' },
   bindings: { view: 'global', tab: 'cards' }, table: { view: 'global', tab: 'cards' },
-  presets: { view: 'global', tab: 'presets' }, worlds: { view: 'global', tab: 'worlds' },
+  presets: { view: 'global', tab: 'presets' }, models: { view: 'global', tab: 'models' }, worlds: { view: 'global', tab: 'worlds' },
   regex: { view: 'global', tab: 'regex' }, scripts: { view: 'global', tab: 'scripts' }, plugins: { view: 'global', tab: 'plugins' }, backup: { view: 'global', tab: 'backup' },
   looks: { view: 'global', tab: 'looks' }, themes: { view: 'global', tab: 'looks' },
 };
@@ -112,7 +114,7 @@ export function setGlobalTab(tab: GlobalTab): void {
 
 // ------------------------------------------------------------ detail ---
 
-export type Detail = { kind: 'card'; avatar: string } | { kind: 'preset'; name: string } | { kind: 'world'; name: string } | { kind: 'theme'; name: string } | { kind: 'bindings'; avatar: string }
+export type Detail = { kind: 'card'; avatar: string } | { kind: 'preset'; name: string } | { kind: 'world'; name: string } | { kind: 'theme'; name: string }
   | { kind: 'persona'; id: string } | { kind: 'persona-new'; forCard?: string; forChat?: string };
 interface DetailEntry { d: Detail; back: string }
 

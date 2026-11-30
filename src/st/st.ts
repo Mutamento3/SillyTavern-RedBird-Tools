@@ -229,6 +229,8 @@ export interface RbtSettings {
   profiles: Record<string, EnvProfile>;
   /** 进卡前的原值（见 Baseline）。 */
   baseline?: Baseline;
+  /** 全局模型：没设专用模型、预设也没有模型（预设模型）的卡用它。没设 = 进卡时不换模型。 */
+  globalModel?: ModelChoice;
   /** 角色档案: hand-filled info per card avatar. */
   cards: Record<string, CardRecord>;
   /** 角色档案: which extension / card / preset a global regex script belongs to, by script id. */

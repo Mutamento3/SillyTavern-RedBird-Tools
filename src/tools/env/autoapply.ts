@@ -4,7 +4,7 @@
  * 要换的（按优先级）：
  * 1. 这张卡的本卡专用：预设、模型、全局世界书 / 全局正则在这张卡停用或启用（只给这张卡用的书是附加世界书，酒馆自己加载）；
  * 2. 没设专用的项只做确定该做的事：
- *    - 预设推荐的模型（本预设专用）；
+ *    - 预设模型（预设文件里存的，见 setup.ts modelFor）；
  *    - 别的卡绑定的世界书被开成了全局 → 关掉。
  * 换之前记下原值（baseline），离卡时换回去。插件（酒馆不能在运行中开关）提示一键启用并刷新。
  */
@@ -14,7 +14,7 @@ import { ctx, currentCharacter, loaded, settings, toast, type Any } from '../../
 import { cardInfo, currentPresetName, extStatus, importCardWorld, installedExtensions, presetApi, presetNames, requiredExtensions } from '../cards/cards';
 import { refreshEnv } from './env';
 import { currentModel, modelLabel, modelsApply, sameModel, type ModelChoice } from '../model';
-import { applyLive, bookOwners, globalRegex, globalWorlds, leaveCard, ownBooks, liveValue, overriddenKeys, profileOf, recordBaseline, settleBaseline } from './setup';
+import { applyLive, bookOwners, globalRegex, globalWorlds, leaveCard, modelFor, ownBooks, liveValue, overriddenKeys, profileOf, recordBaseline, settleBaseline } from './setup';
 import { unnamedRegex } from '../../core/setup';
 
 export interface PluginNeed { id: string; name: string; status: 'disabled' | 'missing' }
@@ -45,7 +45,6 @@ export const applyingCard = signal<string | null>(null);
 
 export function planFor(char: Any): ApplyPlan {
   const avatar: string = char.avatar;
-  const s = settings();
   const profile = profileOf(avatar);
   const api = presetApi();
   const cur = currentPresetName();
@@ -58,8 +57,8 @@ export function planFor(char: Any): ApplyPlan {
   }
   const targetPreset = plan.preset ?? cur;
 
-  // --- model: the card's own, else the one recommended for its preset
-  const wantModel = profile?.model ?? s.presetInfo?.[targetPreset]?.model;
+  // --- model: 角色卡专用模型 > 预设模型 > 全局模型
+  const wantModel = modelFor(avatar, targetPreset);
   if (wantModel && modelsApply()) plan.model = wantModel;
 
   // --- global lorebooks: 本卡专用的照它；其余只关掉别的卡的书

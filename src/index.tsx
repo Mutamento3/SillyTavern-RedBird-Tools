@@ -38,7 +38,7 @@ import { Shell, initShellState, leaveShell, setShellEnabled, shellOn } from './s
 import { installCardsWatch, migrateRegexOwners } from './tools/cards/cards';
 import { autoApplyOnSwitch } from './tools/env/autoapply';
 import { installEnvWatch, refreshEnv } from './tools/env/env';
-import { migrateAll } from './tools/env/setup';
+import { migrateAll, migratePresetModels } from './tools/env/setup';
 import { refreshStatus } from './shell/EnvStatus';
 import { captures, installFlowCapture } from './tools/flow/capture';
 import { installUsage } from './tools/flow/usage';
@@ -261,6 +261,8 @@ async function init(): Promise<void> {
   ctx().eventSource.on(ctx().eventTypes.APP_READY, migrateAll);
   // 以前给全局正则选的「属于」：移进选好的卡和预设（要等角色列表和预设读完）
   ctx().eventSource.on(ctx().eventTypes.APP_READY, () => { void migrateRegexOwners().catch((e) => console.error('[RedBird] regex owner migration failed', e)); });
+  // 以前给预设记的「推荐模型」写进预设文件，变成预设模型（要等预设读完）
+  ctx().eventSource.on(ctx().eventTypes.APP_READY, () => { void migratePresetModels().catch((e) => console.error('[RedBird] preset model migration failed', e)); });
 
   configureViews({
     openInDock: (v) => openPanel(v),

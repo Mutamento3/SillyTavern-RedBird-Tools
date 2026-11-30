@@ -4,16 +4,17 @@
  * 数据都是现成的：推荐预设 / 模型 / 美化 / 全局世界书 / 全局正则在 settings().profiles 里（工具箱自己记的），
  * 人设是酒馆自己的「连接」（power_user.persona_descriptions[id].connections）。
  *
- * - 电脑：一张表，每项一个小块，点 ✕ 解绑，8 秒内可以撤销。预设、模型、人设、美化空着时点「＋ 选…」直接设。行末 ⋯：打开角色档案 / 改回全局。
- *   表格自己滚动、高度不超过窗口，横向滚动条一直在窗口底部；「角色」列和 ⋯ 列固定不动。
- * - 手机：列表，每张卡两行灰字；点进去是整页（BindingsDetail），每项一个「取消专用」，空着的预设、模型、人设、美化可以选。
+ * 一张表，每项一个小块，点 ✕ 解绑，8 秒内可以撤销。预设、模型、人设、美化空着时点「＋ 选…」直接设。行末 ⋯：打开角色档案 / 改回全局。
+ * 表格自己滚动、高度不超过窗口，横向滚动条一直在窗口底部；「角色」列和 ⋯ 列固定不动。
+ * 点头像和名字也打开行末 ⋯ 的菜单。手机也是这张表（不用一张张点进去改）：「角色」列收窄，没有 ⋯ 列，左右滑看其他列。
+ * 名字、各项的值放得下就一行，放不下最多两行，再长加「…」（全名：电脑鼠标移上去；手机名字看菜单顶上，值看选择框）。
  *
- * 「—」= 不换（保持换卡前的）。例外直接写出来：模型用预设推荐的、人设用酒馆的默认人设、美化用全局美化。
+ * 「—」= 不换（保持换卡前的）。例外直接写出来：模型用预设模型、人设用酒馆的默认人设、美化用全局美化。
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { matchSearch } from '../../core/text';
 import { allCharacters, apiLabel, archiveVersion, presetApi, presetNames, setCardTheme, thumbnailUrl } from '../../tools/cards/cards';
-import { globalValue, profileOf, regexName, revertCard, setCardItem } from '../../tools/env/setup';
+import { globalValue, presetModel, profileOf, regexName, revertCard, setCardItem } from '../../tools/env/setup';
 import { loadThemes, LOOKS, stThemes, themesLoading } from '../../look/look';
 import { cardLookTick, globalLookLabel, lookLabel, RBT_LOOK } from '../../look/cardLook';
 import { envReport } from '../../tools/env/env';
@@ -22,14 +23,13 @@ import { APP_NAME, ctx, currentCharacter, loaded, settings, toast, type Any, typ
 import { undoable } from '../undo';
 import { personaIds, personaLabel, personaName, personaThumb, personaTitle } from '../../st/personas';
 import { LOOK_NAME } from '../copy';
-import { Empty, NavRow, Tag } from '../common';
-import { isPhone, MoreMenu } from '../Menu';
+import { Empty, Tag } from '../common';
+import { MoreMenu } from '../Menu';
 import { GLOBAL_TAB_LABELS, openDetail } from '../views';
 import { bindPersona, boundPersonas, personaTick, unbindPersona, watchPersonas } from './parts';
 import { MenuHead, ModelForm, Popup, type Opt } from './setupParts';
 import { IconPicker } from '../../shell/Home';
 
-const EMPTY_NOTE = '「—」表示无专用设置';
 const COL = { preset: '预设', model: '模型', persona: '用户人设', theme: '美化', worlds: '全局世界书', regex: '全局正则' } as const;
 const SHOW = 3;
 
@@ -42,17 +42,15 @@ interface Row {
   presetOtherApi: boolean;
   /** 记的美化已经删掉了 */
   themeMissing: boolean;
-  modelFromPreset?: ModelChoice;
+  /** 没设专用模型、选了专用预设时，从这个预设继承的模型（预设模型） */
+  inherited?: ModelChoice;
   personas: { id: string; name: string }[];
-  defaultPersona?: string;
   has: boolean;
   /** 上次聊天的时间（排序「最近聊过」用） */
   lastChat: number;
 }
 
 function buildRows(): Row[] {
-  const s = settings();
-  const def = String(ctx().powerUserSettings?.default_persona ?? '');
   const presets = new Set(presetNames());
   const api = presetApi();
   const cur = currentCharacter()?.avatar;
@@ -70,9 +68,8 @@ function buildRows(): Row[] {
       presetMissing: !!rec && rec.api === api && !presets.has(rec.name),
       presetOtherApi: !!rec && rec.api !== api,
       themeMissing: !!p?.theme && !p.theme.startsWith(RBT_LOOK) && themes.size > 0 && !themes.has(p.theme),
-      modelFromPreset: !p?.model && rec ? s.presetInfo[rec.name]?.model : undefined,
+      inherited: !p?.model && rec ? presetModel(rec.name) ?? undefined : undefined,
       personas,
-      defaultPersona: !personas.length && def && ctx().powerUserSettings?.personas?.[def] ? personaLabel(def) : undefined,
       has: !!p || personas.length > 0,
       lastChat: Number(ch.date_last_chat) || 0,
     };
@@ -168,7 +165,7 @@ function pickOptions(k: PickKey, source: string, pick: (v: string | ModelChoice,
 }
 
 /** 空着的格子里的「＋ 选预设」「＋ 选模型」「＋ 选人设」「＋ 选美化」：点了弹出选择框（电脑贴着按钮，手机从底部弹出）。 */
-function AddPick({ r, k, big }: { r: Row; k: PickKey; big?: boolean }) {
+function AddPick({ r, k }: { r: Row; k: PickKey }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   const pick = (value: string | ModelChoice, label: string) => { close(); void bindItem(r, k, value, label); };
@@ -176,7 +173,7 @@ function AddPick({ r, k, big }: { r: Row; k: PickKey; big?: boolean }) {
   return (
     <Popup title={`「${r.name}」的${k === 'persona' ? COL.persona : `专用${COL[k]}`}`} open={open} onClose={close} options={open ? pickOptions(k, source, pick) : []} fixed cls="rbt-ct-addpick"
       bottom={k === 'model' ? <><MenuHead>列表里没有，手动填写</MenuHead><ModelForm initial={{ source, model: '' }} onUse={(m) => pick(m, m.model)} /></> : undefined}>
-      <button type="button" class={big ? 'rbt-btn rbt-btn-small' : 'rbt-ct-add'} aria-expanded={open} aria-haspopup="listbox" onClick={() => setOpen(!open)}>
+      <button type="button" class="rbt-ct-add" aria-expanded={open} aria-haspopup="listbox" onClick={() => setOpen(!open)}>
         <i class="fa-solid fa-plus" aria-hidden="true" /> {PICK_LABEL[k]}
       </button>
     </Popup>
@@ -225,7 +222,8 @@ function ModelCell({ r }: { r: Row }) {
   // 表里只写模型名（API 名太长），鼠标移上去看全称
   if (r.profile?.model) return <Pill text={r.profile.model.model} full={modelLabel(r.profile.model)} onRemove={() => unbindModel(r)} />;
   const add = modelsApply() ? <AddPick r={r} k="model" /> : null;
-  if (r.modelFromPreset) return <span class="rbt-ct-pills"><Soft text={r.modelFromPreset.model} sub="用预设推荐的" />{add}</span>;
+  // 继承来的模型在上，「＋ 选模型」固定在下一行（并排时有的放得下、有的被挤下去，参差不齐）
+  if (r.inherited) return <span class="rbt-ct-stack"><Soft text={r.inherited.model} sub="预设模型" />{add}</span>;
   return add ?? <Dash />;
 }
 
@@ -242,12 +240,13 @@ function ThemeCell({ r }: { r: Row }) {
   return <Pill text={lookLabel(t)} tone={r.themeMissing ? 'warn' : undefined} sub={themeNote(r)} onRemove={() => unbindTheme(r)} />;
 }
 
-function RowMenu({ r }: { r: Row }) {
+/** 这一行的菜单：行末的 ⋯ 打开；点「角色」列的头像和名字（children）也打开同一个。手机上底部菜单顶上是头像和全名。 */
+function RowMenu({ r, children }: { r: Row; children?: preact.ComponentChildren }) {
   return (
-    <MoreMenu title={r.name} items={[
+    <MoreMenu title={r.name} img={thumbnailUrl(r.avatar)} items={[
       { icon: 'fa-id-card', text: '打开角色档案', onClick: () => openDetail({ kind: 'card', avatar: r.avatar }, GLOBAL_TAB_LABELS.cards) },
       ...(r.has ? [{ icon: 'fa-rotate-left', text: '清除专用设置', danger: true, onClick: () => { void unbindAll(r); } }] : []),
-    ]} />
+    ]}>{children}</MoreMenu>
   );
 }
 
@@ -295,24 +294,25 @@ export function CardsTablePage() {
     try { const v = localStorage.getItem(SORT_KEY) as Sort; return v in SORT_TEXT ? v : 'custom'; } catch { return 'custom'; }
   });
   const setSort = (v: Sort) => { setSortState(v); try { localStorage.setItem(SORT_KEY, v); } catch { /* ignore */ } };
-  const phone = isPhone();
   const shown = sortRows(rows.filter((r) => matchSearch(q, r.name)), sort);
   return (
     <div class="rbt-page rbt-ct">
       <Toolbar q={q} setQ={setQ} sort={sort} setSort={setSort} count={shown.length} />
       {!shown.length && <Empty>没有符合的角色。</Empty>}
-      {shown.length > 0 && (phone ? <PhoneList rows={shown} /> : <DeskTable rows={shown} />)}
+      {shown.length > 0 && <Table rows={shown} />}
     </div>
   );
 }
 
+/** 头像和名字：点了打开这一行的菜单。名字最多两行；「正在聊」放不下时换到名字下面一行。 */
 function Who({ r }: { r: Row }) {
   return (
-    <span class="rbt-ct-who">
-      <img class="rbt-ct-avatar" src={thumbnailUrl(r.avatar)} alt="" loading="lazy" />
-      <span class="rbt-ct-name">{r.name}</span>
-      {r.isCurrent && <Tag tone="accent">正在聊</Tag>}
-    </span>
+    <RowMenu r={r}>
+      <span class="rbt-ct-who">
+        <img class="rbt-ct-avatar" src={thumbnailUrl(r.avatar)} alt="" loading="lazy" />
+        <span class="rbt-ct-who-t"><span class="rbt-ct-name">{r.name}</span>{r.isCurrent && <Tag tone="accent">正在聊</Tag>}</span>
+      </span>
+    </RowMenu>
   );
 }
 
@@ -354,7 +354,7 @@ function globals(): Record<PickKey, string> {
   };
 }
 
-function DeskTable({ rows }: { rows: Row[] }) {
+function Table({ rows }: { rows: Row[] }) {
   const [ref, edge, measure] = useEdges();
   const g = globals();
   return (
@@ -378,89 +378,6 @@ function DeskTable({ rows }: { rows: Row[] }) {
           ))}
         </tbody>
       </table>
-    </div>
-  );
-}
-
-function phoneLines(r: Row): [string, string] {
-  const p = r.profile;
-  const a = [p?.preset ? (r.presetMissing ? `找不到预设「${p.preset.name}」` : p.preset.name) : '', p?.model ? p.model.model : ''].filter(Boolean).join(' · ');
-  const b = [
-    r.personas.length ? `用户人设 ${r.personas.map((x) => x.name).join('、')}` : '',
-    p?.theme ? `美化 ${lookLabel(p.theme)}` : '',
-    listOf(r, 'worlds').length ? `世界书 ${listOf(r, 'worlds').length}` : '',
-    listOf(r, 'regex').length ? `正则 ${listOf(r, 'regex').length}` : '',
-  ].filter(Boolean).join(' · ');
-  return [a, b];
-}
-
-function PhoneList({ rows }: { rows: Row[] }) {
-  return (
-    <div class="rbt-ct-list">
-      {rows.map((r) => {
-        const [a, b] = phoneLines(r);
-        return (
-          <NavRow key={r.avatar} img={thumbnailUrl(r.avatar)}
-            title={<>{r.name}{r.isCurrent && <Tag tone="accent">正在聊</Tag>}</>}
-            sub={(a || b) ? <>{a && <span class={r.presetMissing ? 'rbt-ct-warn' : ''}>{a}</span>}{a && b && <br />}{b}</> : '无专用设置'}
-            onClick={() => openDetail({ kind: 'bindings', avatar: r.avatar }, GLOBAL_TAB_LABELS.cards)} />
-        );
-      })}
-    </div>
-  );
-}
-
-// ------------------------------------------------------------ 手机：一张卡的整页 ---
-
-function Item({ k, text, sub, tone, onRemove, add }: { k?: string; text: string; sub?: string; tone?: 'warn'; onRemove?: () => void; add?: preact.ComponentChildren }) {
-  return (
-    <div class="rbt-ct-item">
-      {k && <span class="rbt-ct-item-k">{k}</span>}
-      <span class="rbt-ct-item-v">
-        <span class={tone ? `rbt-ct-warn` : ''}>{text}</span>
-        {sub && <small class={tone ? 'rbt-ct-warn' : 'rbt-muted'}>{sub}</small>}
-      </span>
-      {onRemove && <button type="button" class="rbt-btn rbt-btn-small" onClick={onRemove}>取消专用</button>}
-      {add}
-    </div>
-  );
-}
-
-export function BindingsDetail({ avatar }: { avatar: string }) {
-  const r = useRows().find((x) => x.avatar === avatar);
-  if (!r) return <div class="rbt-page"><Empty>找不到这张卡，可能已经被删除了。</Empty></div>;
-  const p = r.profile;
-  const list = (k: ListKey) => {
-    const l = listOf(r, k);
-    if (!l.length) return <Item text="—" />;
-    return <>{l.map(([key, text]) => <Item key={key} text={text} onRemove={() => unbindItem(r, k, key, text)} />)}</>;
-  };
-  return (
-    // 小标题（专用设置 / 全局世界书 / 全局正则）上面故意多留空，好分组：ui-audit 不查这页的间距
-    <div class="rbt-page rbt-ct-detail" data-lint-spacing="ok">
-      <h2 class="rbt-ct-detail-title">{r.name}</h2>
-      <div class="rbt-ct-sec">专用设置</div>
-      {p?.preset
-        ? <Item k={COL.preset} text={p.preset.name} tone={r.presetMissing ? 'warn' : undefined} sub={r.presetMissing ? '预设不可用，保留当前预设。' : r.presetOtherApi ? `预设适用于「${apiLabel(p.preset.api)}」，当前接口不匹配。` : undefined} onRemove={() => unbindPreset(r)} />
-        : <Item k={COL.preset} text="—" add={<AddPick r={r} k="preset" big />} />}
-      {p?.model
-        ? <Item k={COL.model} text={modelLabel(p.model)} onRemove={() => unbindModel(r)} />
-        : <Item k={COL.model} text={r.modelFromPreset ? modelLabel(r.modelFromPreset) : '—'} sub={r.modelFromPreset ? '用预设推荐的' : undefined} add={modelsApply() ? <AddPick r={r} k="model" big /> : undefined} />}
-      {r.personas.length
-        ? r.personas.map((x) => <Item key={x.id} k={COL.persona} text={x.name} onRemove={() => unbindPersonaUndo(r, x.id, x.name)} />)
-        : <Item k={COL.persona} text={r.defaultPersona ?? '—'} sub={r.defaultPersona ? '全局人设' : undefined} add={<AddPick r={r} k="persona" big />} />}
-      {p?.theme
-        ? <Item k={COL.theme} text={lookLabel(p.theme)} tone={r.themeMissing ? 'warn' : undefined} sub={themeNote(r)} onRemove={() => unbindTheme(r)} />
-        : <Item k={COL.theme} text="全局美化" add={<AddPick r={r} k="theme" big />} />}
-      <small class="rbt-muted rbt-ct-note">{EMPTY_NOTE}</small>
-      <div class="rbt-ct-sec">{COL.worlds}</div>
-      {list('worlds')}
-      <div class="rbt-ct-sec">{COL.regex}</div>
-      {list('regex')}
-      <div class="rbt-ct-actions">
-        <button type="button" class="rbt-btn" onClick={() => openDetail({ kind: 'card', avatar: r.avatar }, r.name)}>打开角色档案</button>
-        {r.has && <button type="button" class="rbt-btn rbt-btn-danger" onClick={() => { void unbindAll(r); }}>清除专用设置</button>}
-      </div>
     </div>
   );
 }

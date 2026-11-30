@@ -4,15 +4,16 @@
  * - 全局 = 酒馆现在的设置，不另外存。本卡专用存在 profiles[卡]，只存和全局不一样的项。
  * - 进卡换上本卡专用之前，把这些项原来是什么记进 settings().baseline；离卡时换回去（见 core/setup.ts leavePlan）。
  *   只记本卡专用的项。预设推荐的模型、关掉别的卡的书、正则归属这些规则改的，和以前一样改了就留着，不记、不换回。
- * - 角色档案里改的才算本卡专用（setCardItem）；酒馆面板里改的是全局，除非那一项已经是本卡专用。
+ * - 角色档案里改的才算本卡专用（setCardItem）；酒馆面板里改的是全局，除非那一项已经是本卡专用（模型除外，见 leaveCard）。
  *
  * 项的键：preset（预设名）/ model / w:书名（开 / 关）/ r:正则 id（开 / 关）。
  * 美化（cardLook.ts 自己换、自己换回）和人设（酒馆自己的「连接到角色」）不走这里。
  */
-import { charaFileName, ctx, currentCharacter, loaded, reloadChatSafe, runSlash, saveSettings, settings, slashQuote, toast, type Any, type Baseline, type EnvProfile } from '../../st/st';
+import { APP_NAME, charaFileName, ctx, currentCharacter, loaded, reloadChatSafe, runSlash, saveSettings, settings, slashQuote, toast, type Any, type Baseline, type EnvProfile } from '../../st/st';
 import { markDeleted } from '../../st/store';
 import { leavePlan, migrateProfile, migrateWorlds, unnamedRegex, worldDefault, type WorldFacts } from '../../core/setup';
-import { currentModel, modelLabel, sameModel, setModel, withoutModelGuard, type ModelChoice } from '../model';
+import { currentModel, modelLabel, modelsApply, presetBindsConnection, presetConnection, sameModel, setModel, withoutModelGuard, writePresetModel, type ModelChoice } from '../model';
+import { updateSource } from '../sources';
 import { openDrawer } from '../../shell/drawers';
 import { archiveVersion, currentPresetName, presetApi, presetNames, switchPreset, worldNames } from '../cards/cards';
 
@@ -208,7 +209,12 @@ export async function leaveCard({ noSave = false, inChatLoad = false } = {}): Pr
   const keys = new Set(overriddenKeys(p));
   // 换了 API：现在的预设是另一种 API 的，不能记成这张卡的
   if (p?.preset && p.preset.api !== presetApi()) keys.delete('preset');
+  // 模型不记：换预设时酒馆会把预设里存的模型一起换上（「将预设与 API 配置绑定」默认开着），
+  // 分不清是玩家改的还是预设带进来的，记了就会把玩家没选过的模型存成这张卡的。要改这张卡的模型，在角色档案里改
+  keys.delete('model');
   const { restore, save } = leavePlan(b.items, live, noSave ? new Set() : keys, sameValue);
+  // 设了全局模型：离卡回到全局，模型按「预设模型 > 全局模型」定（回到的那个预设有模型就用它）
+  if (settings().globalModel && modelsApply()) restore.model = modelFor(undefined, String(restore.preset ?? currentPresetName()));
   // 改成和默认一样的：这张卡不用再单独记
   if (Object.keys(save).length && p) writeProfile(b.avatar, p.cardName, (q) => { for (const [k, v] of Object.entries(save)) setProfileKey(q, k, cardDefault(b.avatar, k) === v ? undefined : v); });
   delete settings().baseline;
@@ -246,7 +252,7 @@ export async function setCardItem(avatar: string, cardName: string, key: string,
   recordBaseline(avatar, { [key]: value });
   const changes: Record<string, unknown> = { [key]: value };
   if (key === 'preset') {
-    const m = profileOf(avatar)?.model ?? settings().presetInfo?.[String(value)]?.model;
+    const m = modelFor(avatar, String(value));
     if (m) changes.model = m;
   }
   settleBaseline(avatar, [key], await applyLive(changes, { quiet: true }));
@@ -283,6 +289,7 @@ export function makeGlobal(avatar: string, cardName: string, key: string): () =>
 
 /** 全局现在是什么：记了原值的用原值（那是进卡前的全局），没记的就是酒馆现在的。 */
 export function globalValue(key: string): unknown {
+  if (key === 'model' && settings().globalModel) return settings().globalModel;
   const b = baseline();
   if (b && key in b.items) return b.items[key].before;
   return liveValue(key);
@@ -309,6 +316,69 @@ export async function setGlobal(key: string, value: unknown): Promise<void> {
   if (key === 'preset') await switchPreset(String(value));
   else await applyLive({ [key]: value });
   archiveVersion.value++;
+}
+
+/**
+ * 预设模型：预设文件里存的 API 和模型（酒馆保存预设时顺手存进去的）。只在酒馆开着「将预设与 API 配置绑定」时算数，
+ * 关着时酒馆换预设不换模型，工具箱也不换。没有是 null。
+ */
+export function presetModel(name: string): ModelChoice | null {
+  if (!presetBindsConnection()) return null;
+  const m = presetConnection(name);
+  return m?.model ? m : null;
+}
+
+/** 进这张卡、用这个预设时该用的模型：角色卡专用模型 > 预设模型 > 全局模型。都没有是 undefined（不换）。 */
+export function modelFor(avatar: string | undefined, preset: string): ModelChoice | undefined {
+  return (avatar ? profileOf(avatar)?.model : undefined) ?? presetModel(preset) ?? settings().globalModel;
+}
+
+/** 正在聊的卡现在不用全局模型：用自己的（'card'）或预设模型（'preset'）。不是就 null。 */
+export function modelHolder(): 'card' | 'preset' | null {
+  const ch = currentCharacter();
+  if (!ch) return null;
+  if (profileOf(String(ch.avatar))?.model) return 'card';
+  return presetModel(currentPresetName()) ? 'preset' : null;
+}
+
+/**
+ * 改预设模型（写进预设文件，null = 不指定）。是正在用的预设、正在聊的卡又没设专用模型时，马上换上。
+ * 返回存没存成。
+ */
+export async function setPresetModel(name: string, m: ModelChoice | null): Promise<boolean> {
+  const ok = await writePresetModel(name, m);
+  archiveVersion.value++;
+  if (!ok) { toast('error', `没能改「${name}」的预设模型。刷新页面后再试一次。`, APP_NAME); return false; }
+  if (modelsApply() && name === currentPresetName() && modelHolder() !== 'card') {
+    const want = modelFor(undefined, name);
+    if (want && !sameModel(want, currentModel())) { await applyLive({ model: want }); warnIfModelMissed(want); }
+  }
+  return true;
+}
+
+/**
+ * 以前在工具箱里给预设记的「推荐模型」写进预设文件，变成预设模型，然后删掉旧记录（只做一次，写不进去的下次再试）。
+ */
+export async function migratePresetModels(): Promise<void> {
+  const names = new Set(presetNames());
+  for (const [name, rec] of Object.entries(settings().presetInfo ?? {})) {
+    if (!rec.model || !names.has(name)) continue;
+    if (await writePresetModel(name, rec.model)) updateSource('preset', name, { model: undefined });
+  }
+}
+
+/**
+ * 全局工具箱里设全局模型（null = 不指定）。正在聊的卡用自己的模型或预设模型时先不换，离开这张卡后换上；
+ * 否则马上换上。
+ */
+export async function setGlobalModel(m: ModelChoice | null): Promise<void> {
+  const s = settings();
+  if (m) s.globalModel = m; else delete s.globalModel;
+  const b = baseline();
+  if (m && b && 'model' in b.items) b.items.model.before = m;
+  saveSettings();
+  archiveVersion.value++;
+  if (m && !modelHolder()) { await applyLive({ model: m }); warnIfModelMissed(m); }
 }
 
 /** 「改回全局」：这张卡的本卡专用全部去掉（美化、人设由调用方一起处理）。返回撤销。 */

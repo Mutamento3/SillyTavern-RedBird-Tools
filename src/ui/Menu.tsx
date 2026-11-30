@@ -14,12 +14,12 @@ export const isPhone = (): boolean => !!window.matchMedia?.('(max-width: 1000px)
  * 小菜单。电脑上贴着按钮弹出；手机上是底部弹出的面板：顶上写这是什么的菜单，最下面一个「取消」。
  * 点菜单外面、按 Esc 都会关掉（由调用方处理）。
  */
-export function Menu({ title, cls, menuRef, onClose, children, closeLabel = '取消', style }: { title: string; cls: string; menuRef: Ref<HTMLDivElement>; onClose: () => void; children: ComponentChildren; /** 改了马上生效的菜单写「完成」 */ closeLabel?: string; /** 电脑上：按钮在会滚动、会裁切的容器里时，用 fixed 坐标贴着按钮弹出 */ style?: Record<string, string | number> }) {
+export function Menu({ title, img, cls, menuRef, onClose, children, closeLabel = '取消', style }: { title: string; /** 手机：标题上面放这张图（角色头像），标题写全、不截断 */ img?: string; cls: string; menuRef: Ref<HTMLDivElement>; onClose: () => void; children: ComponentChildren; /** 改了马上生效的菜单写「完成」 */ closeLabel?: string; /** 电脑上：按钮在会滚动、会裁切的容器里时，用 fixed 坐标贴着按钮弹出 */ style?: Record<string, string | number> }) {
   if (!isPhone()) return <div class={cls} ref={menuRef} role="menu" style={style}>{children}</div>;
   return createPortal(
     <div class="rbt-asheet-wrap">
       <div class="rbt-asheet" ref={menuRef} role="menu" aria-label={title} data-lint-spacing="ok">
-        <div class="rbt-asheet-title">{title}</div>
+        <div class={`rbt-asheet-title${img ? ' who' : ''}`}>{img && <img src={img} alt="" />}{title}</div>
         <div class="rbt-asheet-items">{children}</div>
         <button type="button" class="rbt-asheet-cancel" onClick={onClose}>{closeLabel}</button>
       </div>
@@ -33,8 +33,9 @@ export interface MoreItem { icon: string; text: string; danger?: boolean; onClic
 /**
  * 一行末尾的 ⋯：点开是这一行的其他操作（重命名、删除…）。电脑上贴着按钮弹出，手机上从底部弹出。
  * 按钮常在会横向滚动、会裁切的容器里（表格、列表），所以电脑上用 fixed 坐标贴着按钮，下面放不下就往上弹。
+ * 传了 children 就用它当按钮（比如表格里点角色的头像和名字打开），鼠标移上去显示 title 全文。
  */
-export function MoreMenu({ title, items }: { title: string; items: MoreItem[] }) {
+export function MoreMenu({ title, img, items, children }: { title: string; img?: string; items: MoreItem[]; children?: ComponentChildren }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<Record<string, string | number> | undefined>();
   const ref = useRef<HTMLDivElement>(null);
@@ -43,7 +44,9 @@ export function MoreMenu({ title, items }: { title: string; items: MoreItem[] })
     const b = ref.current?.getBoundingClientRect();
     if (b) {
       const up = window.innerHeight - b.bottom < 40 + items.length * 36;
-      setPos({ position: 'fixed', right: `${window.innerWidth - b.right}px`, ...(up ? { top: 'auto', bottom: `${window.innerHeight - b.top + 4}px` } : { top: `${b.bottom + 4}px` }) });
+      // ⋯ 在一行最右边：菜单右边和按钮对齐往左弹；用别的内容当按钮（在一行最左边）：左边对齐往右弹
+      const x: Record<string, string> = children ? { left: `${b.left}px`, right: 'auto' } : { right: `${window.innerWidth - b.right}px` };
+      setPos({ position: 'fixed', ...x, ...(up ? { top: 'auto', bottom: `${window.innerHeight - b.top + 4}px` } : { top: `${b.bottom + 4}px` }) });
     }
     setOpen(!open);
   };
@@ -54,9 +57,9 @@ export function MoreMenu({ title, items }: { title: string; items: MoreItem[] })
     const r = m.getBoundingClientRect();
     const up = m.style.bottom && m.style.bottom !== 'auto';
     const dy = up ? (b.top - 4) - r.bottom : (b.bottom + 4) - r.top;
-    const dx = b.right - r.right;
+    const dx = children ? b.left - r.left : b.right - r.right;
     if (Math.abs(dy) > 1) { if (up) m.style.bottom = `${parseFloat(m.style.bottom) - dy}px`; else m.style.top = `${parseFloat(m.style.top) + dy}px`; }
-    if (Math.abs(dx) > 1) m.style.right = `${parseFloat(m.style.right) - dx}px`;
+    if (Math.abs(dx) > 1) { if (children) m.style.left = `${parseFloat(m.style.left) + dx}px`; else m.style.right = `${parseFloat(m.style.right) - dx}px`; }
   }, [open]);
   useEffect(() => {
     if (!open) return;
@@ -70,11 +73,11 @@ export function MoreMenu({ title, items }: { title: string; items: MoreItem[] })
   }, [open]);
   return (
     <div class="rbt-more" ref={ref}>
-      <button type="button" class="rbt-iconbtn rbt-more-btn" aria-haspopup="menu" aria-expanded={open} title={`「${title}」的更多操作`} aria-label={`「${title}」的更多操作`} onClick={(e) => { e.stopPropagation(); toggle(); }}>
-        <i class="fa-solid fa-ellipsis" />
+      <button type="button" class={children ? 'rbt-more-trigger' : 'rbt-iconbtn rbt-more-btn'} aria-haspopup="menu" aria-expanded={open} title={children ? title : `「${title}」的更多操作`} aria-label={`「${title}」的更多操作`} onClick={(e) => { e.stopPropagation(); toggle(); }}>
+        {children ?? <i class="fa-solid fa-ellipsis" />}
       </button>
       {open && (
-        <Menu title={title} cls="rbt-more-menu" menuRef={menuRef} style={pos} onClose={() => setOpen(false)}>
+        <Menu title={title} img={img} cls="rbt-more-menu" menuRef={menuRef} style={pos} onClose={() => setOpen(false)}>
           {items.map((it) => (
             <button key={it.text} type="button" role="menuitem" class={it.danger ? 'danger' : ''} onClick={() => { setOpen(false); it.onClick(); }}><i class={`fa-solid ${it.icon} fa-fw`} /> {it.text}</button>
           ))}
