@@ -69,6 +69,8 @@ interface Gen {
   model: string;
   /** 结束后过了一会儿还没收到这一楼（出错了，或者别的插件让酒馆等很久）：小红鸟那一行不再等它 */
   expired: boolean;
+  /** 从什么时候起没看到酒馆的停止按钮（null = 看得到） */
+  hiddenAt: number | null;
 }
 let cur: Gen | null = null;
 let ticker: ReturnType<typeof setInterval> | null = null;
@@ -198,7 +200,7 @@ function wrapFetch(): void {
 function onStart(type: string, params: Any, dryRun: boolean): void {
   if (dryRun || params?.quiet_prompt || type === 'quiet' || type === 'impersonate') return;
   const now = Date.now();
-  cur = { clock: { start: now, thinkAt: null, writeAt: null, lastAt: now }, claimed: false, usage: null, textLen: 0, thinkLen: 0, endAt: null, type, startLen: ctx().chat?.length ?? 0, stopped: false, expired: false, send: undefined, ...lastReply() };
+  cur = { clock: { start: now, thinkAt: null, writeAt: null, lastAt: now }, claimed: false, usage: null, textLen: 0, thinkLen: 0, endAt: null, type, startLen: ctx().chat?.length ?? 0, stopped: false, expired: false, hiddenAt: null, send: undefined, ...lastReply() };
   if (ticker) clearInterval(ticker);
   ticker = setInterval(paintRow, 1000);
   paintRow();
@@ -369,8 +371,10 @@ function paintRow(): void {
   let text: string;
   let state: string;
   if (g && !g.endAt) {
-    // 有的失败（比如没连上接口）不发「生成结束」：停止按钮不在了就当结束了
-    if (now - g.clock.start > 1500 && !generating()) { onEnd(); return; }
+    // 有的失败（比如没连上接口）不发「生成结束」：停止按钮不在了就当结束了。
+    // 插件在回复前先找 AI 时，它一结束停止按钮会消失一下、再出来：连着两次没看到才算
+    if (generating()) g.hiddenAt = null;
+    else if (now - g.clock.start > 1500 && now - (g.hiddenAt ??= now) >= 1500) { onEnd(); return; }
   }
   if (!birdOn()) {
     document.querySelectorAll(`#chat .${LIVE}`).forEach((x) => x.remove());
@@ -523,7 +527,8 @@ export function installUsage(): void {
   document.body.classList.add('rbt-usage');
   es.on(et.GENERATION_STARTED, onStart);
   es.on(et.STREAM_TOKEN_RECEIVED, onToken);
-  es.on(et.GENERATION_ENDED, onEnd);
+  // 插件在回复前先找 AI（后台生成），它结束时酒馆也发「生成结束」。这一轮的请求还没发出去，就不是这一轮结束了
+  es.on(et.GENERATION_ENDED, () => { if (cur?.claimed) onEnd(); });
   es.on(et.GENERATION_STOPPED, onStop);
   es.on(et.MESSAGE_RECEIVED, onReceived);
   // 玩家的消息在生成开始后才加进聊天：马上把小鸟挪回最下面

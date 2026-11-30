@@ -1,5 +1,18 @@
 import type { ComponentChildren } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
 import { CATEGORY_META, CATEGORY_ORDER, type Category } from '../core/attribute';
+import { ctx } from '../st/st';
+
+/** 一段字大约多少 Token：停止改动半秒后再算（用酒馆的分词器，和酒馆面板里显示的一样）。还没算出来是 null。 */
+export function useTokenCount(text: string): number | null {
+  const [n, setN] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    const t = setTimeout(() => { void Promise.resolve(ctx().getTokenCountAsync?.(text)).then((v) => { if (live && typeof v === 'number') setN(v); }).catch(() => {}); }, 500);
+    return () => { live = false; clearTimeout(t); };
+  }, [text]);
+  return n;
+}
 
 export function Chip(props: { color?: string; title?: string; children: ComponentChildren; class?: string }) {
   return (

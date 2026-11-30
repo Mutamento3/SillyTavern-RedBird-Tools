@@ -37,7 +37,7 @@ import { compareVersions, renameSeries, setSeries, sourceFor, sourcesTick, sugge
 import { openDrawer } from '../../shell/drawers';
 import { shortSaveName } from '../../shell/recent';
 import { openBookInEditor } from '../../shell/worldNote';
-import { Empty, NavRow, CheckRow, Tag, Toggle } from '../common';
+import { Empty, NavRow, CheckRow, Tag, Toggle, useTokenCount } from '../common';
 import { attachBook, detachBook, globalValue, setCardItem, setGlobal, trueGlobalWorlds } from '../../tools/env/setup';
 import { currentModel, modelLabel, modelsApply, presetBindsConnection, presetConnection, SOURCE_LABEL, stModelList, type ModelChoice } from '../../tools/model';
 import { currentDetail, detailStack, GLOBAL_TAB_ICONS, GLOBAL_TAB_LABELS, GLOBAL_TABS, globalTab, goBack, openDetail, setGlobalTab, VIEW_LABELS, type GlobalTab } from '../views';
@@ -651,17 +651,6 @@ function PersonaDetail({ id }: { id: string }) {
       <button type="button" class="rbt-btn rbt-btn-small rbt-btn-danger rbt-delete-one" disabled={busy} onClick={async () => { if (await deletePersona(id, () => { personaTick.value++; })) { personaTick.value++; goBack(); } }}>删除人设</button>
     </div>
   );
-}
-
-/** 描述大约多少 Token：停止输入半秒后再算（和酒馆人设面板一样用酒馆的分词器）。还没算出来是 null。 */
-function useTokenCount(text: string): number | null {
-  const [n, setN] = useState<number | null>(null);
-  useEffect(() => {
-    let live = true;
-    const t = setTimeout(() => { void Promise.resolve(ctx().getTokenCountAsync?.(text)).then((v) => { if (live && typeof v === 'number') setN(v); }).catch(() => {}); }, 500);
-    return () => { live = false; clearTimeout(t); };
-  }, [text]);
-  return n;
 }
 
 /** 新建人设：头像、名字、描述。从某张卡点进来的（forCard），建好就给这张卡用；从某段聊天点进来的（forChat），建好就锁定在这段聊天上。 */

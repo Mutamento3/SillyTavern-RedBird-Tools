@@ -12,7 +12,7 @@ import type { Capture } from '../tools/flow/capture';
 import { chatCost, openRouterBalance, pluginName, priceFor, usageTick } from '../tools/flow/usage';
 import { ctx } from '../st/st';
 import { openPresetField } from '../shell/drawers';
-import { fmtTokens } from './common';
+import { fmtTokens, useTokenCount } from './common';
 import { USAGE_COPY as U } from './copy';
 import { ContextChart, CostChart, TimeChart, useFloors } from './FlowChat';
 import { PART_COLOR, PART_NAME } from './FlowSent';
@@ -409,10 +409,11 @@ export function WholeChatGroup({ onOpen }: { onOpen: () => void }) {
   void usageTick.value;
   const floors = useFloors();
   const { isOR, bal } = useBalance();
+  // 和「回复用时」里「比平均快 / 慢」比的是同一个平均
+  const avg = useChatAverages();
   if (!floors.length && !isOR) return null;
   const cost = chatCost();
-  const times = floors.filter((f) => f.timing?.ok).map((f) => f.timing!.total);
-  const avgTime = times.length ? sec(times.reduce((a, b) => a + b, 0) / times.length) : '';
+  const avgTime = avg.time != null ? sec(avg.time) : '';
   return (
     <div class="rbt-flow-g">
       <div class="rbt-flow-group">存档总览</div>
@@ -636,14 +637,28 @@ function timingOf(u: ReplyUsage): { wait: number; think: number; write: number; 
   return { wait: parts[0], think: parts[1], write: parts[2], total };
 }
 
+/**
+ * 这一轮回复写了多少 Token（思考在内）、其中思考多少：接口给的准数；
+ * 接口没给（很多反代、公益站不带用量）就用酒馆的分词器数这一楼，和酒馆每楼显示的 Token 数一样。还没数完 = null。
+ */
+function useReplyTokens(cap: Capture): { out: number; think: number } | null {
+  const u = cap.usage;
+  const m = u?.output ? null : ctx().chat?.[cap.targetFloor ?? -1];
+  const think = useTokenCount(m ? String(m.extra?.reasoning ?? '') : '');
+  const text = useTokenCount(m ? String(m.mes ?? '') : '');
+  if (u?.output) return { out: u.output, think: u.reasoning ?? 0 };
+  return think == null || text == null ? null : { out: think + text, think };
+}
+
 /** 「回复」：AI 写了多少 Token，占最大回复长度多少，思考和正文各多少。预览还没写，不显示。 */
 export function OutputSection({ cap }: { cap: Capture }) {
   const u: ReplyUsage | undefined = cap.usage;
+  const r = useReplyTokens(cap);
   if (cap.genType === 'preview') return null;
   const head = (body: preact.ComponentChildren) => <Sec title="回复" right={<UnitToggle />}>{body}</Sec>;
   if (!u || (!u.output && u.wait == null)) return head(<p class="rbt-sec-note">写完后显示。</p>);
-  const out = u.output ?? 0;
-  const thinkTokens = u.reasoning ?? 0;
+  if (!r) return head(null);
+  const { out, think: thinkTokens } = r;
   const text = Math.max(0, out - thinkTokens);
   const limit = cap.budget?.reply || 0;
   // 条：按最大回复长度画，看得出写满了多少
@@ -672,10 +687,11 @@ export function OutputSection({ cap }: { cap: Capture }) {
 export function TimeSection({ cap }: { cap: Capture }) {
   const avg = useChatAverages();
   const u: ReplyUsage | undefined = cap.usage;
+  const r = useReplyTokens(cap);
   if (cap.genType === 'preview' || !u) return null;
   const t = timingOf(u);
   if (!t) return null;
-  const text = Math.max(0, (u.output ?? 0) - (u.reasoning ?? 0));
+  const text = r ? Math.max(0, r.out - r.think) : 0;
   const speed = text && t.write > 1000 ? `正文回复速度：${Math.round(text / (t.write / 1000))} Token/秒` : '';
   const tpct = (n: number) => `${t.total ? (n / t.total) * 100 : 0}%`;
   const side = Object.entries(u.side ?? {}).filter(([, x]) => x.ms);

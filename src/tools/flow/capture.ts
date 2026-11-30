@@ -98,12 +98,13 @@ export function restoreCaptures(list: Omit<Capture, 'id'>[]): void {
 }
 
 let pendingWI: Any[] = [];
-let lastGen: { type: string; quiet: boolean } = { type: 'normal', quiet: false };
 /**
- * 一次生成只拼一次提示词。生成开始之后的第一次算这一轮；之外拼出来的（插件直接找 AI 发请求，比如配图提示词）
- * 不发「生成开始」，算后台请求，不然会被当成「这一轮」、还标成下一楼。
+ * 一次生成只拼一次提示词。正文生成开始之后、还没拼的那一次算这一轮（mainGen）；
+ * 插件在这期间先发的后台生成（quiet，比如回复前先让 AI 规划）先拼，算后台（quietGens 个还没拼）。
+ * 两样都不是的（插件直接找 AI 发请求，比如配图提示词，不发「生成开始」）也算后台，不然会被当成「这一轮」、还标成下一楼。
  */
-let genOpen = false;
+let mainGen: string | null = null;
+let quietGens = 0;
 /** 这一轮正文的提示词拼好的时间（用量那边靠它认出哪个请求是正文：拼好之前插件发的请求不算） */
 export let mainPromptAt = 0;
 /** 在聊天里点了某一楼的用量那一行：花费明细打开这一楼那一轮（看完就清掉） */
@@ -256,11 +257,12 @@ function presetName(): string {
 
 // ------------------------------------------------------------- capture ---
 
-function buildCapture(chatOut: Any[], structured: StructuredMessage[], wiRaw: Any[], gen: typeof lastGen): Capture {
+/** chatLen：拼好提示词那一刻聊天有几楼（分析是等页面空闲才做的，那时 AI 这一楼可能已经开始写、加进聊天了） */
+function buildCapture(chatOut: Any[], structured: StructuredMessage[], wiRaw: Any[], gen: { type: string; quiet: boolean }, chatLen: number): Capture {
   const c = ctx();
   const char = currentCharacter();
   const scopes = currentBookScopes();
-  const chat: Any[] = c.chat ?? [];
+  const chat: Any[] = (c.chat ?? []).slice(0, chatLen);
   const wi = collectWI(wiRaw, scopes, chat);
   const { prompts, overridden } = presetPrompts();
   const chatMessages: ChatMessageInfo[] = chat
@@ -281,9 +283,10 @@ function buildCapture(chatOut: Any[], structured: StructuredMessage[], wiRaw: An
   });
 
   const type = gen.quiet ? 'quiet' : gen.type;
+  // 换一版、继续：写在最后一楼上；重新生成：酒馆拼提示词之前已经删了最后一楼，和新发一样写在最后面
   const targetFloor = type === 'quiet' || type === 'impersonate'
     ? null
-    : ['swipe', 'regenerate', 'continue'].includes(type) ? chat.length - 1 : chat.length;
+    : ['swipe', 'continue'].includes(type) ? chat.length - 1 : chat.length;
 
   return {
     id: nextId++,
@@ -337,11 +340,13 @@ export function installFlowCapture(): void {
 
   es.on(et.GENERATION_STARTED, (type: string, params: Any, dryRun: boolean) => {
     if (dryRun) return;
-    lastGen = { type: type || 'normal', quiet: !!params?.quiet_prompt };
-    genOpen = true;
+    if (params?.quiet_prompt) quietGens++;
+    else { mainGen = type || 'normal'; quietGens = 0; }
     pendingWI = [];
   });
-  for (const ev of [et.GENERATION_ENDED, et.GENERATION_STOPPED]) es.on(ev, () => { genOpen = false; });
+  // 插件的后台生成结束时酒馆也发「生成结束」，这时正文还没拼：只清后台的
+  es.on(et.GENERATION_ENDED, () => { quietGens = 0; });
+  es.on(et.GENERATION_STOPPED, () => { mainGen = null; quietGens = 0; });
 
   es.on(et.WORLD_INFO_ACTIVATED, (entries: Any[]) => {
     pendingWI = Array.isArray(entries) ? [...entries] : [];
@@ -354,9 +359,11 @@ export function installFlowCapture(): void {
     const chatOut = data.chat.map((m: Any) => ({ role: m.role, content: m.content }));
     const structured = flattenCollection(loaded.openai?.promptManager?.messages);
     const wiRaw = pendingWI;
-    const gen = data.dryRun ? { type: 'preview', quiet: false } : genOpen ? lastGen : { type: 'quiet', quiet: true };
-    if (!data.dryRun && genOpen && !lastGen.quiet) mainPromptAt = Date.now();
-    if (!data.dryRun) genOpen = false;
+    const chatLen = ctx().chat?.length ?? 0;
+    let gen = { type: 'quiet', quiet: true };
+    if (data.dryRun) gen = { type: 'preview', quiet: false };
+    else if (quietGens) quietGens--;
+    else if (mainGen) { gen = { type: mainGen, quiet: false }; mainGen = null; mainPromptAt = Date.now(); }
     const budget = readBudget();
     // 酒馆刚用模型的分词器把这一轮算过一遍（在发这个事件之前），总数以它为准
     const stTokens = Number(loaded.openai?.promptManager?.tokenUsage) || 0;
@@ -369,7 +376,7 @@ export function installFlowCapture(): void {
     later(() => {
       const t0 = performance.now();
       try {
-        const cap = buildCapture(chatOut, structured, wiRaw, gen);
+        const cap = buildCapture(chatOut, structured, wiRaw, gen, chatLen);
         cap.result = scaleTokens(cap.result, stTokens);
         cap.budget = budget;
         // 原始提示词只留最新一轮（导出诊断只用最新的），旧的几轮去掉这一份
