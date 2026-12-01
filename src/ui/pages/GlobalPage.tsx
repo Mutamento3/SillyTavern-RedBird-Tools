@@ -359,6 +359,7 @@ export function PluginList() {
   useEffect(() => { checkPluginUpdates(list.map((e) => e.id)); }, []);
   const states = pluginStates.value;
   const fresh = list.filter((e) => states[e.id] === 'new');
+  const updated = list.filter((e) => states[e.id] === 'updated');
   const apply = async () => {
     const ext = loaded.extensions;
     if (!ext) return;
@@ -411,12 +412,13 @@ export function PluginList() {
           </div>
         );
       })}
-      {changed.length > 0 && (
-        <div class="rbt-warn rbt-row-between">
-          <span>{changed.length} 个插件的开关改动待保存，保存并刷新后生效。</span>
-          <span class="rbt-row">
-            <button class="rbt-btn rbt-btn-small" disabled={busy} onClick={() => setWant({})}>撤销更改</button>
-            <button class="rbt-btn rbt-btn-small rbt-btn-primary" disabled={busy} onClick={apply}>保存并刷新</button>
+      {/* 钉在底部：列表长时翻到哪都看得到；加到桌面的网页没有浏览器的刷新按钮，只能点这里 */}
+      {(changed.length > 0 || updated.length > 0) && (
+        <div class="rbt-selbar" role="toolbar" aria-label="刷新页面">
+          <span class="rbt-selbar-text">{changed.length ? `改了 ${changed.length} 个插件的开关，刷新页面后生效。` : `${updated.length} 个插件已更新，刷新页面后生效。`}</span>
+          <span class="rbt-selbar-btns">
+            {changed.length > 0 && <button type="button" class="rbt-btn rbt-btn-small" disabled={busy} onClick={() => setWant({})}>撤销</button>}
+            <button type="button" class="rbt-btn rbt-btn-small rbt-btn-primary" disabled={busy} onClick={changed.length ? apply : () => location.reload()}>{changed.length ? '保存并刷新' : '刷新页面'}</button>
           </span>
         </div>
       )}

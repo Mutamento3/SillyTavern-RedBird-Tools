@@ -144,8 +144,8 @@ export function rgba(css: string): [number, number, number, number] | null {
  * 聊天区背后的背景图不受影响（那是 --rbd-canvas）。
  */
 let lastSolid = '';
-/** 主题的三个颜色：正文、模糊色调（左栏和面板）、聊天色调（顶栏）。 */
-export interface SurfaceVars { body?: string; tint?: string; chat?: string }
+/** 主题的两个颜色：正文、模糊色调（左栏、顶栏和面板）。 */
+export interface SurfaceVars { body?: string; tint?: string }
 /** 卡的美化盖着时，用它的颜色，不用酒馆全局主题的（见 cardLook.ts）。 */
 let override: SurfaceVars | null = null;
 /**
@@ -159,7 +159,6 @@ function surfaceVars(): Required<SurfaceVars> {
   return {
     body: read('--SmartThemeBodyColor', override?.body),
     tint: read('--SmartThemeBlurTintColor', override?.tint),
-    chat: read('--SmartThemeChatTintColor', override?.chat),
   };
 }
 function solidSurface(): void {
@@ -174,7 +173,7 @@ function solidSurface(): void {
     }
   };
   // 开着自带美化时，底色是自带美化的实色（写在 CSS 里；行内样式会压过它，所以要拿掉）
-  if (lookShown() || !document.body) { set('', ''); ink('', ''); return; }
+  if (lookShown() || !document.body) { set('', ''); ink(''); return; }
   const v = surfaceVars();
   const text = rgba(v.body);
   const lightText = !text || (0.299 * text[0] + 0.587 * text[1] + 0.114 * text[2]) > 128;
@@ -185,9 +184,9 @@ function solidSurface(): void {
     const mix = (x: number) => Math.round(x * c[3] + base * (1 - c[3]));
     return `rgb(${mix(c[0])}, ${mix(c[1])}, ${mix(c[2])})`;
   };
-  // 左栏、面板用「模糊色调」；顶栏用「聊天色调」（和聊天区同色），都垫成实色。聊天区本身不动，背景图照样看得见
+  // 左栏、顶栏、面板都用「模糊色调」，垫成实色。聊天区本身不动，背景图照样看得见。
+  // （顶栏以前用「聊天色调」：别人的美化里聊天区铺着背景图，这个颜色连不成一片，顶栏就成了单独一条别的颜色）
   const panel = solid(v.tint);
-  const nav = solid(v.chat);
   // 保底：有的美化只给酒馆自己的面板改了字色（比如全局白字、面板白底，再点名酒馆面板改成深色字）。
   // 工具箱的面板不在它的名单里，就成了白字白底。字和底色对比太低时，面板里的字换成黑或白；看得清的美化不动
   const fix = (bgCss: string): '' | 'dark' | 'light' => {
@@ -196,11 +195,11 @@ function solidSurface(): void {
     if (contrast(text, bg) >= 3) return '';
     return luminance(bg) > 0.4 ? 'dark' : 'light';
   };
-  const panelInk = fix(panel || v.tint), navInk = fix(nav || v.chat);
-  ink(panelInk, navInk);
-  // 灰字是字色调淡出来的，正文看得清、调淡后可能就看不清：在面板、面板上的卡片、顶栏上量，不够 4.5:1 就调深
-  const t3 = grayNeed([[panel || v.tint, panelInk ? INK[panelInk] : text], [nav || v.chat, navInk ? INK[navInk] : text]]);
-  set(panel, nav, t3 > T3 ? `${Math.round(Math.max(T2, Math.min(1, t3 + 0.14)) * 100)}%` : '', t3 > T3 ? `${Math.round(t3 * 100)}%` : '');
+  const panelInk = fix(panel || v.tint);
+  ink(panelInk);
+  // 灰字是字色调淡出来的，正文看得清、调淡后可能就看不清：在面板和面板上的卡片上量，不够 4.5:1 就调深
+  const t3 = grayNeed([[panel || v.tint, panelInk ? INK[panelInk] : text]]);
+  set(panel, panel || v.tint, t3 > T3 ? `${Math.round(Math.max(T2, Math.min(1, t3 + 0.14)) * 100)}%` : '', t3 > T3 ? `${Math.round(t3 * 100)}%` : '');
 }
 
 /** 面板换成深色 / 浅色字时的字色（和 look.css 的 rbt-ink-* 一样）。 */
@@ -236,14 +235,12 @@ function contrast(a: number[], b: number[]): number {
   return (x + 0.05) / (y + 0.05);
 }
 
-/** 面板 / 顶栏的字要不要换成深色或浅色（CSS 见 look.css 的 rbt-ink-*）。 */
-function ink(panel: '' | 'dark' | 'light', nav: '' | 'dark' | 'light'): void {
+/** 左栏、顶栏、面板的字要不要换成深色或浅色（CSS 见 look.css 的 rbt-ink-*）。 */
+function ink(panel: '' | 'dark' | 'light'): void {
   const b = document.body;
   if (!b) return;
   b.classList.toggle('rbt-ink-dark', panel === 'dark');
   b.classList.toggle('rbt-ink-light', panel === 'light');
-  b.classList.toggle('rbt-nav-ink-dark', nav === 'dark');
-  b.classList.toggle('rbt-nav-ink-light', nav === 'light');
 }
 
 /** 卡的美化换上 / 拿掉以后重新算一次底色。`vars`：卡的美化的颜色（拿掉时传 null，回到酒馆全局主题的）。 */

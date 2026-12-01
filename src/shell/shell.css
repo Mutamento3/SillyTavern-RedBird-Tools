@@ -61,6 +61,9 @@ body.rbt-shell #top-settings-holder .drawer-content.openDrawer { pointer-events:
 /* 外壳也不画任何东西（美化常给顶栏、抽屉外壳加底色和阴影，会变成一条挡在页面上的色块） */
 body.rbt-shell #top-settings-holder,
 body.rbt-shell #top-settings-holder > .drawer { background: none !important; box-shadow: none !important; border: 0 !important; }
+/* 美化挂在原顶栏上的装饰（比如左上角的标志）：原顶栏高度是 0，它们却是绝对定位的，层级又比顶栏高，会压在顶栏的角色名上 */
+body.rbt-shell :is(#top-bar, #top-settings-holder)::before,
+body.rbt-shell :is(#top-bar, #top-settings-holder)::after { content: none !important; }
 
 /* ---- 聊天栏：占左栏和工具箱之外的全部宽度 ---- */
 body.rbt-shell #sheld {
@@ -409,7 +412,7 @@ body.rbt-shell .rbt-nav {
   padding: 0 var(--rbd-s-4);
   box-sizing: border-box;
   color: var(--SmartThemeBodyColor);
-  /* 主题的聊天色调是半透明时，look.ts 会给一个垫了实色的 --rbd-canvas-solid，免得消息从顶栏底下透出来 */
+  /* 别人的美化：look.ts 给 --rbd-canvas-solid（垫成实色的模糊色调，和左栏、面板同色）；自带美化：聊天区的颜色 */
   background: var(--rbd-canvas-solid, var(--rbd-canvas, var(--SmartThemeBlurTintColor, #0f1013)));
   border-bottom: 1px solid var(--rbd-hairline, color-mix(in srgb, var(--rbd-text1) 6%, transparent));
   font-family: var(--rbd-font, inherit);

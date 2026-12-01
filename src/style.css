@@ -1256,6 +1256,9 @@ html.rbt-look:is(.rbt-look-light, .rbt-look-warm) .rbt-header-tabs .rbt-tabs but
   border-top: 1px solid var(--hair, var(--rbt-border)); background: var(--rbd-bg1, #1e1e21);
 }
 .rbt-selbar .rbt-input { flex: 1 1 160px; min-width: 0; }
+/* 一句说明 + 一组按钮（插件页的「保存并刷新」）：放不下时按钮整组换到下一行，靠右 */
+.rbt-selbar-text { flex: 1 1 12em; font-size: 12.5px; font-weight: 600; color: var(--t1); }
+.rbt-selbar-btns { display: flex; gap: 8px; margin-left: auto; }
 .rbt-panel .rbt-btn-danger, .rbt-scope .rbt-btn-danger { color: #ff453a; box-shadow: inset 0 0 0 1px color-mix(in srgb, #ff453a 45%, transparent); background: color-mix(in srgb, #ff453a 8%, transparent); }
 .rbt-panel .rbt-btn-danger:hover, .rbt-scope .rbt-btn-danger:hover { background: color-mix(in srgb, #ff453a 16%, transparent); }
 .rbt-delete-one { align-self: flex-start; }

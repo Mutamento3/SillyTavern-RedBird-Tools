@@ -7,8 +7,8 @@
   "css": "dist/style.css",
   "generate_interceptor": "rbtThinkInterceptor",
   "author": "RedBird",
-  "version": "0.6.54",
+  "version": "0.6.55",
   "auto_update": true,
   "homePage": "https://github.com/RebBirdTD/SillyTavern-RedBird-Tools",
-  "rbt_whats_new": "在酒馆面板里改的预设、世界书、正则都算全局，不再记进正在聊的卡。要改这张卡专用的，去聊天工具箱的「角色档案」。"
+  "rbt_whats_new": "用别人的美化时，顶栏和两边同一个颜色，美化的标志不再压住角色名。插件页的「保存并刷新」固定在底部，滑到哪里都能点。"
 }
