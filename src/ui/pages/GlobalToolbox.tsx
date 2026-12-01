@@ -38,7 +38,7 @@ import { openDrawer } from '../../shell/drawers';
 import { shortSaveName } from '../../shell/recent';
 import { openBookInEditor } from '../../shell/worldNote';
 import { Empty, NavRow, CheckRow, Tag, Toggle, useTokenCount } from '../common';
-import { attachBook, detachBook, globalValue, modelHolder, presetModel, setCardItem, setGlobal, setGlobalModel, setPresetModel, trueGlobalWorlds } from '../../tools/env/setup';
+import { attachBook, detachBook, globalValue, heldByCard, keptForCard, modelHolder, presetModel, setCardItem, setGlobal, setGlobalModel, setPresetModel, trueGlobalWorlds } from '../../tools/env/setup';
 import { currentModel, modelLabel, modelsApply, presetBindsConnection, presetConnection, sameModel, SOURCE_LABEL, stModelList, type ModelChoice } from '../../tools/model';
 import { currentDetail, detailStack, GLOBAL_TAB_ICONS, GLOBAL_TAB_LABELS, GLOBAL_TABS, globalTab, goBack, openDetail, setGlobalTab, VIEW_LABELS, type GlobalTab } from '../views';
 import { installPlugin } from '../../tools/importer';
@@ -513,8 +513,8 @@ function PresetsPage() {
 // ------------------------------------------------------------ models ---
 
 /**
- * 模型：左边全局模型；右边列出会换模型的地方（角色卡专用模型、预设模型），点一行打开那张卡或那个预设。
- * 换卡时的顺序：角色卡专用模型 > 预设模型 > 全局模型（见 setup.ts modelFor）。
+ * 模型：和正则页一样分三段「全局 / 预设专用 N / 角色卡专用 N」，最上面一行写优先顺序。
+ * 换卡时的顺序：角色卡专用模型 > 预设专用模型 > 全局模型（见 setup.ts modelFor）。点一行打开那张卡或那个预设。
  */
 function ModelsPage() {
   void archiveVersion.value;
@@ -524,29 +524,23 @@ function ModelsPage() {
   const profiles = settings().profiles;
   const cards: { avatar: string; name: string; model: ModelChoice }[] = (ctx().characters ?? []).filter((ch: Any) => profiles[ch.avatar]?.model).map((ch: Any) => ({ avatar: String(ch.avatar), name: String(ch.name), model: profiles[ch.avatar]!.model! }));
   const presets = presetNames().map((n) => ({ name: n, m: presetModel(n) })).filter((p) => p.m);
-  const bound = presetBindsConnection();
   return (
-    <div class="rbt-page">
-      <div class="rbt-page-cols">
-        <div class="rbt-page-group">
-          <GlobalModelSection />
-        </div>
-        <div class="rbt-page-group">
-          {!cards.length && !presets.length && bound && <Section title="会换模型的"><small class="rbt-muted">没有角色卡或预设会换模型。</small></Section>}
-          {cards.length > 0 && (
-            <Section title="角色卡专用模型" hint="进这些卡时，换成卡自己的模型">
-              {cards.map((c) => <NavRow key={c.avatar} img={thumbnailUrl(c.avatar)} title={c.name} sub={modelLabel(c.model)} onClick={() => openDetail({ kind: 'card', avatar: c.avatar }, back)} />)}
-            </Section>
-          )}
-          {presets.length > 0 && (
-            <Section title="预设模型" hint="换到这些预设时，换成预设里的模型。没设专用模型的卡也用它">
-              {presets.map((p) => <NavRow key={p.name} title={p.name} sub={modelLabel(p.m!)} onClick={() => openDetail({ kind: 'preset', name: p.name }, back)} />)}
-            </Section>
-          )}
-          {!bound && <Section title="预设模型"><small class="rbt-muted">酒馆关着「将预设与 API 配置绑定」，换预设时不换模型。</small></Section>}
-        </div>
-      </div>
-    </div>
+    <ScopePage id="models" lead="进卡时用哪个模型：角色卡专用模型 → 预设专用模型 → 全局模型，排在前面的优先。"
+      labels={['全局', '预设专用', '角色卡专用']} presetCount={presets.length} cardCount={cards.length}
+      now={<GlobalModelSection />}
+      presets={
+        <Section title="预设专用模型" hint="换到这些预设时，换成这个模型。没设专用模型的卡也用它">
+          {!presetBindsConnection() ? <small class="rbt-muted">酒馆关着「将预设与 API 配置绑定」，换预设时不换模型。</small>
+            : !presets.length ? <small class="rbt-muted">没有预设设了专用模型。在预设详情里可以设。</small>
+            : presets.map((p) => <NavRow key={p.name} title={p.name} sub={modelLabel(p.m!)} onClick={() => openDetail({ kind: 'preset', name: p.name }, back)} />)}
+        </Section>
+      }
+      cards={
+        <Section title="角色卡专用模型" hint="进这些卡时，换成卡自己的模型">
+          {!cards.length ? <small class="rbt-muted">没有角色卡设了专用模型。在角色档案或「角色」标签里可以设。</small>
+            : cards.map((c) => <NavRow key={c.avatar} img={thumbnailUrl(c.avatar)} title={c.name} sub={modelLabel(c.model)} onClick={() => openDetail({ kind: 'card', avatar: c.avatar }, back)} />)}
+        </Section>
+      } />
   );
 }
 
@@ -1425,37 +1419,38 @@ function InstallPlugin() {
 }
 
 /**
- * 全局模型：没设专用模型、预设也没有模型的卡用它。「不指定」= 不设（进卡时不换模型）。
- * 正在聊的卡用自己的模型或预设模型时，换了先不生效，离开这张卡后换上（和全局预设一样）。
+ * 全局模型 = API 面板里的模型（和全局预设一样，不另外存）。
+ * 正在聊的卡用自己的模型时，换了先不生效，离开这张卡后换上。
  */
 function GlobalModelSection() {
   void archiveVersion.value;
   void sourcesTick.value;
+  void envReport.value; // 在酒馆里换了模型时重画
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   if (!modelsApply()) return null;
-  const value = settings().globalModel;
+  const value = globalValue('model') as ModelChoice | null;
   const cur = currentModel();
-  const holder = modelHolder();
-  const set = async (m: ModelChoice | null) => { setOpen(false); setBusy(true); try { await setGlobalModel(m); } finally { setBusy(false); } };
+  const held = heldByCard('model');
+  const kept = keptForCard('model');
+  // 列表按全局模型的 API 列（正在聊的卡可能用着别的 API）
+  const src = value?.source ?? cur?.source;
+  const set = async (m: ModelChoice) => { setOpen(false); setBusy(true); try { await setGlobalModel(m); } finally { setBusy(false); } };
   return (
-    <Section title="全局模型" hint="没设专用模型、预设也没有模型的卡都用它">
-      <PickRow k="模型" value={value ? value.model : '不指定'} sub={value ? SOURCE_LABEL[value.source] ?? value.source : undefined}
+    <Section title="全局模型" hint="就是「API 设置」里选的模型，没设专用模型时用它">
+      <PickRow k="模型" value={value?.model || '没选模型'} sub={value?.model ? SOURCE_LABEL[value.source] ?? value.source : undefined}
         disabled={busy} busy={busy} open={open} onToggle={() => setOpen(!open)} onClose={() => setOpen(false)}
-        top={<MenuOpt title="不指定" sub="进卡时不换模型" selected={!value} onPick={() => { void set(null); }} />}
-        head={cur ? `${SOURCE_LABEL[cur.source] ?? cur.source} 的模型` : undefined}
-        options={cur ? stModelList(cur.source).map((o) => ({ key: o.id, title: o.label, selected: !!value && value.source === cur.source && value.model === o.id, onPick: () => { void set({ source: cur.source, model: o.id }); } })) : []}
+        head={src ? `${SOURCE_LABEL[src] ?? src} 的模型` : undefined}
+        options={src ? stModelList(src).map((o) => ({ key: o.id, title: o.label, selected: !!value && value.source === src && value.model === o.id, onPick: () => { void set({ source: src, model: o.id }); } })) : []}
         bottom={<><MenuHead>列表里没有，手动填写</MenuHead><ModelForm initial={value ?? cur ?? undefined} onUse={(m) => { void set(m); }} /></>} />
-      {value && holder && cur && !sameModel(cur, value) && (
-        <small class="rbt-muted">{holder === 'card' ? `「${currentCharacter()?.name}」用自己的「${cur.model}」。` : `「${currentCharacter()?.name}」用预设模型「${cur.model}」。`}在这里换的全局模型，离开这张卡后生效。</small>
-      )}
-      <small class="rbt-muted">进卡时模型按这个顺序决定：角色卡专用模型 → 预设模型 → 全局模型。</small>
+      {held !== null && cur && <small class="rbt-muted">{modelHolder() === 'card' ? `「${held}」用自己的「${cur.model}」。` : `「${held}」用预设专用模型「${cur.model}」。`}在这里换的全局模型，离开这张卡后生效。</small>}
+      {kept !== null && cur && value && !sameModel(cur, value) && <small class="rbt-muted">「API 设置」里现在是「{cur.model}」，是上次聊「{kept}」时换上的。打开别的角色卡时，换回上面这个模型。</small>}
     </Section>
   );
 }
 
 /**
- * 预设模型：预设文件里存的 API 和模型（酒馆保存预设时也会存进去）。在这里改直接写进预设文件，只改这两项。
+ * 预设专用模型：预设文件里存的 API 和模型（酒馆保存预设时也会存进去）。在这里改直接写进预设文件，只改这两项。
  * 选择框和角色档案里选模型一样：列出现在连着的 API 的模型，列表里没有的手动填写。
  */
 function PresetModelSection({ name }: { name: string }) {
@@ -1468,7 +1463,7 @@ function PresetModelSection({ name }: { name: string }) {
   const cur = currentModel();
   const set = async (m: ModelChoice | null) => { setOpen(false); setBusy(true); try { await setPresetModel(name, m); } finally { setBusy(false); } };
   return (
-    <Section title="预设模型" hint="换到这个预设时换成这个模型。没设专用模型的卡也用它">
+    <Section title="预设专用模型" hint="换到这个预设时换成这个模型。没设专用模型的卡也用它">
       <PickRow k="模型" value={value ? value.model : '不指定'} sub={value ? SOURCE_LABEL[value.source] ?? value.source : undefined}
         disabled={busy} busy={busy} open={open} onToggle={() => setOpen(!open)} onClose={() => setOpen(false)}
         top={<MenuOpt title="不指定" sub="换到这个预设时不换模型" selected={!value} onPick={() => { void set(null); }} />}

@@ -364,7 +364,7 @@ function TagHelp({ info }: { info: CardInfo }) {
           <li><Pill kind="global" /><span>所有卡都用。在酒馆自己的面板（预设设置、API 设置等）里改的，改的就是全局。</span></li>
           <li><Pill kind="card" img={thumbnailUrl(info.avatar)} /><span>只这张卡用。在这一页里改的，会自动记成本卡专用，以后进这张卡都用它。</span></li>
           <li><Pill kind="chat" /><span>只有现在这段聊天用，比如锁在这段聊天上的背景、人设。</span></li>
-          <li><Pill kind="preset" /><span>用这个预设时才用，比如预设模型。</span></li>
+          <li><Pill kind="preset" /><span>用这个预设时才用，比如预设专用模型。</span></li>
           <li><span>想让这张卡全部回到全局，点「清除专用设置」。想让所有卡都用这张卡的某一项，在那一项的选择框里点「让所有卡都用」。</span></li>
         </ul>
       )}

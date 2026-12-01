@@ -7,8 +7,8 @@
   "css": "dist/style.css",
   "generate_interceptor": "rbtThinkInterceptor",
   "author": "RedBird",
-  "version": "0.6.52",
+  "version": "0.6.53",
   "auto_update": true,
   "homePage": "https://github.com/RebBirdTD/SillyTavern-RedBird-Tools",
-  "rbt_whats_new": "全局工具箱新增「模型」标签，可以看到每张卡、每个预设会换成哪个模型，也能设全局模型；进卡后模型不会再莫名变回去。"
+  "rbt_whats_new": "全局工具箱的「模型」分成「全局」「预设专用」「角色卡专用」三段，最上面写着哪个优先；全局模型就是「API 设置」里选的模型。"
 }

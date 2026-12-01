@@ -4,7 +4,7 @@
  * 要换的（按优先级）：
  * 1. 这张卡的本卡专用：预设、模型、全局世界书 / 全局正则在这张卡停用或启用（只给这张卡用的书是附加世界书，酒馆自己加载）；
  * 2. 没设专用的项只做确定该做的事：
- *    - 预设模型（预设文件里存的，见 setup.ts modelFor）；
+ *    - 预设专用模型（预设文件里存的，见 setup.ts modelFor）；
  *    - 别的卡绑定的世界书被开成了全局 → 关掉。
  * 换之前记下原值（baseline），离卡时换回去。插件（酒馆不能在运行中开关）提示一键启用并刷新。
  */
@@ -57,7 +57,7 @@ export function planFor(char: Any): ApplyPlan {
   }
   const targetPreset = plan.preset ?? cur;
 
-  // --- model: 角色卡专用模型 > 预设模型 > 全局模型
+  // --- model: 角色卡专用模型 > 预设专用模型；都没有不换（用全局模型）
   const wantModel = modelFor(avatar, targetPreset);
   if (wantModel && modelsApply()) plan.model = wantModel;
 
@@ -115,7 +115,7 @@ let modelJob: Promise<void> = Promise.resolve();
 /**
  * 换上这张卡的设置。`deferModel` 时先把预设、世界书、正则换好就返回（换卡时酒馆在等这一步才显示聊天），
  * 模型放到后面再换：换模型要连 API、等模型列表，手机上要一两秒，而显示聊天用不到它。
- * 只给本卡专用的项记原值（离卡换回）；预设推荐的模型、别的卡的书、正则归属这些规则改的不记，改了就留着（和以前一样）。
+ * 给本卡专用的项和这张卡换上的模型（卡专用或预设专用）记原值，离卡换回；别的卡的书、正则归属这些规则改的不记，改了就留着。
  */
 export async function applyPlan(plan: ApplyPlan, opts: { deferModel?: boolean; onModel?: (changes: string[]) => void } = {}): Promise<string[]> {
   const changes: string[] = [];
@@ -124,8 +124,9 @@ export async function applyPlan(plan: ApplyPlan, opts: { deferModel?: boolean; o
   const profile = profileOf(plan.avatar);
   const own = overriddenKeys(profile).filter((k) => !(k === 'preset' && profile?.preset?.api !== presetApi()));
   const first = targetsOf(plan, !opts.deferModel);
-  // 本卡专用的项都记原值，包括进卡时本来就一样的（之后在酒馆里改它，离卡时才知道要记进这张卡）
-  const mine = own;
+  // 本卡专用的项都记原值，包括进卡时本来就一样的（之后在酒馆里改它，离卡时才知道要记进这张卡）。
+  // 模型只要这张卡要换（卡专用或预设专用的）也记：换预设时酒馆会顺带换模型，离卡要换回全局模型
+  const mine = plan.model && !own.includes('model') ? [...own, 'model'] : own;
   recordBaseline(plan.avatar, Object.fromEntries(mine.map((k) => [k, k in first ? first[k] : liveValue(k)])));
   // 这张卡要换模型（本卡专用或预设推荐的，模型可能稍后才换）：换预设顺带换掉模型是预料之中，不弹「模型变了」
   const doneList = await applyLive(first, { inChatLoad: true, quiet: !!plan.model });
@@ -149,12 +150,11 @@ export async function applyPlan(plan: ApplyPlan, opts: { deferModel?: boolean; o
       try {
         const m = plan.model;
         if (m && !moved() && !sameModel(m, currentModel())) {
-          const isOwn = own.includes('model');
-          if (isOwn) recordBaseline(plan.avatar, { model: m });
+          recordBaseline(plan.avatar, { model: m });
           const ok = (await applyLive({ model: m })).length > 0;
-          if (isOwn) settleBaseline(plan.avatar, ['model'], ok ? ['model'] : []);
+          settleBaseline(plan.avatar, ['model'], ok ? ['model'] : []);
           more = ok ? [`模型换成 ${modelLabel(m)}`] : [`没能换成模型 ${modelLabel(m)}（这个 API 可能还没填密钥）`];
-        } else if (own.includes('model')) recordBaseline(plan.avatar, { model: currentModel() });
+        } else if (!moved() && (m || own.includes('model'))) recordBaseline(plan.avatar, { model: currentModel() });
       } catch (e) { console.error('[RedBird] model switch failed', e); }
       if (more.length && !moved()) refreshEnv();
       opts.onModel?.(more);
@@ -178,6 +178,13 @@ let sinceLoad = true;
 let switchSeq = 0;
 /** 一次只换一张：后来的那次等前面的（离卡、进卡、后台换模型）都做完再开始。 */
 let queue: Promise<void> = Promise.resolve();
+
+/** 等正在换的卡（离卡、进卡、后台换模型）都做完再做 job，免得两边同时换模型（启动时的迁移用）。 */
+export function afterSwitches(job: () => Promise<void>): Promise<void> {
+  const j = queue.then(async () => { await modelJob; await job(); });
+  queue = j.catch(() => {});
+  return j;
+}
 
 /** Called on chat change: leave the previous card (put back what we changed), then switch to this one. */
 export function autoApplyOnSwitch(openStatus: () => void): Promise<void> {
@@ -215,7 +222,10 @@ async function applyForCard(char: Any, openStatus: () => void): Promise<void> {
   // 没什么要换的：本卡专用的项也要记下原值（之后在酒馆里改了它，离卡时才知道要记进这张卡）
   if (!planHasChanges(plan)) {
     const p = profileOf(char.avatar);
-    recordBaseline(char.avatar, Object.fromEntries(overriddenKeys(p).filter((k) => !(k === 'preset' && p?.preset?.api !== presetApi())).map((k) => [k, liveValue(k)])));
+    const keys = overriddenKeys(p).filter((k) => !(k === 'preset' && p?.preset?.api !== presetApi()));
+    // 用的是预设专用模型（本来就是它）：也记，这时在全局工具箱里换全局模型要等离卡再换
+    if (plan.model && !keys.includes('model')) keys.push('model');
+    recordBaseline(char.avatar, Object.fromEntries(keys.map((k) => [k, liveValue(k)])));
   }
   if (planHasChanges(plan) || imported.length) {
     const tell = (changes: string[]) => {

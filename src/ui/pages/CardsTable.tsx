@@ -9,7 +9,7 @@
  * 点头像和名字也打开行末 ⋯ 的菜单。手机也是这张表（不用一张张点进去改）：「角色」列收窄，没有 ⋯ 列，左右滑看其他列。
  * 名字、各项的值放得下就一行，放不下最多两行，再长加「…」（全名：电脑鼠标移上去；手机名字看菜单顶上，值看选择框）。
  *
- * 「—」= 不换（保持换卡前的）。例外直接写出来：模型用预设模型、人设用酒馆的默认人设、美化用全局美化。
+ * 「—」= 不换（保持换卡前的）。例外直接写出来：模型用预设专用模型、人设用酒馆的默认人设、美化用全局美化。
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { matchSearch } from '../../core/text';
@@ -42,7 +42,7 @@ interface Row {
   presetOtherApi: boolean;
   /** 记的美化已经删掉了 */
   themeMissing: boolean;
-  /** 没设专用模型、选了专用预设时，从这个预设继承的模型（预设模型） */
+  /** 没设专用模型、选了专用预设时，从这个预设继承的模型（预设专用模型） */
   inherited?: ModelChoice;
   personas: { id: string; name: string }[];
   has: boolean;
@@ -223,7 +223,7 @@ function ModelCell({ r }: { r: Row }) {
   if (r.profile?.model) return <Pill text={r.profile.model.model} full={modelLabel(r.profile.model)} onRemove={() => unbindModel(r)} />;
   const add = modelsApply() ? <AddPick r={r} k="model" /> : null;
   // 继承来的模型在上，「＋ 选模型」固定在下一行（并排时有的放得下、有的被挤下去，参差不齐）
-  if (r.inherited) return <span class="rbt-ct-stack"><Soft text={r.inherited.model} sub="预设模型" />{add}</span>;
+  if (r.inherited) return <span class="rbt-ct-stack"><Soft text={r.inherited.model} sub="预设专用模型" />{add}</span>;
   return add ?? <Dash />;
 }
 

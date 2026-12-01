@@ -261,7 +261,7 @@ export function PresetModelSection({ info }: { info: CardInfo }) {
   const run = async (next: NonNullable<typeof pending>, f: () => Promise<void>) => { close(); setPending(next); try { await f(); } finally { setPending(null); } };
   const pickModel = (m: ModelChoice) => run({ k: 'model', value: m.model, sub: SOURCE_LABEL[m.source] ?? m.source }, () => setCardItem(info.avatar, info.name, 'model', m));
 
-  // 模型：本卡专用 > 预设模型 > 全局
+  // 模型：本卡专用 > 预设专用模型 > 全局
   const fromPreset = presetModel(preset) ?? undefined;
   const model: ModelChoice | null = live ? currentModel() : p?.model ?? fromPreset ?? (globalValue('model') as ModelChoice | null);
   const modelKind: PillKind = p?.model ? 'card' : fromPreset && sameModel(fromPreset, model) ? 'preset' : 'global';
