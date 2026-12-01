@@ -316,7 +316,7 @@ export interface EnvProfile {
 
 /**
  * 进卡前被换掉的那几项原来是什么（before）、换成了什么（after）。离卡时：还是 after 的换回 before；
- * 玩家在别处改过的：本卡专用的项记进这张卡，其他的当全局，不动。存在设置里，刷新页面后还在。
+ * 玩家在酒馆面板里改过的是新的全局，不动。存在设置里，刷新页面后还在。
  * 键：preset / model / w:书名 / r:正则 id。
  */
 export interface Baseline {

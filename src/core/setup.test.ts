@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { leavePlan, migrateProfile, migrateWorlds, worldDefault, type ProfileLike } from './setup';
+import { migrateProfile, migrateWorlds, worldDefault, type ProfileLike } from './setup';
 
 type P = ProfileLike & { cardName: string; preset?: unknown; theme?: string };
 const mig = (p: P, l: Parameters<typeof migrateProfile>[1] = live) => migrateProfile(p, l);
@@ -44,26 +44,6 @@ describe('migrateProfile', () => {
   it('keeps preset, model and theme', () => {
     const out = mig({ cardName: 'x', savedAt: 't', preset: { api: 'o', name: 'P' }, theme: 'T', globalWorlds: [] }, { worldsOn: [], regex: [] });
     expect(out).toEqual({ cardName: 'x', preset: { api: 'o', name: 'P' }, theme: 'T' });
-  });
-});
-
-describe('leavePlan', () => {
-  const eq = (_k: string, a: unknown, b: unknown) => a === b;
-  it('restores what is still as we set it', () => {
-    const r = leavePlan({ preset: { before: 'G', after: 'C' } }, { preset: 'C' }, new Set(['preset']), eq);
-    expect(r).toEqual({ restore: { preset: 'G' }, save: {} });
-  });
-  it('a 本卡专用 item changed elsewhere is saved to the card, then restored', () => {
-    const r = leavePlan({ preset: { before: 'G', after: 'C' } }, { preset: 'D' }, new Set(['preset']), eq);
-    expect(r).toEqual({ restore: { preset: 'G' }, save: { preset: 'D' } });
-  });
-  it('a rule-based change the player changed again counts as global: left alone', () => {
-    const r = leavePlan({ 'w:别的卡的书': { before: true, after: false } }, { 'w:别的卡的书': true }, new Set(), eq);
-    expect(r).toEqual({ restore: {}, save: {} });
-  });
-  it('skips items that no longer exist', () => {
-    const r = leavePlan({ 'r:gone': { before: true, after: false } }, {}, new Set(['r:gone']), eq);
-    expect(r).toEqual({ restore: {}, save: {} });
   });
 });
 

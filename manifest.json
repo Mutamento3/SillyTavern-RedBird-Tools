@@ -7,8 +7,8 @@
   "css": "dist/style.css",
   "generate_interceptor": "rbtThinkInterceptor",
   "author": "RedBird",
-  "version": "0.6.53",
+  "version": "0.6.54",
   "auto_update": true,
   "homePage": "https://github.com/RebBirdTD/SillyTavern-RedBird-Tools",
-  "rbt_whats_new": "全局工具箱的「模型」分成「全局」「预设专用」「角色卡专用」三段，最上面写着哪个优先；全局模型就是「API 设置」里选的模型。"
+  "rbt_whats_new": "在酒馆面板里改的预设、世界书、正则都算全局，不再记进正在聊的卡。要改这张卡专用的，去聊天工具箱的「角色档案」。"
 }

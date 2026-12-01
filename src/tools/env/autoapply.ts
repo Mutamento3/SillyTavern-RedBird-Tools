@@ -124,7 +124,7 @@ export async function applyPlan(plan: ApplyPlan, opts: { deferModel?: boolean; o
   const profile = profileOf(plan.avatar);
   const own = overriddenKeys(profile).filter((k) => !(k === 'preset' && profile?.preset?.api !== presetApi()));
   const first = targetsOf(plan, !opts.deferModel);
-  // 本卡专用的项都记原值，包括进卡时本来就一样的（之后在酒馆里改它，离卡时才知道要记进这张卡）。
+  // 本卡专用的项都记原值，包括进卡时本来就一样的（这时在全局工具箱里改全局，这张卡才能接着用自己的）。
   // 模型只要这张卡要换（卡专用或预设专用的）也记：换预设时酒馆会顺带换模型，离卡要换回全局模型
   const mine = plan.model && !own.includes('model') ? [...own, 'model'] : own;
   recordBaseline(plan.avatar, Object.fromEntries(mine.map((k) => [k, k in first ? first[k] : liveValue(k)])));
@@ -173,8 +173,6 @@ export async function enablePluginsAndReload(ids: string[]): Promise<void> {
 }
 
 let lastAvatar: string | null = null;
-/** 刷新页面后还没换过聊天 */
-let sinceLoad = true;
 let switchSeq = 0;
 /** 一次只换一张：后来的那次等前面的（离卡、进卡、后台换模型）都做完再开始。 */
 let queue: Promise<void> = Promise.resolve();
@@ -193,14 +191,12 @@ export function autoApplyOnSwitch(openStatus: () => void): Promise<void> {
   const avatar: string | null = char?.avatar ?? null;
   if (avatar && avatar === lastAvatar) return Promise.resolve();
   lastAvatar = avatar;
-  const fresh = sinceLoad;
-  sinceLoad = false;
   const my = ++switchSeq;
   const job = queue.then(async () => {
     await modelJob;
-    // 刷新页面后回到同一张卡：原值还记着，不用换回去。刷新后第一次去别处：只换回、不往卡里记
+    // 刷新页面后回到同一张卡：原值还记着，不用换回去
     const b = settings().baseline;
-    if (b && b.avatar !== avatar) await leaveCard({ inChatLoad: true, noSave: fresh });
+    if (b && b.avatar !== avatar) await leaveCard({ inChatLoad: true });
     if (!char || my !== switchSeq) return;
     applyingCard.value = char.name;
     // 先结束的那次不能把后来那张卡的进度条清掉
@@ -219,7 +215,7 @@ async function applyForCard(char: Any, openStatus: () => void): Promise<void> {
   }
   if (String(currentCharacter()?.avatar ?? '') !== char.avatar) return;
   const plan = planFor(char);
-  // 没什么要换的：本卡专用的项也要记下原值（之后在酒馆里改了它，离卡时才知道要记进这张卡）
+  // 没什么要换的：本卡专用的项也要记下原值（这时在全局工具箱里改全局，这张卡才能接着用自己的）
   if (!planHasChanges(plan)) {
     const p = profileOf(char.avatar);
     const keys = overriddenKeys(p).filter((k) => !(k === 'preset' && p?.preset?.api !== presetApi()));

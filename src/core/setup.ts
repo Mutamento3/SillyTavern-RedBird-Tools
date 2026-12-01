@@ -72,26 +72,3 @@ export function migrateWorlds(worlds: Record<string, boolean>, f: WorldFacts, ex
   }
   return { worlds: out, attach };
 }
-
-export type Items = Record<string, { before: unknown; after: unknown }>;
-
-/**
- * 离卡时每一项怎么处理：
- * - 现在还是进卡时换上的（after）：换回原来的（before）；
- * - 玩家在别处改过、而且是本卡专用的：现在的值记进这张卡（restore 不动它）；
- * - 玩家在别处改过、不是本卡专用的：当全局改了，不动。
- */
-export function leavePlan(items: Items, live: Record<string, unknown>, overridden: Set<string>, same: (key: string, a: unknown, b: unknown) => boolean): {
-  restore: Record<string, unknown>;
-  save: Record<string, unknown>;
-} {
-  const restore: Record<string, unknown> = {};
-  const save: Record<string, unknown> = {};
-  for (const [key, { before, after }] of Object.entries(items)) {
-    if (!(key in live)) continue;
-    const now = live[key];
-    if (same(key, now, after)) restore[key] = before;
-    else if (overridden.has(key)) { save[key] = now; restore[key] = before; }
-  }
-  return { restore, save };
-}
