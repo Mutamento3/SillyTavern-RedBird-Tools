@@ -1,6 +1,7 @@
 /**
  * 角色档案 — pure helpers (no SillyTavern access, unit-tested).
  */
+import { t } from '../i18n/i18n';
 import { APP_NAME } from './name';
 
 // ------------------------------------------------------------ records ---
@@ -229,7 +230,7 @@ export interface ArchiveFile {
 
 export function parseArchive(text: string): ArchiveFile {
   const j = JSON.parse(text);
-  if (j?.format !== ARCHIVE_FORMAT) throw new Error(`这不是${APP_NAME}导出的角色档案文件`);
+  if (j?.format !== ARCHIVE_FORMAT) throw new Error(t('这不是{app}导出的角色档案文件', { app: t(APP_NAME) }));
   return { ...j, cards: j.cards ?? {}, profiles: j.profiles ?? {}, regexOwners: j.regexOwners ?? {}, presetInfo: j.presetInfo ?? {}, pluginInfo: j.pluginInfo ?? {}, worldSources: j.worldSources ?? {}, themeInfo: j.themeInfo ?? {} };
 }
 

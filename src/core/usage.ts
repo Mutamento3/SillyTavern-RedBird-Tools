@@ -4,6 +4,7 @@
  * 用量来自接口回复里的 usage（OpenRouter 等会带；很多反代、公益站不带）。用时是我们自己量的
  * （酒馆的计时只在收到一段字时才更新，见 dev 方案）；没有我们的记录时，从酒馆存的几项算。
  */
+import { t } from '../i18n/i18n';
 
 /** 每条回复的用量。存在 message.extra.rbt_usage，也写进这个回复版本的 swipe_info[i].extra。 */
 export interface ReplyUsage {
@@ -220,7 +221,7 @@ export function floorStats(chat: ChatMessage[]): FloorStat[] {
 /** 「54 秒」「2 分 7 秒」 */
 export function fmtDuration(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));
-  return s < 60 ? `${s} 秒` : `${Math.floor(s / 60)} 分 ${s % 60} 秒`;
+  return s < 60 ? t('{s} 秒', { s }) : t('{m} 分 {s} 秒', { m: Math.floor(s / 60), s: s % 60 });
 }
 
 /** $0.1 以上两位小数，$0.01 以上三位，更小四位。 */

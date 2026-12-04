@@ -3,6 +3,7 @@
  * 电脑上贴着按钮往下弹（fixed 定位，不会被滚动的列表裁掉）；手机上从底部弹出，顶上写是谁的菜单，最下面「取消」。
  * 点外面、按 Esc 关掉。
  */
+import { t } from '../i18n/i18n';
 import { isPhone } from './Menu';
 
 export interface FloatMenuItem {
@@ -48,7 +49,7 @@ export function openFloatMenu(anchor: HTMLElement, title: string, items: FloatMe
     const cancel = document.createElement('button');
     cancel.type = 'button';
     cancel.className = 'rbt-asheet-cancel';
-    cancel.textContent = '取消';
+    cancel.textContent = t('取消');
     cancel.addEventListener('click', (e) => { e.stopPropagation(); close(); });
     menu.append(head, list, cancel);
     root.append(menu);

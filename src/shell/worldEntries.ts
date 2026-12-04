@@ -11,6 +11,7 @@
  * 注意：酒馆只在条目展开时才生成编辑区（关键词输入框在里面），收起后还会把它拆掉，
  * 所以收起时的关键词从世界书数据里读。
  */
+import { t } from '../i18n/i18n';
 import { ctx } from '../st/st';
 
 type Entries = Record<string, { key?: string[]; constant?: boolean }>;
@@ -47,15 +48,15 @@ function keywords(entry: Element): string {
 function summary(entry: Element): string {
   const parts: string[] = [];
   const state = entry.querySelector<HTMLSelectElement>('select[name="entryStateSelector"]');
-  if (state?.value !== 'constant') parts.push(keywords(entry) || '没有关键词');
+  if (state?.value !== 'constant') parts.push(keywords(entry) || t('没有关键词'));
   const pos = entry.querySelector<HTMLSelectElement>('select[name="position"]');
   const posText = pos?.selectedOptions[0]?.textContent?.trim() ?? '';
   const depth = entry.querySelector<HTMLInputElement>('input[name="depth"]');
-  if (posText) parts.push(depth && !depth.disabled && depth.value ? `${posText} · 深度 ${depth.value}` : posText);
+  if (posText) parts.push(depth && !depth.disabled && depth.value ? t('{pos} · 深度 {depth}', { pos: posText, depth: depth.value }) : posText);
   const order = entry.querySelector<HTMLInputElement>('input[name="order"]');
-  if (order?.value) parts.push(`顺序 ${order.value}`);
+  if (order?.value) parts.push(t('顺序 {n}', { n: order.value }));
   const prob = entry.querySelector<HTMLInputElement>('input[name="probability"]');
-  if (prob?.value && prob.value !== '100') parts.push(`触发 ${prob.value}%`);
+  if (prob?.value && prob.value !== '100') parts.push(t('触发 {n}%', { n: prob.value }));
   return parts.join(' · ');
 }
 
@@ -91,7 +92,7 @@ function enhance(entry: HTMLElement): void {
     const more = document.createElement('button');
     more.type = 'button';
     more.className = 'rbt-wi-more';
-    const label = () => { more.innerHTML = entry.classList.contains('rbt-wi-adv') ? '<i class="fa-solid fa-chevron-up"></i> 收起更多设置' : '<i class="fa-solid fa-chevron-down"></i> 更多设置'; };
+    const label = () => { more.innerHTML = entry.classList.contains('rbt-wi-adv') ? `<i class="fa-solid fa-chevron-up"></i> ${t('收起更多设置')}` : `<i class="fa-solid fa-chevron-down"></i> ${t('更多设置')}`; };
     label();
     more.addEventListener('click', (e) => {
       e.preventDefault();

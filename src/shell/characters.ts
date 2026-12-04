@@ -3,6 +3,7 @@
  * 浏览/切换角色是"导航"，放在左栏；编辑角色是专注任务，用 overlay 打开酒馆原来的编辑页。
  */
 import { saveFiles } from '../st/saveFile';
+import { t, uiLang } from '../i18n/i18n';
 import { signal } from '@preact/signals';
 import { cleanPreview } from './recent';
 import { canSwitchChat, charaFileName, ctx, escHtml, loaded, openGroup, stModule, toast, type Any } from '../st/st';
@@ -42,16 +43,16 @@ export interface CharItem {
 }
 
 /** 「3 天前聊过」：首页列表和导入时选同名卡都用它。 */
-export function lastChatText(t: number, now = Date.now()): string {
-  if (!t) return '还没聊过';
+export function lastChatText(at: number, now = Date.now()): string {
+  if (!at) return t('还没聊过');
   const day = 86400000;
   const start = new Date(now).setHours(0, 0, 0, 0);
-  if (t >= start) return '今天聊过';
-  if (t >= start - day) return '昨天聊过';
-  const days = Math.floor((start - t) / day) + 1;
-  if (days < 7) return `${days} 天前聊过`;
-  const d = new Date(t);
-  return d.getFullYear() === new Date(now).getFullYear() ? `${d.getMonth() + 1} 月 ${d.getDate()} 日聊过` : `${d.getFullYear()} 年 ${d.getMonth() + 1} 月聊过`;
+  if (at >= start) return t('今天聊过');
+  if (at >= start - day) return t('昨天聊过');
+  const days = Math.floor((start - at) / day) + 1;
+  if (days < 7) return t('{n} 天前聊过', { n: days });
+  const d = new Date(at);
+  return d.getFullYear() === new Date(now).getFullYear() ? t('{m} 月 {d} 日聊过', { m: d.getMonth() + 1, d: d.getDate() }) : t('{y} 年 {m} 月聊过', { y: d.getFullYear(), m: d.getMonth() + 1 });
 }
 
 export type CharSort = 'recent' | 'name' | 'added' | 'chats';
@@ -87,8 +88,8 @@ export function listCharacters(): CharItem[] {
     // 只标打开卡也补不上的。打开卡时：卡里自带的世界书工具箱会自动导入，正则酒馆会问一次，脚本酒馆助手会问一次，
     // 这些都不算问题。世界书缺文件、卡里也没带一份（还没打开过的卡不知道带没带，先不标）才算
     const problems: string[] = [];
-    if (info.world.state === 'missing' && cardFacts(ch) && info.world.embedded === null) problems.push('世界书缺文件');
-    if (requiredExtensions(info).some((e) => extStatus(e.req, installed).status !== 'enabled')) problems.push('缺插件');
+    if (info.world.state === 'missing' && cardFacts(ch) && info.world.embedded === null) problems.push(t('世界书缺文件'));
+    if (requiredExtensions(info).some((e) => extStatus(e.req, installed).status !== 'enabled')) problems.push(t('缺插件'));
     const notes = cleanPreview(ch.data?.creator_notes ?? ch.creatorcomment ?? '');
     return {
       kind: 'character' as const,
@@ -115,7 +116,7 @@ export function listCharacters(): CharItem[] {
     name: String(g.name ?? ''),
     thumb: g.avatar_url || 'img/five.png',
     fav: g.fav === true || g.fav === 'true',
-    note: `群组 · ${(g.members ?? []).length} 个角色`,
+    note: t('群组 · {n} 个角色', { n: (g.members ?? []).length }),
     aux: '',
     addedLabel: '',
     chatSize: Number(g.chat_size) || 0,
@@ -135,7 +136,7 @@ export function listCharacters(): CharItem[] {
     if (same.length < 2) continue;
     const days = same.map((it) => day(it.added));
     const clash = new Set(days).size < days.length;
-    same.forEach((it, i) => { if (it.added) it.addedLabel = `${days[i]}${clash ? ' ' + time(it.added) : ''} 添加`; });
+    same.forEach((it, i) => { if (it.added) it.addedLabel = t('{date} 添加', { date: `${days[i]}${clash ? ' ' + time(it.added) : ''}` }); });
   }
   return [...chars, ...groups];
 }
@@ -176,7 +177,7 @@ export async function openCharacter(it: CharItem): Promise<void> {
     }
   } catch (e) {
     console.error('[RedBird] open character failed', e);
-    toast('error', `没能打开「${it.name}」。请刷新页面再试一次。`);
+    toast('error', t('没能打开「{name}」。请刷新页面再试一次。', { name: it.name }));
   }
 }
 
@@ -208,7 +209,9 @@ export async function toggleFavorite(it: CharItem): Promise<void> {
     body: JSON.stringify({ avatar: ch.avatar, fav: next, data: { extensions: { fav: next } } }),
   });
   if (!res.ok) {
-    toast('error', `没能${next ? '置顶' : '取消置顶'}「${ch.name}」。请刷新页面再试一次。（错误 ${res.status}）`);
+    toast('error', next
+      ? t('没能置顶「{name}」。请刷新页面再试一次。（错误 {code}）', { name: ch.name, code: res.status })
+      : t('没能取消置顶「{name}」。请刷新页面再试一次。（错误 {code}）', { name: ch.name, code: res.status }));
     return;
   }
   ch.fav = next;
@@ -249,7 +252,7 @@ async function cardFile(it: CharItem, format: 'png' | 'json'): Promise<File | nu
   const ch = charOf(it);
   if (!ch) return null;
   const res = await fetch('/api/characters/export', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ format, avatar_url: ch.avatar }) });
-  if (!res.ok) { toast('error', `没能导出「${ch.name}」。请再试一次。（错误 ${res.status}）`); return null; }
+  if (!res.ok) { toast('error', t('没能导出「{name}」。请再试一次。（错误 {code}）', { name: ch.name, code: res.status })); return null; }
   const blob = await res.blob();
   return new File([blob], String(ch.avatar).replace(/\.png$/i, `.${format}`), { type: blob.type });
 }
@@ -267,12 +270,12 @@ export async function duplicateCharacter(it: CharItem): Promise<void> {
   const ch = charOf(it);
   if (!ch) return;
   const res = await fetch('/api/characters/duplicate', { method: 'POST', headers: c.getRequestHeaders(), body: JSON.stringify({ avatar_url: ch.avatar }) });
-  if (!res.ok) { toast('error', `没能复制「${ch.name}」。请再试一次。（错误 ${res.status}）`); return; }
+  if (!res.ok) { toast('error', t('没能复制「{name}」。请再试一次。（错误 {code}）', { name: ch.name, code: res.status })); return; }
   const data = await res.json();
   await c.eventSource.emit(c.eventTypes.CHARACTER_DUPLICATED, { oldAvatar: ch.avatar, newAvatar: data.path });
   await c.getCharacters();
   charsTick.value++;
-  toast('success', `已复制一份「${ch.name}」。`);
+  toast('success', t('已复制一份「{name}」。', { name: ch.name }));
 }
 
 // ------------------------------------------------------------- 批量标签 ---
@@ -349,16 +352,21 @@ export async function deleteCharacters(items: CharItem[]): Promise<boolean> {
   if (!chars.length || !c.Popup || !c.POPUP_TYPE) return false;
   // 同名的卡（比如复制出来的）后面带上文件名，免得删错
   const all: Any[] = c.characters ?? [];
-  const label = (x: Any) => (all.filter((y) => y.name === x.name).length > 1 ? `「${x.name}」(${x.avatar})` : `「${x.name}」`);
-  const names = chars.slice(0, 5).map(label).join('、') + (chars.length > 5 ? ` 等 ${chars.length} 张` : '');
-  const them = chars.length > 1 ? '它们' : '它';
+  const label = (x: Any) => (all.filter((y) => y.name === x.name).length > 1 ? t('「{name}」({file})', { name: x.name, file: x.avatar }) : t('「{name}」', { name: x.name }));
+  const shown = chars.slice(0, 5).map(label).join(t('、'));
+  const names = chars.length > 5 ? t('{names} 等 {n} 张', { names: shown, n: chars.length }) : shown;
+  const many = chars.length > 1;
   const worlds = ownWorlds(chars);
-  const worldLabel = `同时删除${them}的世界书${worlds.slice(0, 3).map((w) => `「${w}」`).join('')}${worlds.length > 3 ? ` 等 ${worlds.length} 本` : ''}`;
+  // 中文书名之间不加分隔（「甲」「乙」），英文引号之间要加
+  const list = worlds.slice(0, 3).map((w) => t('「{name}」', { name: w })).join(uiLang() === 'en' ? ', ' : '');
+  const worldLabel = worlds.length > 3
+    ? (many ? t('同时删除它们的世界书{list} 等 {n} 本', { list, n: worlds.length }) : t('同时删除它的世界书{list} 等 {n} 本', { list, n: worlds.length }))
+    : (many ? t('同时删除它们的世界书{list}', { list }) : t('同时删除它的世界书{list}', { list }));
   const popup = new c.Popup(
-    `<h3>删除${escHtml(names)}？</h3><p>角色卡文件会被删掉，不能撤销。想留一份的话，先「导出」。</p>`,
+    `<h3>${t('删除{names}？', { names: escHtml(names) })}</h3><p>${t('角色卡文件会被删掉，不能撤销。想留一份的话，先「导出」。')}</p>`,
     c.POPUP_TYPE.CONFIRM, '',
-    { okButton: '删除', cancelButton: '取消', customInputs: [
-      { id: 'rbt_del_chats', label: `同时删除${them}的聊天记录`, defaultState: false },
+    { okButton: t('删除'), cancelButton: t('取消'), customInputs: [
+      { id: 'rbt_del_chats', label: many ? t('同时删除它们的聊天记录') : t('同时删除它的聊天记录'), defaultState: false },
       ...(worlds.length ? [{ id: 'rbt_del_worlds', label: worldLabel, defaultState: false }] : []),
     ] },
   );
@@ -368,7 +376,7 @@ export async function deleteCharacters(items: CharItem[]): Promise<boolean> {
   const deleteChats = !!popup.inputResults?.get('rbt_del_chats');
   const deleteWorlds = !!popup.inputResults?.get('rbt_del_worlds');
   const script = await stModule('/script.js');
-  if (typeof script?.deleteCharacter !== 'function') { toast('error', `没有删除${items.map((i) => `「${i.name}」`).join('、')}。请在酒馆原版的角色面板里删除。`); return false; }
+  if (typeof script?.deleteCharacter !== 'function') { toast('error', t('没有删除{names}。请在酒馆原版的角色面板里删除。', { names: items.map((i) => t('「{name}」', { name: i.name })).join(t('、')) })); return false; }
   // 酒馆自己会提示「角色已删除」，这里不再重复
   const ok = await script.deleteCharacter(chars.map((x) => x.avatar), { deleteChats });
   // 世界书先备份再删，删完的通知里可以撤销

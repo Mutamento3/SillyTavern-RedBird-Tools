@@ -4,6 +4,7 @@
  * 这段时间酒馆什么都不显示，看着像没反应。这里把这一个请求换成 XMLHttpRequest（同样的地址、
  * 请求头和内容），用一条通知显示传了多少。酒馆的导入按钮和工具箱的「导入文件」都走这个请求。
  */
+import { t } from '../i18n/i18n';
 const IMPORT = /\/api\/characters\/import(?:[?#]|$)/;
 /** 很快传完的（电脑上、文件小）不弹通知，免得一闪而过 */
 const SHOW_AFTER = 600;
@@ -56,18 +57,18 @@ function progressNote() {
     box.querySelector<HTMLElement>('.rbt-up-fill')!.style.width = `${pct}%`;
   };
   const timer = setTimeout(() => {
-    el = window.toastr?.info('<span class="rbt-up-text"></span><span class="rbt-up-bar"><i class="rbt-up-fill"></i></span>', '导入角色卡', {
+    el = window.toastr?.info('<span class="rbt-up-text"></span><span class="rbt-up-bar"><i class="rbt-up-fill"></i></span>', t('导入角色卡'), {
       timeOut: 0, extendedTimeOut: 0, tapToDismiss: false, closeButton: true, escapeHtml: false, toastClass: 'toast rbt-up',
     }) ?? null;
     draw();
   }, SHOW_AFTER);
   return {
     show(sent: number, total: number) {
-      text = total ? `正在上传 ${mb(sent)} / ${mb(total)} MB` : '正在上传…';
+      text = total ? t('正在上传 {sent} / {total} MB', { sent: mb(sent), total: mb(total) }) : t('正在上传…');
       pct = total ? Math.round((sent / total) * 100) : 0;
       draw();
     },
-    uploaded() { text = '已上传，正在导入…'; pct = 100; draw(); },
+    uploaded() { text = t('已上传，正在导入…'); pct = 100; draw(); },
     close() { clearTimeout(timer); if (el) window.toastr?.clear(el, { force: true }); },
   };
 }

@@ -3,6 +3,7 @@
  * 并且和酒馆面板互斥：一个时刻只开一个。
  */
 import { useEffect } from 'preact/hooks';
+import { t } from '../i18n/i18n';
 import { GlobalTabs, GlobalToolbox } from '../ui/pages/GlobalToolbox';
 import { closeSheet, sheetOpen } from '../ui/views';
 import { TitleBar } from '../ui/TitleBar';
@@ -22,7 +23,7 @@ export function SheetHost() {
   }, [open]);
   if (!open) return null;
 
-  const title = '全局工具箱';
+  const title = t('全局工具箱');
   const phone = compact.value;
   return (
     <>

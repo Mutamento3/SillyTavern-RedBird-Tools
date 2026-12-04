@@ -10,6 +10,7 @@
  * 酒馆自己的面板不是 Preact 渲染的，用 `titleBarElement()` 生成同样结构的 DOM。
  */
 import type { ComponentChildren } from 'preact';
+import { t } from '../i18n/i18n';
 
 export interface TitleBarProps {
   icon?: string;
@@ -25,12 +26,12 @@ export interface TitleBarProps {
   disabled?: boolean;
 }
 
-export function TitleBar({ icon, title, onClose, closeLabel = '关闭', onBack, children, class: cls = '', disabled }: TitleBarProps) {
+export function TitleBar({ icon, title, onClose, closeLabel = t('关闭'), onBack, children, class: cls = '', disabled }: TitleBarProps) {
   return (
     <header class={`rbt-titlebar ${cls}`}>
       {onBack && (
-        <button type="button" class="rbt-titlebar-back" onClick={onBack} aria-label="返回">
-          <i class="fa-solid fa-chevron-left" /> 返回
+        <button type="button" class="rbt-titlebar-back" onClick={onBack} aria-label={t('返回')}>
+          <i class="fa-solid fa-chevron-left" /> {t('返回')}
         </button>
       )}
       <h2 class="rbt-titlebar-title">
@@ -39,7 +40,7 @@ export function TitleBar({ icon, title, onClose, closeLabel = '关闭', onBack, 
       </h2>
       {children}
       {onClose && (
-        <button type="button" class="rbt-titlebar-x" title={`${closeLabel}（Esc）`} aria-label={closeLabel} disabled={disabled} onClick={onClose}>
+        <button type="button" class="rbt-titlebar-x" title={t('{label}（Esc）', { label: closeLabel })} aria-label={closeLabel} disabled={disabled} onClick={onClose}>
           <i class="fa-solid fa-xmark" />
         </button>
       )}
@@ -52,7 +53,7 @@ export function titleBarElement(icon: string, title: string, onClose: () => void
   const bar = document.createElement('header');
   bar.className = `rbt-titlebar ${extraClass}`.trim();
   bar.innerHTML = `<h2 class="rbt-titlebar-title"><i class="fa-solid ${icon} fa-fw"></i><span class="rbt-titlebar-text"></span></h2>`
-    + '<button type="button" class="rbt-titlebar-x" title="关闭（Esc）" aria-label="关闭"><i class="fa-solid fa-xmark"></i></button>';
+    + `<button type="button" class="rbt-titlebar-x" title="${t('{label}（Esc）', { label: t('关闭') })}" aria-label="${t('关闭')}"><i class="fa-solid fa-xmark"></i></button>`;
   const text = bar.querySelector<HTMLElement>('.rbt-titlebar-text')!;
   text.textContent = title;
   bar.querySelector('button')!.addEventListener('click', onClose);

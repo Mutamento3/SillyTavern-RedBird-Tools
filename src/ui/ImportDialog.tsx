@@ -9,6 +9,7 @@
  * 都不勾、不填，就是普通导入。
  */
 import { LOOK_COPY } from './copy';
+import { t } from '../i18n/i18n';
 import { signal } from '@preact/signals';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { normalizeUrl } from '../core/cards';
@@ -105,8 +106,8 @@ const dropHandlers = {
 };
 
 const KINDS: { label: string; icon: string }[] = [
-  { label: '角色卡', icon: 'fa-user' }, { label: '预设', icon: 'fa-sliders' }, { label: '世界书', icon: 'fa-book' },
-  { label: '正则', icon: 'fa-code' }, { label: '美化', icon: 'fa-palette' }, { label: '酒馆助手脚本', icon: 'fa-scroll' },
+  { label: t('角色卡'), icon: 'fa-user' }, { label: t('预设'), icon: 'fa-sliders' }, { label: t('世界书'), icon: 'fa-book' },
+  { label: t('正则'), icon: 'fa-code' }, { label: t('美化'), icon: 'fa-palette' }, { label: t('酒馆助手脚本'), icon: 'fa-scroll' },
 ];
 
 /** First step: one big drop area that is also the file picker. */
@@ -117,17 +118,17 @@ function PickStep() {
   return (
     <>
       <div class="rbt-sheet-backdrop rbt-imp-backdrop" onMouseDown={closeImport} {...dropHandlers} />
-      <section class="rbt-sheet rbt-scope rbt-imp rbt-imp-pick" role="dialog" aria-label="导入文件" {...dropHandlers}>
-        <TitleBar class="rbt-sheet-bar" icon="fa-file-import" title="导入文件" onClose={closeImport} />
+      <section class="rbt-sheet rbt-scope rbt-imp rbt-imp-pick" role="dialog" aria-label={t('导入文件')} {...dropHandlers}>
+        <TitleBar class="rbt-sheet-bar" icon="fa-file-import" title={t('导入文件')} onClose={closeImport} />
         <div class="rbt-sheet-body">
           <div class={`rbt-imp-drop ${over.value ? 'over' : ''}`} onClick={pick}>
             <i class="fa-solid fa-arrow-up-from-bracket rbt-imp-drop-ico" />
-            {drag && <b>{over.value ? '松开鼠标，开始导入' : '把文件拖到这里'}</b>}
-            <button type="button" class="rbt-btn rbt-btn-primary" onClick={(e) => { e.stopPropagation(); pick(); }}>选择文件</button>
-            <small>可以多选。工具箱会识别每个文件的类型。</small>
+            {drag && <b>{over.value ? t('松开鼠标，开始导入') : t('把文件拖到这里')}</b>}
+            <button type="button" class="rbt-btn rbt-btn-primary" onClick={(e) => { e.stopPropagation(); pick(); }}>{t('选择文件')}</button>
+            <small>{t('可以多选。工具箱会识别每个文件的类型。')}</small>
           </div>
           <div class="rbt-imp-kinds">
-            <span>支持</span>
+            <span>{t('支持')}</span>
             {KINDS.map((k) => <span key={k.label} class="rbt-imp-kind"><i class={`fa-solid ${k.icon} fa-fw`} />{k.label}</span>)}
           </div>
           <input ref={ref} type="file" multiple accept={IMPORT_ACCEPT} style={{ display: 'none' }} onChange={(e) => {
@@ -139,7 +140,7 @@ function PickStep() {
         </div>
         <footer class="rbt-imp-foot">
           <button type="button" class="rbt-linkbtn" onClick={() => { closeImport(); importCharacterUrl(); }}>
-            <i class="fa-solid fa-link fa-fw" /> 从链接导入角色卡
+            <i class="fa-solid fa-link fa-fw" /> {t('从链接导入角色卡')}
           </button>
         </footer>
       </section>
@@ -153,7 +154,7 @@ function AddFiles({ disabled }: { disabled: boolean }) {
   return (
     <>
       <button type="button" class="rbt-imp-add" disabled={disabled} onClick={() => ref.current?.click()}>
-        <i class="fa-solid fa-plus fa-fw" /> 添加文件
+        <i class="fa-solid fa-plus fa-fw" /> {t('添加文件')}
       </button>
       <input ref={ref} type="file" multiple accept={IMPORT_ACCEPT} style={{ display: 'none' }} onChange={(e) => {
         const input = e.currentTarget as HTMLInputElement;
@@ -171,21 +172,21 @@ const KIND_ICON: Record<ImportItem['kind'], string> = {
 
 /** 「导入后」的选项。名字自己就说清楚，不靠上面的小标题。 */
 const ACTIVATE: Partial<Record<ImportItem['kind'], { label: string; detail?: string }>> = {
-  preset: { label: '导入后换成这个预设' },
-  world: { label: '导入后作为全局世界书打开', detail: '对所有卡生效' },
-  character: { label: '导入后打开这张卡' },
-  theme: { label: '设为全局美化', detail: LOOK_COPY.importTurnsOff },
-  script: { label: '导入后马上运行', detail: '所有聊天都会运行。不勾就先关着，以后在「全局工具箱 › 脚本」里打开' },
+  preset: { label: t('导入后换成这个预设') },
+  world: { label: t('导入后作为全局世界书打开'), detail: t('对所有卡生效') },
+  character: { label: t('导入后打开这张卡') },
+  theme: { label: t('设为全局美化'), detail: LOOK_COPY.importTurnsOff },
+  script: { label: t('导入后马上运行'), detail: t('所有聊天都会运行。不勾就先关着，以后在「全局工具箱 › 脚本」里打开') },
 };
 
 /** 第二层：类型 + 关键事实，一行。 */
 function facts(it: ImportItem): string {
   const k = KIND_LABEL[it.kind];
-  if (it.kind === 'character' && it.card) return [k, it.card.bookEntries ? `自带世界书 ${it.card.bookEntries} 条` : '', it.card.regexCount ? `自带正则 ${it.card.regexCount} 条` : ''].filter(Boolean).join(' · ');
-  if (it.kind === 'world' && it.entries !== undefined) return `${k} · ${it.entries} 条`;
-  if (it.kind === 'regex') return `${k}${it.entries ? ` · ${it.entries} 条` : ''} · 导入时酒馆会问放到哪里`;
-  if (it.kind === 'theme') return `${k} · 以后也能在「用户设置 › 界面主题」里换`;
-  if (it.kind === 'script') return `${k}${it.entries ? ` · ${it.entries} 个` : ''} · 放进全局脚本`;
+  if (it.kind === 'character' && it.card) return [k, it.card.bookEntries ? t('自带世界书 {n} 条', { n: it.card.bookEntries }) : '', it.card.regexCount ? t('自带正则 {n} 条', { n: it.card.regexCount }) : ''].filter(Boolean).join(' · ');
+  if (it.kind === 'world' && it.entries !== undefined) return t('{kind} · {n} 条', { kind: k, n: it.entries });
+  if (it.kind === 'regex') return it.entries ? t('{kind} · {n} 条 · 导入时酒馆会问放到哪里', { kind: k, n: it.entries }) : t('{kind} · 导入时酒馆会问放到哪里', { kind: k });
+  if (it.kind === 'theme') return t('{kind} · 以后也能在「用户设置 › 界面主题」里换', { kind: k });
+  if (it.kind === 'script') return it.entries ? t('{kind} · {n} 个 · 放进全局脚本', { kind: k, n: it.entries }) : t('{kind} · 放进全局脚本', { kind: k });
   return k;
 }
 
@@ -206,7 +207,7 @@ function Item({ it, onChange, cardName, nested, children }: {
   const thumb = useThumb(it);
   const unknown = it.kind === 'unknown';
   const act = !it.skip && !unknown
-    ? (it.forTheme ? { label: '导入后马上运行', detail: `「${it.forTheme}」要靠它才完整。用别的美化时它不起作用` } : ACTIVATE[it.kind])
+    ? (it.forTheme ? { label: t('导入后马上运行'), detail: t('「{name}」要靠它才完整。用别的美化时它不起作用', { name: it.forTheme }) } : ACTIVATE[it.kind])
     : undefined;
   const bindWorld = !it.skip && it.kind === 'world' && it.toCard !== undefined && !!cardName;
   const bindPreset = !it.skip && it.kind === 'preset' && it.toCard !== undefined && !!cardName;
@@ -219,9 +220,9 @@ function Item({ it, onChange, cardName, nested, children }: {
         <div class="rbt-imp-alert">
           <i class="fa-solid fa-circle-exclamation" />
           <div>
-            <p>不导入 {it.file.name}</p>
+            <p>{t('不导入 {name}', { name: it.file.name })}</p>
             <small>{it.note}</small>
-            <CheckRow label="仍然导入" checked={false} onChange={(v) => onChange({ skip: !v })} />
+            <CheckRow label={t('仍然导入')} checked={false} onChange={(v) => onChange({ skip: !v })} />
           </div>
         </div>
       </div>
@@ -239,14 +240,14 @@ function Item({ it, onChange, cardName, nested, children }: {
       </div>
 
       {/* 不导入的：原因和「仍然导入」是一件事，放在同一个提醒块里 */}
-      {unknown && <div class="rbt-imp-alert"><i class="fa-solid fa-circle-exclamation" /><div><p>{it.note || '认不出是什么文件，会跳过。'}</p>{!it.note && <small>支持预设、世界书、正则、角色卡、美化和酒馆助手脚本。</small>}</div></div>}
+      {unknown && <div class="rbt-imp-alert"><i class="fa-solid fa-circle-exclamation" /><div><p>{it.note || t('认不出是什么文件，会跳过。')}</p>{!it.note && <small>{t('支持预设、世界书、正则、角色卡、美化和酒馆助手脚本。')}</small>}</div></div>}
       {it.dupOf && (
         <div class={`rbt-imp-alert ${it.skip ? '' : 'resolved'}`}>
           <i class="fa-solid fa-circle-exclamation" />
           <div>
-            <p>{it.skip ? '不会导入' : '会照样导入'}</p>
+            <p>{it.skip ? t('不会导入') : t('会照样导入')}</p>
             <small>{it.note}</small>
-            <CheckRow label="仍然导入" checked={!it.skip} onChange={(v) => onChange({ skip: !v })} />
+            <CheckRow label={t('仍然导入')} checked={!it.skip} onChange={(v) => onChange({ skip: !v })} />
           </div>
         </div>
       )}
@@ -255,9 +256,9 @@ function Item({ it, onChange, cardName, nested, children }: {
 
       {(bindWorld || bindPreset || bindTheme || act) && (
         <div class="rbt-imp-actions">
-          {bindWorld && <CheckRow label={`绑到「${cardName}」上`} detail={it.note || undefined} checked={!!it.toCard} onChange={(v) => onChange({ toCard: v })} />}
-          {bindPreset && <CheckRow label={`设为「${cardName}」专用的预设`} detail="进这张卡时换成它" checked={!!it.toCard} onChange={(v) => onChange({ toCard: v })} />}
-          {bindTheme && <CheckRow label={`设为「${cardName}」的美化`} detail="和这张卡聊天时，整个界面换成它" checked={!!it.toCard} onChange={(v) => onChange({ toCard: v })} />}
+          {bindWorld && <CheckRow label={t('绑到「{name}」上', { name: cardName })} detail={it.note || undefined} checked={!!it.toCard} onChange={(v) => onChange({ toCard: v })} />}
+          {bindPreset && <CheckRow label={t('设为「{name}」专用的预设', { name: cardName })} detail={t('进这张卡时换成它')} checked={!!it.toCard} onChange={(v) => onChange({ toCard: v })} />}
+          {bindTheme && <CheckRow label={t('设为「{name}」的美化', { name: cardName })} detail={t('和这张卡聊天时，整个界面换成它')} checked={!!it.toCard} onChange={(v) => onChange({ toCard: v })} />}
           {act && <CheckRow label={act.label} detail={act.detail} checked={it.activate} onChange={(v) => onChange({ activate: v })} />}
         </div>
       )}
@@ -273,11 +274,11 @@ function SameName({ it, onChange }: { it: ImportItem; onChange: (patch: Partial<
     <div class="rbt-imp-alert">
       <i class="fa-solid fa-circle-exclamation" />
       <div>
-        <p>酒馆里已经有「{it.card?.name}」了</p>
-        <CheckRow label="更新原来那张卡" detail="聊天记录都保留。你在酒馆里改过的卡内容会被新卡盖掉。不勾就另存一张。"
+        <p>{t('酒馆里已经有「{name}」了', { name: it.card?.name ?? '' })}</p>
+        <CheckRow label={t('更新原来那张卡')} detail={t('聊天记录都保留。你在酒馆里改过的卡内容会被新卡盖掉。不勾就另存一张。')}
           checked={!!it.replace} onChange={(v) => onChange({ replace: v ? list[0].avatar : '' })} />
         {it.replace && list.length > 1 && (
-          <select class="text_pole rbt-input rbt-imp-which" aria-label="更新哪一张" value={it.replace} onChange={(e) => onChange({ replace: (e.currentTarget as HTMLSelectElement).value })}>
+          <select class="text_pole rbt-input rbt-imp-which" aria-label={t('更新哪一张')} value={it.replace} onChange={(e) => onChange({ replace: (e.currentTarget as HTMLSelectElement).value })}>
             {list.map((c) => <option key={c.avatar} value={c.avatar}>{c.label || c.avatar}</option>)}
           </select>
         )}
@@ -292,20 +293,20 @@ const NO_SOURCE: Source = { author: '', linkLabel: '', url: '', notes: '' };
 function SourceFields({ src, set, count }: { src: Source; set: (s: Source) => void; count: number }) {
   const [open, setOpen] = useState(false);
   const bad = src.url.trim() && !normalizeUrl(src.url);
-  if (!open) return <button type="button" class="rbt-linkbtn rbt-imp-more" onClick={() => setOpen(true)}>＋ 记下作者、链接和备注（选填）</button>;
+  if (!open) return <button type="button" class="rbt-linkbtn rbt-imp-more" onClick={() => setOpen(true)}>{t('＋ 记下作者、链接和备注（选填）')}</button>;
   return (
     <div class="rbt-imp-source">
       <div class="rbt-imp-source-head">
-        <b>来源</b>
-        <small>{count > 1 ? `会记在这次导入的 ${count} 个东西上，以后在全局工具箱和角色档案里能看到` : '以后在全局工具箱和角色档案里能看到'}</small>
+        <b>{t('来源')}</b>
+        <small>{count > 1 ? t('会记在这次导入的 {n} 个东西上，以后在全局工具箱和角色档案里能看到', { n: count }) : t('以后在全局工具箱和角色档案里能看到')}</small>
       </div>
-      <div class="rbt-form-row"><small class="rbt-muted rbt-source-k">作者</small><input class="text_pole rbt-input" placeholder="作者名字" value={src.author} onInput={(e) => set({ ...src, author: (e.currentTarget as HTMLInputElement).value })} /></div>
+      <div class="rbt-form-row"><small class="rbt-muted rbt-source-k">{t('作者')}</small><input class="text_pole rbt-input" placeholder={t('作者名字')} value={src.author} onInput={(e) => set({ ...src, author: (e.currentTarget as HTMLInputElement).value })} /></div>
       <div class="rbt-form-row">
-        <input class="text_pole rbt-input rbt-w-label" placeholder="名称，如：发布帖" value={src.linkLabel} onInput={(e) => set({ ...src, linkLabel: (e.currentTarget as HTMLInputElement).value })} />
-        <input class="text_pole rbt-input" placeholder="链接，比如 discord.com/channels/…" value={src.url} onInput={(e) => set({ ...src, url: (e.currentTarget as HTMLInputElement).value })} />
+        <input class="text_pole rbt-input rbt-w-label" placeholder={t('名称，如：发布帖')} value={src.linkLabel} onInput={(e) => set({ ...src, linkLabel: (e.currentTarget as HTMLInputElement).value })} />
+        <input class="text_pole rbt-input" placeholder={t('链接，比如 discord.com/channels/…')} value={src.url} onInput={(e) => set({ ...src, url: (e.currentTarget as HTMLInputElement).value })} />
       </div>
-      {bad && <small class="rbt-warn-text">这不像一个网址。</small>}
-      <textarea class="text_pole rbt-textarea" rows={2} placeholder="备注：推荐设置、这一版改了什么、怎么用" value={src.notes} onInput={(e) => set({ ...src, notes: (e.currentTarget as HTMLTextAreaElement).value })} />
+      {bad && <small class="rbt-warn-text">{t('这不像一个网址。')}</small>}
+      <textarea class="text_pole rbt-textarea" rows={2} placeholder={t('备注：推荐设置、这一版改了什么、怎么用')} value={src.notes} onInput={(e) => set({ ...src, notes: (e.currentTarget as HTMLTextAreaElement).value })} />
     </div>
   );
 }
@@ -370,7 +371,7 @@ export function ImportDialog() {
         importScript: importThScripts,
         // 不能先 await：酒馆要在这一步里马上发出导入请求，工具箱才拿得到它的回复
         replaceCharacter: (file, avatar) => {
-          if (typeof script?.processDroppedFiles !== 'function') return Promise.reject(new Error('没找到酒馆的替换角色卡功能'));
+          if (typeof script?.processDroppedFiles !== 'function') return Promise.reject(new Error(t('没找到酒馆的替换角色卡功能')));
           const c = ctx();
           const old = (c.characters ?? []).find((x: { avatar: string }) => x.avatar === avatar);
           // 新卡文件会把「上次打开的聊天」换成一段不存在的新聊天、把置顶换成卡作者的，这两样是玩家自己的，换完写回去
@@ -398,13 +399,13 @@ export function ImportDialog() {
       });
       const missed = done.filter((d) => !d.name && !d.failed && d.item.kind !== 'regex');
       // 导卡时酒馆不问玩家，等不到多半是列表刷新慢或正在回复；导预设时酒馆会问，可能点了取消
-      const names = (kind: (k: string) => boolean) => missed.filter((d) => kind(d.item.kind)).map((d) => `「${d.item.title}」`).join('、');
+      const names = (kind: (k: string) => boolean) => missed.filter((d) => kind(d.item.kind)).map((d) => t('「{name}」', { name: d.item.title })).join(t('、'));
       const cards = names((k) => k === 'character');
       const presets = names((k) => k === 'preset');
       const others = names((k) => k !== 'character' && k !== 'preset');
-      if (cards) toast('warning', `角色列表里还没有${cards}。请刷新页面再找。还是没有的话，等 AI 回复完，再导入一次。`, '卡可能没导进来');
-      if (presets) toast('warning', `${presets}没有导入。你可能在酒馆的提示里点了取消。要用这个预设，请再导入一次。`, '预设没导进来');
-      if (others) toast('warning', `列表里还没有${others}。请刷新页面再找。还是没有的话，再导入一次。`, '可能没导进来');
+      if (cards) toast('warning', t('角色列表里还没有{names}。请刷新页面再找。还是没有的话，等 AI 回复完，再导入一次。', { names: cards }), t('卡可能没导进来'));
+      if (presets) toast('warning', t('{names}没有导入。你可能在酒馆的提示里点了取消。要用这个预设，请再导入一次。', { names: presets }), t('预设没导进来'));
+      if (others) toast('warning', t('列表里还没有{names}。请刷新页面再找。还是没有的话，再导入一次。', { names: others }), t('可能没导进来'));
       const tabs = [...new Set(usable.map((i) => KIND_TAB[i.kind]).filter(Boolean))];
       if (tabs.length === 1 && sheetOpen.value) setGlobalTab(tabs[0]!);
       archiveVersion.value++;
@@ -419,14 +420,14 @@ export function ImportDialog() {
   return (
     <>
       <div class="rbt-sheet-backdrop rbt-imp-backdrop" onMouseDown={() => { if (!busy) closeImport(); }} {...dropHandlers} />
-      <section class="rbt-sheet rbt-scope rbt-imp" role="dialog" aria-label="导入" {...dropHandlers}>
-        <TitleBar class="rbt-sheet-bar" icon="fa-file-import" title={`导入 ${items.length} 个文件`} closeLabel="取消" disabled={busy} onClose={closeImport} />
+      <section class="rbt-sheet rbt-scope rbt-imp" role="dialog" aria-label={t('导入')} {...dropHandlers}>
+        <TitleBar class="rbt-sheet-bar" icon="fa-file-import" title={t('导入 {n} 个文件', { n: items.length })} closeLabel={t('取消')} disabled={busy} onClose={closeImport} />
         <div class="rbt-sheet-body">
           {main && (
             <Item it={main} onChange={(p) => set(main, p)}>
               {companions.length > 0 && (
                 <div class="rbt-imp-group">
-                  <div class="rbt-imp-group-title">一起发布的 {companions.length} 个文件</div>
+                  <div class="rbt-imp-group-title">{t('一起发布的 {n} 个文件', { n: companions.length })}</div>
                   {companions.map((it) => <Item key={it.file.name} it={it} nested cardName={cardName} onChange={(p) => set(it, p)} />)}
                 </div>
               )}
@@ -437,9 +438,9 @@ export function ImportDialog() {
           {withSource > 0 && <SourceFields src={src} set={setSrc} count={withSource} />}
         </div>
         <footer class="rbt-imp-foot">
-          <small class="rbt-muted">用的是酒馆自己的导入。预设、世界书重名时，酒馆会问要不要覆盖。</small>
-          <button type="button" class="rbt-btn" disabled={busy} onClick={closeImport}>取消</button>
-          <button type="button" class="rbt-btn rbt-btn-primary" disabled={busy || !usable.length} onClick={go}>{busy ? '正在导入…' : `导入 ${usable.length} 个`}</button>
+          <small class="rbt-muted">{t('用的是酒馆自己的导入。预设、世界书重名时，酒馆会问要不要覆盖。')}</small>
+          <button type="button" class="rbt-btn" disabled={busy} onClick={closeImport}>{t('取消')}</button>
+          <button type="button" class="rbt-btn rbt-btn-primary" disabled={busy || !usable.length} onClick={go}>{busy ? t('正在导入…') : t('导入 {n} 个', { n: usable.length })}</button>
         </footer>
       </section>
     </>

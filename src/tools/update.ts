@@ -4,6 +4,7 @@
  * 更新完问一句要不要刷新页面。
  * 不依赖酒馆自己的「在扩展程序更新时通知」开关。只读一个公开文件，不发送任何东西。
  */
+import { t, uiLang } from '../i18n/i18n';
 import { signal } from '@preact/signals';
 import { compareVersion } from '../core/version';
 import { APP_NAME, confirmText, ctx, loaded, stModule, toast } from '../st/st';
@@ -46,7 +47,7 @@ async function fetchLatest(): Promise<Latest | null> {
     const res = await fetch(`${REMOTE}?t=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) return null;
     const m = await res.json();
-    return m?.version ? { version: String(m.version), whatsNew: String(m.rbt_whats_new ?? '') } : null;
+    return m?.version ? { version: String(m.version), whatsNew: String((uiLang() === 'en' ? m.rbt_whats_new_en : undefined) ?? m.rbt_whats_new ?? '') } : null;
   } catch {
     return null;
   }
@@ -70,7 +71,7 @@ export async function updateExtension(id: string): Promise<{ ok: true; upToDate:
       headers: ctx().getRequestHeaders(),
       body: JSON.stringify({ extensionName: id, global: isGlobal(id) }),
     });
-    if (!res.ok) return { ok: false, why: res.status === 403 ? '仅管理员可更新为所有用户安装的插件。' : (await res.text()).slice(0, 160) || `错误 ${res.status}` };
+    if (!res.ok) return { ok: false, why: res.status === 403 ? t('仅管理员可更新为所有用户安装的插件。') : (await res.text()).slice(0, 160) || t('错误 {status}', { status: res.status }) };
     const data = await res.json().catch(() => ({}));
     return { ok: true, upToDate: !!data?.isUpToDate };
   } catch (e) {
@@ -80,8 +81,8 @@ export async function updateExtension(id: string): Promise<{ ok: true; upToDate:
 
 /** 刷新页面后新版本才生效：问一句要不要现在刷新。 */
 export async function askReload(): Promise<void> {
-  if (await confirmText('更新已安装', '刷新页面后启用新版本。现在刷新吗？', '刷新页面', '稍后')) location.reload();
-  else toast('info', '下次刷新页面时会换成新版本。', APP_NAME);
+  if (await confirmText(t('更新已安装'), t('刷新页面后启用新版本。现在刷新吗？'), t('刷新页面'), t('稍后'))) location.reload();
+  else toast('info', t('下次刷新页面时会换成新版本。'), APP_NAME);
 }
 
 let updating = false;
@@ -92,11 +93,11 @@ export async function updateNow(): Promise<void> {
   const id = installedId();
   if (!id) { openManager(); return; }
   updating = true;
-  toast('info', '正在更新…', APP_NAME, { timeOut: 4000 });
+  toast('info', t('正在更新…'), APP_NAME, { timeOut: 4000 });
   try {
     const r = await updateExtension(id.replace(/^third-party\//, ''));
-    if (!r.ok) { toast('error', `没能更新工具箱。点这里打开「管理扩展程序」手动更新。（${r.why}）`, APP_NAME, { onclick: openManager, timeOut: 12000 }); return; }
-    if (r.upToDate) { toast('success', '已经是最新版本。', APP_NAME); return; }
+    if (!r.ok) { toast('error', t('没能更新工具箱。点这里打开「管理扩展程序」手动更新。（{why}）', { why: r.why }), APP_NAME, { onclick: openManager, timeOut: 12000 }); return; }
+    if (r.upToDate) { toast('success', t('已经是最新版本。'), APP_NAME); return; }
     await askReload();
   } finally {
     updating = false;
@@ -136,7 +137,7 @@ export async function updatePlugins(list: { id: string; name: string }[]): Promi
   for (const { id, name } of list) {
     set(id, 'updating');
     const r = await updateExtension(id);
-    if (r.ok) { set(id, 'updated'); done++; } else { set(id, 'new'); toast('error', `没能更新「${name}」。请在「管理扩展程序」里手动更新。（${r.why}）`, APP_NAME, { timeOut: 12000 }); }
+    if (r.ok) { set(id, 'updated'); done++; } else { set(id, 'new'); toast('error', t('没能更新「{name}」。请在「管理扩展程序」里手动更新。（{why}）', { name, why: r.why }), APP_NAME, { timeOut: 12000 }); }
   }
   if (done) await askReload();
 }
@@ -149,16 +150,16 @@ export async function deletePlugin(id: string, name: string): Promise<void> {
   const ext = loaded.extensions;
   if (!ext?.deleteExtension) { openManager(); return; }
   if (isGlobal(id) && (await stModule('/scripts/user.js'))?.isAdmin?.() === false) {
-    toast('error', `没能删除「${name}」。仅管理员可删除为所有用户安装的插件。`, APP_NAME, { timeOut: 10000 });
+    toast('error', t('没能删除「{name}」。仅管理员可删除为所有用户安装的插件。', { name }), APP_NAME, { timeOut: 10000 });
     return;
   }
-  if (!(await confirmText(`删除插件「${name}」？`, '将删除插件文件，无法撤销。删除后页面会刷新。', '删除'))) return;
+  if (!(await confirmText(t('删除插件「{name}」？', { name }), t('将删除插件文件，无法撤销。删除后页面会刷新。'), t('删除')))) return;
   await ext.deleteExtension(`/${id}`);
 }
 
 /** 问一句要不要更新到这个版本，点「更新」就更新。 */
 export async function askUpdate(latest: Latest): Promise<void> {
-  if (await confirmText(`可更新至 ${latest.version}`, `当前版本 ${installedVersion()}。${latest.whatsNew ? `${latest.whatsNew}　` : ''}现在更新吗？`, '更新', '稍后')) await updateNow();
+  if (await confirmText(t('可更新至 {v}', { v: latest.version }), latest.whatsNew ? t('当前版本 {current}。{news}　现在更新吗？', { current: installedVersion(), news: latest.whatsNew }) : t('当前版本 {current}。现在更新吗？', { current: installedVersion() }), t('更新@@按钮'), t('稍后'))) await updateNow();
 }
 
 /** `force`: the 「检查更新」 button — always says something. Otherwise the startup check: the toast shows at most once a day. */
@@ -167,13 +168,13 @@ export async function checkForUpdate(force = false): Promise<UpdateInfo | null> 
   if (!current) return null;
   const latest = await fetchLatest();
   if (!latest) {
-    if (force) toast('warning', '无法连接 GitHub，没能检查更新。', APP_NAME);
+    if (force) toast('warning', t('无法连接 GitHub，没能检查更新。'), APP_NAME);
     return null;
   }
   const newer = compareVersion(latest.version, current) > 0;
   newVersion.value = newer ? latest : null;
   if (!newer) {
-    if (force) toast('success', `已经是最新版本（${current}）。`, APP_NAME);
+    if (force) toast('success', t('已经是最新版本（{v}）。', { v: current }), APP_NAME);
     return null;
   }
   const info = { current, latest: latest.version, whatsNew: latest.whatsNew };
@@ -184,7 +185,7 @@ export async function checkForUpdate(force = false): Promise<UpdateInfo | null> 
     if (localStorage.getItem(DAY_KEY) === today || localStorage.getItem(SKIP_KEY) === latest.version) return info;
     localStorage.setItem(DAY_KEY, today);
   } catch { /* private mode: just show it */ }
-  toast('info', `新版 ${latest.version}，当前 ${current}。${latest.whatsNew}点这里更新。`, `${APP_NAME}有更新`, {
+  toast('info', t('新版 {latest}，当前 {current}。{news}点这里更新。', { latest: latest.version, current, news: latest.whatsNew }), t('{app}有更新', { app: t(APP_NAME) }), {
     onclick: () => { void updateNow(); },
     timeOut: 15000,
     extendedTimeOut: 8000,

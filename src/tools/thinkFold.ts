@@ -5,6 +5,7 @@
  * - 发给 AI 前：generate_interceptor 拿到的是聊天记录的副本（酒馆已经跑完只发送正则），去掉旧回复开头的思考块。
  * 钩子是 2026-05 加进酒馆的（1.19 起）；更老的酒馆没有，整个功能不启用。
  */
+import { t } from '../i18n/i18n';
 import { DEFAULT_THINK_TAGS, partialThinkOpen, prefixTag, splitThink } from '../core/think';
 import { ctx, escHtml, settings, type Any } from '../st/st';
 import { openDrawer } from '../shell/drawers';
@@ -39,8 +40,8 @@ function generating(id: number): boolean {
 const SPIN_MS = 900;
 function thinkingLabel(think: string): string {
   const n = think.replace(/\s/g, '').length;
-  return `<span class="rbt-think-spin" style="animation-delay:-${Date.now() % SPIN_MS}ms"></span>思考中…`
-    + (n ? `<span class="rbt-think-count">${n} 字</span>` : '');
+  return `<span class="rbt-think-spin" style="animation-delay:-${Date.now() % SPIN_MS}ms"></span>${t('思考中…')}`
+    + (n ? `<span class="rbt-think-count">${t('{n} 字@@思考', { n })}</span>` : '');
 }
 
 function foldHtml(think: string, closed: boolean, id: number): string {
@@ -48,10 +49,10 @@ function foldHtml(think: string, closed: boolean, id: number): string {
   const stopped = !closed && !generating(id);
   // 停在思考中途：框外面放「继续生成」，不用展开就看得到。只有最后一条能接着写。
   const last = id === (ctx().chat?.length ?? 0) - 1;
-  return `<details class="rbt-think"${open} data-rbt-mesid="${id}"><summary>${closed ? '思考过程' : stopped ? '思考到一半停了' : thinkingLabel(think)}</summary>`
+  return `<details class="rbt-think"${open} data-rbt-mesid="${id}"><summary>${closed ? t('思考过程') : stopped ? t('思考到一半停了') : thinkingLabel(think)}</summary>`
     + `<div class="rbt-think-body">${escHtml(think.trim())}</div>`
-    + '<div class="rbt-think-foot"><span class="rbt-think-set">在设置里修改 ›</span></div></details>'
-    + (stopped && last ? '<div class="rbt-think-stop"><span class="rbt-think-go">继续生成</span></div>' : '');
+    + `<div class="rbt-think-foot"><span class="rbt-think-set">${t('在设置里修改 ›')}</span></div></details>`
+    + (stopped && last ? `<div class="rbt-think-stop"><span class="rbt-think-go">${t('继续生成')}</span></div>` : '');
 }
 
 /** 打开扩展设置里工具箱的「聊天」分组（思考框底部那行字点进来）。 */

@@ -17,6 +17,7 @@ import { USAGE_COPY as U } from './copy';
 import { ContextChart, CostChart, TimeChart, useFloors } from './FlowChat';
 import { PART_COLOR, PART_NAME } from './FlowSent';
 import type { SentView } from '../core/sentItems';
+import { t } from '../i18n/i18n';
 
 // ------------------------------------------------------------- 公共 ---
 
@@ -38,8 +39,8 @@ export const showPct = signal((() => { try { return localStorage.getItem('rbt-un
 export function UnitToggle() {
   const set = (v: boolean) => { showPct.value = v; try { localStorage.setItem('rbt-unit-pct', v ? '1' : '0'); } catch { /* 存不了就只管这一次 */ } };
   return (
-    <span class="rbt-seg2 rbt-unit" role="tablist" aria-label="数值显示方式">
-      <button type="button" role="tab" aria-selected={!showPct.value} class={!showPct.value ? 'on' : ''} onClick={() => set(false)}>数值</button>
+    <span class="rbt-seg2 rbt-unit" role="tablist" aria-label={t('数值显示方式')}>
+      <button type="button" role="tab" aria-selected={!showPct.value} class={!showPct.value ? 'on' : ''} onClick={() => set(false)}>{t('数值')}</button>
       <button type="button" role="tab" aria-selected={showPct.value} class={showPct.value ? 'on' : ''} onClick={() => set(true)}>%</button>
     </span>
   );
@@ -51,7 +52,7 @@ const tok = (n: number) => <>{fmtInt(n)}<small>t</small></>;
 
 /** 紧跟在设置名后面的「修改 ↗」：打开酒馆的预设面板，滚到这一项 */
 function EditLink({ field }: { field: 'context' | 'reply' }) {
-  return <button type="button" class="rbt-linkbtn rbt-edit" onClick={() => openPresetField(field)}>修改 ↗</button>;
+  return <button type="button" class="rbt-linkbtn rbt-edit" onClick={() => openPresetField(field)}>{t('修改 ↗')}</button>;
 }
 
 function Sec({ title, right, children }: { title: string; right?: preact.ComponentChildren; children: preact.ComponentChildren }) {
@@ -90,18 +91,19 @@ function useChatAverages(): { cost: number | null; time: number | null } {
       if (m.is_user || m.is_system) continue;
       const u = readUsage(m.extra);
       if (u?.cost != null) { cost += u.cost + (sideCost(u.side) ?? 0); costN++; }
-      const t = readTiming(m, u?.output || Number(m.extra?.token_count) || null);
-      if (t?.ok) { time += t.total; timeN++; }
+      const tm = readTiming(m, u?.output || Number(m.extra?.token_count) || null);
+      if (tm?.ok) { time += tm.total; timeN++; }
     }
     return { cost: costN >= 3 ? cost / costN : null, time: timeN >= 3 ? time / timeN : null };
   }, [n, usageTick.value]);
 }
 
+/** more / less：「比平均贵 {v}」这样的整句，{v} 换成差多少 */
 const vsAvg = (v: number, avg: number | null, fmt: (x: number) => string, more: string, less: string, close: number): string | undefined => {
   if (avg == null) return undefined;
   const d = v - avg;
-  if (Math.abs(d) < close) return '和平均差不多';
-  return `${d > 0 ? more : less} ${fmt(Math.abs(d))}`;
+  if (Math.abs(d) < close) return t('和平均差不多');
+  return (d > 0 ? more : less).replace('{v}', fmt(Math.abs(d)));
 };
 
 /** 楼层：AI 看得到哪几楼、哪些放不下、哪些隐藏了。 */
@@ -147,16 +149,16 @@ interface CacheNote {
 function changedText(at: { label: string; category: Category }): { reason: string; action: string } {
   const c = at.category;
   const floor = /^#(\d+)/.exec(at.label)?.[1];
-  const what = c.startsWith('wi_') ? `世界书「${at.label.replace(/^.+? · /, '')}」`
-    : c === 'preset' ? `预设条目「${at.label}」`
-    : c === 'character' ? '角色卡' : c === 'persona' ? '用户人设'
-    : c === 'extension' ? `插件「${at.label}」插入的内容`
-    : floor ? `第 ${floor} 楼` : `「${at.label}」`;
-  const action = c.startsWith('wi_') ? '把这条世界书的位置改成「按深度」可以减少全价部分，但剧情可能会变。'
-    : c === 'preset' ? '把这个预设条目移到聊天记录后面可以减少全价部分。'
-    : c === 'character' || c === 'persona' ? '可能用了随机、时间这类宏。'
-    : floor ? '这一楼可能被修改或删除过。' : '';
-  return { reason: `${what}与上一轮不同，之后的内容都按全价计费。`, action };
+  const what = c.startsWith('wi_') ? t('世界书「{name}」', { name: at.label.replace(/^.+? · /, '') })
+    : c === 'preset' ? t('预设条目「{name}」', { name: at.label })
+    : c === 'character' ? t('角色卡') : c === 'persona' ? t('用户人设')
+    : c === 'extension' ? t('插件「{name}」插入的内容', { name: at.label })
+    : floor ? t('第 {n} 楼', { n: floor }) : t('「{name}」', { name: at.label });
+  const action = c.startsWith('wi_') ? t('把这条世界书的位置改成「按深度」可以减少全价部分，但剧情可能会变。')
+    : c === 'preset' ? t('把这个预设条目移到聊天记录后面可以减少全价部分。')
+    : c === 'character' || c === 'persona' ? t('可能用了随机、时间这类宏。')
+    : floor ? t('这一楼可能被修改或删除过。') : '';
+  return { reason: t('{what}与上一轮不同，之后的内容都按全价计费。', { what }), action };
 }
 
 /**
@@ -203,15 +205,15 @@ export function bannerFor(cap: Capture, brk: CacheBreak | null, prev: Capture | 
   const on = (k: string) => !off.includes(k);
   if (on('cut') && u && b?.reply && u.output >= b.reply * 0.98) {
     kind = 'cut';
-    title = '回复达到最大回复长度，可能不完整';
-    body = [`最大回复长度为 ${fmtTokens(b.reply)} Token。调高后重新生成。`];
-    button = ['打开预设 ↗', () => openPresetField('reply')];
+    title = t('回复达到最大回复长度，可能不完整');
+    body = [t('最大回复长度为 {n} Token。调高后重新生成。', { n: fmtTokens(b.reply) })];
+    button = [t('打开预设 ↗'), () => openPresetField('reply')];
   } else if (on('longchat') && sameModel && couldCache && missed && unsent.other.length && f0 != null && f1 != null && f0 > f1) {
     kind = 'longchat';
     note = {
       extra: full(Math.max(0, Math.min(p!.input, u!.input) - (u!.cached ?? 0))),
-      reason: '聊天记录超过上下文长度，最早的楼层不再发送，开头随之改变。',
-      action: '先总结并隐藏一批旧楼层，之后几轮可以恢复缓存。',
+      reason: t('聊天记录超过上下文长度，最早的楼层不再发送，开头随之改变。'),
+      action: t('先总结并隐藏一批旧楼层，之后几轮可以恢复缓存。'),
     };
   } else if (on('nocache') && sameModel && stable && u!.cached === 0 && p!.cached === 0 && (gap == null || gap <= 5 * 60_000)) {
     kind = 'nocache';
@@ -219,16 +221,16 @@ export function bannerFor(cap: Capture, brk: CacheBreak | null, prev: Capture | 
     const st = stCanCache(u!.model);
     note = {
       extra: full(same),
-      reason: '接口可能不支持缓存，或者没有打开缓存。',
-      action: st ? '酒馆默认不为 Claude 打开缓存。' : '请在接口说明里查找「缓存」或「prompt caching」。',
-      ...(st ? { howTo: ['打开酒馆文件夹里的 config.yaml。', '找到 claude 下面的 cachingAtDepth: -1，改成 cachingAtDepth: 0。', '保存，然后重启酒馆。'] } : {}),
+      reason: t('接口可能不支持缓存，或者没有打开缓存。'),
+      action: st ? t('酒馆默认不为 Claude 打开缓存。') : t('请在接口说明里查找「缓存」或「prompt caching」。'),
+      ...(st ? { howTo: [t('打开酒馆文件夹里的 config.yaml。'), t('找到 claude 下面的 cachingAtDepth: -1，改成 cachingAtDepth: 0。'), t('保存，然后重启酒馆。')] } : {}),
     };
   } else if (on('gap') && sameModel && stable && couldCache && u!.cached === 0 && gap != null && gap > 5 * 60_000) {
     kind = 'gap';
     note = {
       extra: full(same),
-      reason: `距离上一轮 ${Math.round(gap / 60_000)} 分钟。缓存通常只保留约 5 分钟。`,
-      action: '5 分钟内发送下一轮，缓存会恢复。',
+      reason: t('距离上一轮 {n} 分钟。缓存通常只保留约 5 分钟。', { n: Math.round(gap / 60_000) }),
+      action: t('5 分钟内发送下一轮，缓存会恢复。'),
     };
   } else if (on('changed') && sameModel && missed && brk?.at && !stable) {
     kind = 'changed';
@@ -239,8 +241,8 @@ export function bannerFor(cap: Capture, brk: CacheBreak | null, prev: Capture | 
     const pct = Math.round(((u!.input - (u!.cached ?? 0)) / u!.input) * 100);
     const money = note.extra != null && note.extra > 0.001 ? fmtMoney(note.extra) : null;
     // 标题写后果：查得到价格写多花多少，查不到写多少输入按全价；原因、下一步各一句
-    title = money ? `本轮多花约 ${money}` : `约 ${pct}% 的输入按全价计费`;
-    body = [money ? `约 ${pct}% 的输入按全价计费。` : '', note.reason, note.action].filter(Boolean);
+    title = money ? t('本轮多花约 {m}', { m: money }) : t('约 {n}% 的输入按全价计费', { n: pct });
+    body = [money ? t('约 {n}% 的输入按全价计费。', { n: pct }) : '', note.reason, note.action].filter(Boolean);
   }
   return title ? { kind, title, body, button, openSent: !!note?.openSent, howTo: note?.howTo ?? null, cache: !!note } : null;
 }
@@ -250,20 +252,20 @@ export function Banner({ data, onOpenSent }: { data: BannerData | null; onOpenSe
   const [steps, setSteps] = useState(false);
   const [what, setWhat] = useState(false);
   if (!data) return null;
-  const button: [string, () => void] | null = data.howTo ? ['查看打开方法', () => setSteps(!steps)]
-    : data.openSent ? ['查看输入明细', onOpenSent] : data.button;
+  const button: [string, () => void] | null = data.howTo ? [t('查看打开方法'), () => setSteps(!steps)]
+    : data.openSent ? [t('查看输入明细'), onOpenSent] : data.button;
   return (
     <div class="rbt-banner" role="status">
       <i class="fa-solid fa-circle-exclamation" />
       <div>
         <p>{data.title}</p>
-        <button type="button" class="rbt-banner-x" aria-label="这段聊天里不再提醒这一种" title="这段聊天里不再提醒这一种" onClick={() => dismiss(data.kind)}><i class="fa-solid fa-xmark" aria-hidden="true" /></button>
-        {data.body.map((t) => <small key={t}>{t}</small>)}
+        <button type="button" class="rbt-banner-x" aria-label={t('这段聊天里不再提醒这一种')} title={t('这段聊天里不再提醒这一种')} onClick={() => dismiss(data.kind)}><i class="fa-solid fa-xmark" aria-hidden="true" /></button>
+        {data.body.map((line) => <small key={line}>{line}</small>)}
         {button && <button type="button" class="rbt-linkbtn" onClick={button[1]}>{button[0]}</button>}
-        {data.howTo && steps && <ol class="rbt-banner-steps">{data.howTo.map((t) => <li key={t}>{t}</li>)}</ol>}
+        {data.howTo && steps && <ol class="rbt-banner-steps">{data.howTo.map((step) => <li key={step}>{step}</li>)}</ol>}
         {data.cache && (
           <div class="rbt-banner-help">
-            <button type="button" class="rbt-linkbtn" aria-expanded={what} onClick={() => setWhat(!what)}>缓存是什么？</button>
+            <button type="button" class="rbt-linkbtn" aria-expanded={what} onClick={() => setWhat(!what)}>{t('缓存是什么？')}</button>
             {what && <small>{CACHE_IS}</small>}
           </div>
         )}
@@ -272,14 +274,14 @@ export function Banner({ data, onOpenSent }: { data: BannerData | null; onOpenSe
   );
 }
 
-const CACHE_IS = '缓存：与上一轮开头相同的内容，多数接口按较低价格计费。';
+const CACHE_IS = t('缓存：与上一轮开头相同的内容，多数接口按较低价格计费。');
 
 // ---------------------------------------------------------------- 花费 ---
 
 /** 插件那一行的灰字：插件后台调用、几次、用的模型。用时在「回复用时」里。每段整段换行，不从中间断开。 */
 function pluginSub(r: CostRow): preact.ComponentChildren {
   const s = r.plugin!;
-  const parts = ['插件后台调用', `${s.count} 次`, s.model ? `模型 ${s.model}` : ''].filter(Boolean);
+  const parts = [t('插件后台调用'), t('{n} 次', { n: s.count }), s.model ? t('模型 {m}', { m: s.model }) : ''].filter(Boolean);
   return parts.map((p, i) => <><span key={i} class="rbt-nb">{p}{i < parts.length - 1 ? ' ·' : ''}</span>{' '}</>);
 }
 
@@ -287,7 +289,7 @@ const isOutput = (r: CostRow) => r.kind === 'think' || r.kind === 'write';
 const isInput = (r: CostRow) => !isOutput(r) && r.kind !== 'plugin';
 const sumTokens = (list: CostRow[]) => list.reduce((n, r) => n + r.tokens, 0);
 /** 几行加起来的估算金额（按单价拆的，前面加「约」）；一行都没算出钱就空着。 */
-const sumMoney = (list: CostRow[]) => (list.some((r) => r.money != null) ? `约 ${money(list.reduce((n, r) => n + (r.money ?? 0), 0))}` : '');
+const sumMoney = (list: CostRow[]) => (list.some((r) => r.money != null) ? t('约 {m}', { m: money(list.reduce((n, r) => n + (r.money ?? 0), 0)) }) : '');
 /** 第 i 个插件的颜色：灰色一个比一个浅，和「本轮」的主题色分开。 */
 
 /** 花费卡片里的金额：比 fmtMoney 多一位（$1 以下三位），几项加起来能和总数对上。 */
@@ -296,17 +298,14 @@ const money = (x: number, d = decOf(x)) => `$${x.toFixed(d)}`;
 /** 表里的 Token 写完整数字，输入 + 回复正好等于本轮。 */
 const fmtInt = (n: number) => Math.round(n).toLocaleString('en-US');
 
-/** 已用上限的多少：「不到 1%」「21%」。 */
-const usedPct = (n: number, limit: number) => (n / limit < 0.01 ? '不到 1%' : `${Math.round((n / limit) * 100)}%`);
-
-const perM = (x: number) => `$${+(x * 1e6).toPrecision(3)} / 百万 Token`;
+const perM = (x: number) => t('{v} / 百万 Token', { v: `$${+(x * 1e6).toPrecision(3)}` });
 
 function RoundCost({ cap }: { cap: Capture }) {
   void usageTick.value;
   const avg = useChatAverages();
   const u = cap.usage;
-  if (cap.genType === 'preview') return <p class="rbt-sec-note">预览不花钱，也不计时。</p>;
-  if (!u || (!u.input && !Object.keys(u.side ?? {}).length)) return <p class="rbt-sec-note">{u ? '接口未返回用量，本轮看不到花费和 Token。' : '写完后显示。'}</p>;
+  if (cap.genType === 'preview') return <p class="rbt-sec-note">{t('预览不花钱，也不计时。')}</p>;
+  if (!u || (!u.input && !Object.keys(u.side ?? {}).length)) return <p class="rbt-sec-note">{u ? t('接口未返回用量，本轮看不到花费和 Token。') : t('写完后显示。')}</p>;
   const price = priceFor(u.model);
   const rows = costRows(u, sentParts(cap.result.messages, u.input, u.cached), price);
   const total = u.cost != null ? u.cost + (sideCost(u.side) ?? 0) : null;
@@ -325,7 +324,7 @@ function RoundCost({ cap }: { cap: Capture }) {
   const allTokens = replyTokens + pluginRows.reduce((n, r) => n + Math.round(r.tokens), 0);
   // 总数的位数跟着最细的那一项，$0.034 + $0.069 写成 $0.103，不写 $0.10
   const totalDec = Math.max(...[total ?? 0, u.cost ?? 0, ...pluginRows.map((r) => r.money ?? 0)].filter((x) => x > 0).map(decOf), 2);
-  const replyName = cap.targetFloor != null ? `本轮（第 ${cap.targetFloor} 楼）` : '本轮';
+  const replyName = cap.targetFloor != null ? t('本轮（第 {n} 楼）', { n: cap.targetFloor }) : t('本轮');
   // 占比：Token 一列占合计 Token 多少，花费一列占合计花费多少；算不出的花费照常写「—」
   const pct = showPct.value;
   const sumNum = (list: CostRow[]) => (list.some((r) => r.money != null) ? list.reduce((n, r) => n + (r.money ?? 0), 0) : null);
@@ -335,48 +334,50 @@ function RoundCost({ cap }: { cap: Capture }) {
   return (
     <>
       {total != null
-        ? <Big value={money(total, totalDec)} sub={vsAvg(total, avg.cost, fmtMoney, '比平均贵', '比平均便宜', 0.005)} />
-        : <Big label={`本轮 Token 总用量${plugins ? '（含插件后台调用）' : ''}`} value={fmtInt(tokens)} unit="Token" />}
+        ? <Big value={money(total, totalDec)} sub={vsAvg(total, avg.cost, fmtMoney, t('比平均贵 {v}'), t('比平均便宜 {v}'), 0.005)} />
+        : <Big label={plugins ? t('本轮 Token 总用量（含插件后台调用）') : t('本轮 Token 总用量')} value={fmtInt(tokens)} unit="Token" />}
       {!hasMoney && u.cost == null && <p class="rbt-sec-note">{U.noMoney}</p>}
       <div class={`rbt-ctable ${hasMoney ? '' : 'no-money'}`}>
-        <div class="rbt-ctr th"><span>项目</span><span>Token</span>{hasMoney && <span>花费</span>}</div>
+        <div class="rbt-ctr th"><span>{t('项目')}</span><span>Token</span>{hasMoney && <span>{t('花费')}</span>}</div>
         {/* 本轮写接口返回的金额，下面是输入、回复的合计；各自的明细在下面「输入」「回复」两张卡片里 */}
         <div class="rbt-ctr">
-          <span><span><b>{replyName}</b>{u.model && <small>模型 {u.model}</small>}</span></span>
+          <span><span><b>{replyName}</b>{u.model && <small>{t('模型 {m}', { m: u.model })}</small>}</span></span>
           <span>{tk(replyTokens)}</span>
           {hasMoney && <span>{mv(u.cost ?? sumNum(replyRows), replyMoney)}</span>}
         </div>
         {inRows.length > 0 && (
           <div class="rbt-ctr sub">
-            <span><span><b>输入</b><small>发给 AI 的内容</small></span></span>
+            <span><span><b>{t('输入')}</b><small>{t('发给 AI 的内容')}</small></span></span>
             <span>{tk(inTokens)}</span>
             {hasMoney && <span>{mv(sumNum(inRows), sumMoney(inRows))}</span>}
           </div>
         )}
         {outRows.length > 0 && (
           <div class="rbt-ctr sub">
-            <span><span><b>回复</b><small>AI 生成的思考和正文</small></span></span>
+            <span><span><b>{t('回复')}</b><small>{t('AI 生成的思考和正文')}</small></span></span>
             <span>{tk(outTokens)}</span>
             {hasMoney && <span>{mv(sumNum(outRows), sumMoney(outRows))}</span>}
           </div>
         )}
         {pluginRows.map((r, i) => (
           <div key={`p${i}`} class="rbt-ctr">
-            <span><span><b>{pluginName(r.key) || '未识别的插件'}</b><small>{pluginSub(r)}</small></span></span>
+            <span><span><b>{pluginName(r.key) || t('未识别的插件')}</b><small>{pluginSub(r)}</small></span></span>
             <span>{tk(r.tokens)}</span>
             {hasMoney && <span>{mv(r.money, r.money == null ? '—' : money(r.money))}</span>}
           </div>
         ))}
-        <div class="rbt-ctr sum"><span><b>合计</b></span><span>{tk(allTokens)}</span>{hasMoney && <span><b>{mv(total, total != null ? money(total, totalDec) : '—')}</b></span>}</div>
+        <div class="rbt-ctr sum"><span><b>{t('合计')}</b></span><span>{tk(allTokens)}</span>{hasMoney && <span><b>{mv(total, total != null ? money(total, totalDec) : '—')}</b></span>}</div>
       </div>
       {estimated && price && (
         <details class="rbt-basis">
-          <summary>按 OpenRouter 单价估算</summary>
-          <p>{u.model}：输入 {perM(price.prompt)}{price.cacheRead != null ? `，缓存的输入 ${perM(price.cacheRead)}` : ''}，回复 {perM(price.completion)}。</p>
-          <p>{u.cost != null ? `接口只返回总花费 ${fmtMoney(u.cost)}，输入、回复各项按单价拆分。` : '接口未返回花费，表中金额按单价计算。'}{plugins ? '插件后台调用的花费由接口返回。' : ''}</p>
+          <summary>{t('按 OpenRouter 单价估算')}</summary>
+          <p>{price.cacheRead != null
+            ? t('{model}：输入 {a}，缓存的输入 {b}，回复 {c}。', { model: u.model, a: perM(price.prompt), b: perM(price.cacheRead), c: perM(price.completion) })
+            : t('{model}：输入 {a}，回复 {c}。', { model: u.model, a: perM(price.prompt), c: perM(price.completion) })}</p>
+          <p>{u.cost != null ? t('接口只返回总花费 {m}，输入、回复各项按单价拆分。', { m: fmtMoney(u.cost) }) : t('接口未返回花费，表中金额按单价计算。')}{plugins ? t('插件后台调用的花费由接口返回。') : ''}</p>
         </details>
       )}
-      {!price && u.cost != null && <p class="rbt-sec-note">查不到这个模型的单价，输入、回复的花费无法拆分。</p>}
+      {!price && u.cost != null && <p class="rbt-sec-note">{t('查不到这个模型的单价，输入、回复的花费无法拆分。')}</p>}
     </>
   );
 }
@@ -398,7 +399,7 @@ function useBalance(): { isOR: boolean; bal: Awaited<ReturnType<typeof openRoute
 export function RoundCostSection({ cap }: { cap: Capture }) {
   void usageTick.value;
   const has = cap.genType === 'preview' || !!cap.usage?.input || !!Object.keys(cap.usage?.side ?? {}).length;
-  return has ? <Sec title="花费" right={cap.genType === 'preview' ? undefined : <UnitToggle />}><RoundCost cap={cap} /></Sec> : null;
+  return has ? <Sec title={t('花费')} right={cap.genType === 'preview' ? undefined : <UnitToggle />}><RoundCost cap={cap} /></Sec> : null;
 }
 
 /**
@@ -416,21 +417,21 @@ export function WholeChatGroup({ onOpen }: { onOpen: () => void }) {
   const avgTime = avg.time != null ? sec(avg.time) : '';
   return (
     <div class="rbt-flow-g">
-      <div class="rbt-flow-group">存档总览</div>
+      <div class="rbt-flow-group">{t('存档总览')}</div>
       <section class="rbt-sec">
         {cost.replies > 0
-          ? <div class="rbt-usage-row"><span>存档总花费<small>共 {cost.replies} 次回复（含重新生成），平均 {fmtMoney(cost.total / cost.replies)} / 次</small></span><b>{fmtMoney(cost.total)}</b></div>
+          ? <div class="rbt-usage-row"><span>{t('存档总花费')}<small>{t('共 {n} 次回复（含重新生成），平均 {m} / 次', { n: cost.replies, m: fmtMoney(cost.total / cost.replies) })}</small></span><b>{fmtMoney(cost.total)}</b></div>
           : cost.used
-            ? <div class="rbt-usage-row"><span>存档总 Token 用量<small>{U.chatTokensSub(cost.used)}</small></span><b>{fmtTokens(cost.tokens)} Token</b></div>
-            : <p class="rbt-sec-note">这个存档还没有花费记录。</p>}
-        {avgTime && <div class="rbt-usage-row"><span>平均回复用时<small>从发送消息到 AI 完成回复</small></span><b>{avgTime}</b></div>}
+            ? <div class="rbt-usage-row"><span>{t('存档总 Token 用量')}<small>{U.chatTokensSub(cost.used)}</small></span><b>{fmtTokens(cost.tokens)} Token</b></div>
+            : <p class="rbt-sec-note">{t('这个存档还没有花费记录。')}</p>}
+        {avgTime && <div class="rbt-usage-row"><span>{t('平均回复用时')}<small>{t('从发送消息到 AI 完成回复')}</small></span><b>{avgTime}</b></div>}
         {isOR && bal && (
-          <div class="rbt-usage-row"><span>OpenRouter 账户余额<small>累计充值 {fmtMoney(bal.total)} · 已消费 {fmtMoney(bal.used)}</small></span><b>{fmtMoney(bal.remaining)}</b></div>
+          <div class="rbt-usage-row"><span>{t('OpenRouter 账户余额')}<small>{t('累计充值 {a} · 已消费 {b}', { a: fmtMoney(bal.total), b: fmtMoney(bal.used) })}</small></span><b>{fmtMoney(bal.remaining)}</b></div>
         )}
         {isOR && bal === null && <p class="rbt-sec-note">{U.balanceFail}</p>}
         {isOR && <button type="button" class="rbt-linkbtn rbt-usage-bill" onClick={() => window.open('https://openrouter.ai/activity', '_blank', 'noopener')}>{U.bill}</button>}
         {/* 去第二层的入口：和「查看输入明细」同一种整行按钮，不和上面的数据行长一样 */}
-        {floors.length >= 2 && <button type="button" class="rbt-btn rbt-in-btn" onClick={onOpen}>按楼层查看详细统计 <i class="fa-solid fa-chevron-right" aria-hidden="true" /></button>}
+        {floors.length >= 2 && <button type="button" class="rbt-btn rbt-in-btn" onClick={onOpen}>{t('按楼层查看详细统计')} <i class="fa-solid fa-chevron-right" aria-hidden="true" /></button>}
       </section>
     </div>
   );
@@ -444,16 +445,16 @@ export function WholeChatPage() {
   const since = cost.since && Number.isFinite(Date.parse(cost.since)) ? new Date(Date.parse(cost.since)) : null;
   return (
     <>
-      <div class="rbt-flow-group">存档总览</div>
+      <div class="rbt-flow-group">{t('存档总览')}</div>
       {cost.replies > 0 && (
-        <Sec title="花费">
+        <Sec title={t('花费')}>
           <Big value={fmtMoney(cost.total)} sub={U.chatTotalSub(cost.replies)} />
           <CostChart />
-          {since && <p class="rbt-sec-note">{U.since(`${since.getMonth() + 1} 月 ${since.getDate()} 日`)}</p>}
+          {since && <p class="rbt-sec-note">{U.since(t('{m} 月 {d} 日', { m: since.getMonth() + 1, d: since.getDate() }))}</p>}
         </Sec>
       )}
-      {floors.some((f) => f.input > 0) && <Sec title="上下文"><ContextChart /></Sec>}
-      {floors.some((f) => f.timing) && <Sec title="用时"><TimeChart /></Sec>}
+      {floors.some((f) => f.input > 0) && <Sec title={t('上下文')}><ContextChart /></Sec>}
+      {floors.some((f) => f.timing) && <Sec title={t('用时')}><TimeChart /></Sec>}
     </>
   );
 }
@@ -492,7 +493,7 @@ export function ContextZoom({ cap, used, bracket, compose = true }: { cap: Captu
   for (const x of pieces) totals.set(x.part, (totals.get(x.part) ?? 0) + x.tokens);
   const legend = [...totals.keys()].sort((a, c) => (totals.get(c) ?? 0) - (totals.get(a) ?? 0));
   const share = (x: Part) => { const pc = used ? ((totals.get(x) ?? 0) / used) * 100 : 0; return pc > 0 && pc < 1 ? '<1%' : `${Math.round(pc)}%`; };
-  const partName = (x: Part) => (x === 'chat' && sentFloors.length ? `聊天记录（${floorsText(sentFloors)}）` : PART_NAME[x]);
+  const partName = (x: Part) => (x === 'chat' && sentFloors.length ? t('聊天记录（{floors}）', { floors: floorsText(sentFloors) }) : PART_NAME[x]);
   const cpct = (n: number) => `${Math.max(0, Math.min(100, (n / (used || 1)) * 100))}%`;
   const br = bracket && bracket.tokens > 0 ? bracket : null;
   // 上下文长度条：接口算的 Token 和酒馆算的可能差一点，超过上限时按实际总数画，写「已满」。
@@ -511,12 +512,12 @@ export function ContextZoom({ cap, used, bracket, compose = true }: { cap: Captu
   return (
     <>
       {/* 第一层：占比写在图例里；第二层没有图例，右边写本轮输入占多少 */}
-      {limit > 0 && <BarCap left={<>上下文长度 {fmtTokens(limit)} Token<EditLink field="context" /></>} right={full ? '已满' : compose ? `本轮输入 ${ofLimit(used)}` : undefined} />}
+      {limit > 0 && <BarCap left={<>{t('上下文长度 {n} Token', { n: fmtTokens(limit) })}<EditLink field="context" /></>} right={full ? t('已满') : compose ? t('本轮输入 {p}', { p: ofLimit(used) }) : undefined} />}
       {/* 三块叠在一起、中间不留缝：梯形的上边对齐「本轮输入」那一段，下边对齐整条组成条 */}
       <div class="rbt-zoom-stack">
       {limit > 0 && (
         <>
-          <div class="rbt-tbar rbt-meter" role="img" aria-label={`上下文长度 ${limit} Token，本轮输入 ${used}，最大回复长度 ${reply}`}>
+          <div class="rbt-tbar rbt-meter" role="img" aria-label={t('上下文长度 {limit} Token，本轮输入 {used}，最大回复长度 {reply}', { limit, used, reply })}>
             <i style={{ width: `${inPct}%`, background: C_INPUT }} />
             {!compose && reply > 0 && <i class="reserve" style={{ width: `${p(reply)}%` }} />}
           </div>
@@ -527,7 +528,7 @@ export function ContextZoom({ cap, used, bracket, compose = true }: { cap: Captu
           </div>}
         </>
       )}
-      {compose && <div class={`rbt-cbar ${br ? 'has-cache' : ''}`} role="img" aria-label={`本轮输入约 ${used} Token`}>
+      {compose && <div class={`rbt-cbar ${br ? 'has-cache' : ''}`} role="img" aria-label={t('本轮输入约 {n} Token', { n: used })}>
         {pieces.map((x, i) => <i key={i} style={{ width: cpct(x.tokens), background: PART_COLOR[x.part] }} />)}
         {br && <span class="rbt-bracket" style={{ width: cpct(Math.min(br.tokens, used)) }}><span>{br.label}<small>t</small></span></span>}
       </div>}
@@ -536,10 +537,10 @@ export function ContextZoom({ cap, used, bracket, compose = true }: { cap: Captu
       <div class="rbt-legend-block">
         {limit > 0 && !compose && (
           <div class="rbt-legend2">
-            <span><i class="rbt-swatch" style={{ background: C_INPUT }} />本轮输入 <b>{pct ? ofLimit(used) : tok(used)}</b></span>
+            <span><i class="rbt-swatch" style={{ background: C_INPUT }} />{t('本轮输入')} <b>{pct ? ofLimit(used) : tok(used)}</b></span>
             {/* 最大回复长度：上下文里给 AI 回复预留的那一段（酒馆预设里的设置） */}
-            {reply > 0 && <span><i class="rbt-swatch hatch" />最大回复长度 <b>{pct ? ofLimit(reply) : tok(reply)}</b><EditLink field="reply" /></span>}
-            <span><i class="rbt-swatch free" />未使用 <b>{pct ? ofLimit(free) : tok(free)}</b></span>
+            {reply > 0 && <span><i class="rbt-swatch hatch" />{t('最大回复长度')} <b>{pct ? ofLimit(reply) : tok(reply)}</b><EditLink field="reply" /></span>}
+            <span><i class="rbt-swatch free" />{t('未使用')} <b>{pct ? ofLimit(free) : tok(free)}</b></span>
           </div>
         )}
         {compose && <div class="rbt-legend2">
@@ -553,7 +554,7 @@ export function ContextZoom({ cap, used, bracket, compose = true }: { cap: Captu
 /** 总数右边的比较：比上一轮多 / 少多少（没有上一轮就不写） */
 export function vsLast(delta: number | null): string {
   if (delta === null) return '';
-  return delta > 0 ? `比上一轮多 ${fmtInt(delta)} Token` : delta < 0 ? `比上一轮少 ${fmtInt(-delta)} Token` : '与上一轮相同';
+  return delta > 0 ? t('比上一轮多 {n} Token', { n: fmtInt(delta) }) : delta < 0 ? t('比上一轮少 {n} Token', { n: fmtInt(-delta) }) : t('与上一轮相同');
 }
 
 /** 「输入」卡片：总数和比较、出问题时的提醒（上下文已满、隐藏了楼层）；最下面一个按钮进第二层「输入明细」。 */
@@ -567,27 +568,27 @@ export function ContextSection({ cap, v, onOpenSent }: { cap: Capture; v: SentVi
   const sentFloors = [...new Set(sent)].sort((a, c) => a - c);
   // 酒馆自带的「总结」「向量记忆」插进来的内容有固定标记，认得准；第三方插件靠名字猜不准，不算
   const memory = [...new Set(cap.result.messages.flatMap((m) => m.segments.map((s) => s.label)))]
-    .map((l) => ({ '总结（Summarize）': '总结', '向量记忆': '向量记忆' } as Record<string, string>)[l]).find(Boolean);
+    .map((l) => ({ [t('总结（Summarize）')]: t('总结'), [t('向量记忆')]: t('向量记忆') } as Record<string, string>)[l]).find(Boolean);
   return (
-    <Sec title="输入" right={<UnitToggle />}>
+    <Sec title={t('输入')} right={<UnitToggle />}>
       <div class="rbt-in-top">
-        <Big label={preview ? '预计本轮输入' : undefined} value={`${exact ? '' : '约 '}${fmtInt(used)}`} unit="Token" />
+        <Big label={preview ? t('预计本轮输入') : undefined} value={exact ? fmtInt(used) : t('约 {m}', { m: fmtInt(used) })} unit="Token" />
         {v.delta !== null && <span class="rbt-in-cmp">{vsLast(v.delta)}</span>}
       </div>
       {/* 上下文满了：最早的楼不再发送。写清楚是哪几楼、以后会怎样，再画一条楼层条 */}
       {unsent.other.length > 0 && (
         <>
-          <p class="rbt-warn-line"><b>上下文已满</b>：{floorsText(unsent.other)}没有发送。每发一条新消息，最早的一楼也不再发送。</p>
+          <p class="rbt-warn-line"><b>{t('上下文已满')}</b>{t('：{floors}没有发送。每发一条新消息，最早的一楼也不再发送。', { floors: floorsText(unsent.other) })}</p>
           <FloorStrip total={cap.targetFloor ?? b?.chatLength ?? 0} sent={sentFloors} hidden={unsent.hidden} />
           <p class="rbt-sec-note">{memory
-            ? `本轮还发了「${memory}」插进来的内容。`
-            : '想让 AI 记得前面的剧情，可以用总结或记忆插件，或者把上下文长度调大（每一轮会更贵）。'}</p>
+            ? t('本轮还发了「{name}」插进来的内容。', { name: memory })
+            : t('想让 AI 记得前面的剧情，可以用总结或记忆插件，或者把上下文长度调大（每一轮会更贵）。')}</p>
         </>
       )}
-      {unsent.hidden.length > 0 && <p class="rbt-sec-note">{floorsText(unsent.hidden)}已用 /hide 隐藏，本轮未发送。</p>}
+      {unsent.hidden.length > 0 && <p class="rbt-sec-note">{t('{floors}已用 /hide 隐藏，本轮未发送。', { floors: floorsText(unsent.hidden) })}</p>}
       {/* 第一层只画上下文长度条；放大和组成条在第二层「输入明细」 */}
       <ContextZoom cap={cap} used={used} compose={false} />
-      <button type="button" class="rbt-btn rbt-in-btn" onClick={onOpenSent}>查看输入明细 <i class="fa-solid fa-chevron-right" aria-hidden="true" /></button>
+      <button type="button" class="rbt-btn rbt-in-btn" onClick={onOpenSent}>{t('查看输入明细')} <i class="fa-solid fa-chevron-right" aria-hidden="true" /></button>
     </Sec>
   );
 }
@@ -604,13 +605,13 @@ function FloorStrip({ total, sent, hidden }: { total: number; sent: number[]; hi
     const k = kind(i), last = runs[runs.length - 1];
     if (last?.kind === k) last.to = i; else runs.push({ kind: k, from: i, to: i });
   }
-  const NAME: Record<string, string> = { cut: '超出上下文长度，未发送', hidden: '已隐藏', sent: '已发送' };
+  const NAME: Record<string, string> = { cut: t('超出上下文长度，未发送'), hidden: t('已隐藏'), sent: t('已发送') };
   return (
     <>
-      <div class="rbt-fstrip" role="img" aria-label={runs.map((r) => `第 ${r.from}–${r.to} 楼${NAME[r.kind]}`).join('，')}>
+      <div class="rbt-fstrip" role="img" aria-label={runs.map((r) => t('第 {a}–{b} 楼{what}', { a: r.from, b: r.to, what: NAME[r.kind] })).join(t('，'))}>
         {runs.map((r, i) => <i key={i} class={r.kind} style={{ flexGrow: r.to - r.from + 1, background: r.kind === 'sent' ? PART_COLOR.chat : undefined }} />)}
       </div>
-      <div class="rbt-fstrip-k"><span>第 {start} 楼</span><span>第 {total - 1} 楼</span></div>
+      <div class="rbt-fstrip-k"><span>{t('第 {n} 楼', { n: start })}</span><span>{t('第 {n} 楼', { n: total - 1 })}</span></div>
       <div class="rbt-legend2">
         {(['cut', 'hidden', 'sent'] as const).filter((k) => runs.some((r) => r.kind === k)).map((k) => (
           <span key={k}><i class={`rbt-swatch fs-${k}`} style={k === 'sent' ? { background: PART_COLOR.chat } : undefined} />{NAME[k]}</span>
@@ -624,7 +625,7 @@ function FloorStrip({ total, sent, hidden }: { total: number; sent: number[]; hi
 
 /** 用时不到 10 秒写一位小数（1.7 秒），不然 360 Token ÷ 2 秒 和速度对不上。 */
 // 10 秒以内都留一位小数（「1.0 秒」），同一行里几个数写法一样
-const sec = (ms: number) => (ms < 10_000 ? `${(ms / 1000).toFixed(1)} 秒` : fmtDuration(ms));
+const sec = (ms: number) => (ms < 10_000 ? t('{n} 秒', { n: (ms / 1000).toFixed(1) }) : fmtDuration(ms));
 
 /** 本轮这条回复的用时三段（取整后补差，三段加起来正好是合计）。没量到用时返回 null。 */
 function timingOf(u: ReplyUsage): { wait: number; think: number; write: number; total: number } | null {
@@ -655,8 +656,8 @@ export function OutputSection({ cap }: { cap: Capture }) {
   const u: ReplyUsage | undefined = cap.usage;
   const r = useReplyTokens(cap);
   if (cap.genType === 'preview') return null;
-  const head = (body: preact.ComponentChildren) => <Sec title="回复" right={<UnitToggle />}>{body}</Sec>;
-  if (!u || (!u.output && u.wait == null)) return head(<p class="rbt-sec-note">写完后显示。</p>);
+  const head = (body: preact.ComponentChildren) => <Sec title={t('回复')} right={<UnitToggle />}>{body}</Sec>;
+  if (!u || (!u.output && u.wait == null)) return head(<p class="rbt-sec-note">{t('写完后显示。')}</p>);
   if (!r) return head(null);
   const { out, think: thinkTokens } = r;
   const text = Math.max(0, out - thinkTokens);
@@ -667,7 +668,9 @@ export function OutputSection({ cap }: { cap: Capture }) {
   const val = (n: number) => (showPct.value ? pctText(n, limit || out) : tok(n));
   return head(
     <>
-      <Big value={fmtInt(out)} unit="Token" sub={limit > 0 ? <>最大回复长度 {fmtInt(limit)} Token 的{usedPct(out, limit).startsWith('不到') ? '' : ' '}{usedPct(out, limit)}<EditLink field="reply" /></> : undefined} />
+      <Big value={fmtInt(out)} unit="Token" sub={limit > 0 ? <>{out / limit < 0.01
+        ? t('最大回复长度 {n} Token 的不到 1%', { n: fmtInt(limit) })
+        : t('最大回复长度 {n} Token 的 {p}', { n: fmtInt(limit), p: `${Math.round((out / limit) * 100)}%` })}<EditLink field="reply" /></> : undefined} />
       {out > 0 && (
         <div class="rbt-tbar rbt-meter">
           {thinkTokens > 0 && <i style={{ width: pct(thinkTokens), background: C_THINK }} />}
@@ -675,9 +678,9 @@ export function OutputSection({ cap }: { cap: Capture }) {
         </div>
       )}
       <div class="rbt-legend2">
-        {thinkTokens > 0 && <span><i class="rbt-swatch" style={{ background: C_THINK }} />思考 <b>{val(thinkTokens)}</b></span>}
-        <span><i class="rbt-swatch" style={{ background: C_WRITE }} />正文回复 <b>{val(text)}</b></span>
-        {limit > out && <span><i class="rbt-swatch free" />未使用 <b>{val(limit - out)}</b></span>}
+        {thinkTokens > 0 && <span><i class="rbt-swatch" style={{ background: C_THINK }} />{t('思考')} <b>{val(thinkTokens)}</b></span>}
+        <span><i class="rbt-swatch" style={{ background: C_WRITE }} />{t('正文回复')} <b>{val(text)}</b></span>
+        {limit > out && <span><i class="rbt-swatch free" />{t('未使用')} <b>{val(limit - out)}</b></span>}
       </div>
     </>,
   );
@@ -689,34 +692,34 @@ export function TimeSection({ cap }: { cap: Capture }) {
   const u: ReplyUsage | undefined = cap.usage;
   const r = useReplyTokens(cap);
   if (cap.genType === 'preview' || !u) return null;
-  const t = timingOf(u);
-  if (!t) return null;
+  const tm = timingOf(u);
+  if (!tm) return null;
   const text = r ? Math.max(0, r.out - r.think) : 0;
-  const speed = text && t.write > 1000 ? `正文回复速度：${Math.round(text / (t.write / 1000))} Token/秒` : '';
-  const tpct = (n: number) => `${t.total ? (n / t.total) * 100 : 0}%`;
+  const speed = text && tm.write > 1000 ? t('正文回复速度：{n} Token/秒', { n: Math.round(text / (tm.write / 1000)) }) : '';
+  const tpct = (n: number) => `${tm.total ? (n / tm.total) * 100 : 0}%`;
   const side = Object.entries(u.side ?? {}).filter(([, x]) => x.ms);
-  const tv = (ms: number) => (showPct.value ? pctText(ms, t.total) : sec(ms));
+  const tv = (ms: number) => (showPct.value ? pctText(ms, tm.total) : sec(ms));
   return (
-    <Sec title="回复用时" right={<UnitToggle />}>
-      <Big value={sec(t.total)} sub={vsAvg(t.total, avg.time, sec, '比平均慢', '比平均快', 1000)} />
+    <Sec title={t('回复用时')} right={<UnitToggle />}>
+      <Big value={sec(tm.total)} sub={vsAvg(tm.total, avg.time, sec, t('比平均慢 {v}'), t('比平均快 {v}'), 1000)} />
       <div class="rbt-tbar">
-        <i style={{ width: tpct(t.wait), background: C_WAIT }} />
-        {t.think > 0 && <i style={{ width: tpct(t.think), background: C_THINK }} />}
-        <i style={{ width: tpct(t.write), background: C_WRITE }} />
+        <i style={{ width: tpct(tm.wait), background: C_WAIT }} />
+        {tm.think > 0 && <i style={{ width: tpct(tm.think), background: C_THINK }} />}
+        <i style={{ width: tpct(tm.write), background: C_WRITE }} />
       </div>
       <div class="rbt-legend2">
-        <span><i class="rbt-swatch" style={{ background: C_WAIT }} />等待 <b>{tv(t.wait)}</b></span>
-        {t.think > 0 && <span><i class="rbt-swatch" style={{ background: C_THINK }} />思考 <b>{tv(t.think)}</b></span>}
-        <span><i class="rbt-swatch" style={{ background: C_WRITE }} />正文回复 <b>{tv(t.write)}</b></span>
+        <span><i class="rbt-swatch" style={{ background: C_WAIT }} />{t('等待')} <b>{tv(tm.wait)}</b></span>
+        {tm.think > 0 && <span><i class="rbt-swatch" style={{ background: C_THINK }} />{t('思考')} <b>{tv(tm.think)}</b></span>}
+        <span><i class="rbt-swatch" style={{ background: C_WRITE }} />{t('正文回复')} <b>{tv(tm.write)}</b></span>
       </div>
       {speed && <p class="rbt-sec-note">{speed}</p>}
       {/* 插件在后台另外找 AI 的请求：可能和回复同时跑，也可能写完才开始，所以单独列，不算进上面的回复用时 */}
       {/* 一道分隔线和上面的回复用时分开；表头、行和「花费」那张表同一个样子。插件用时不算进回复用时，所以一直写秒 */}
       {side.length > 0 && (
         <div class="rbt-ctable no-money rbt-subtable">
-          <div class="rbt-ctr th"><span>插件后台调用（不计入回复用时）</span><span>用时</span></div>
+          <div class="rbt-ctr th"><span>{t('插件后台调用（不计入回复用时）')}</span><span>{t('用时')}</span></div>
           {side.map(([key, x]) => (
-            <div key={key} class="rbt-ctr"><span><span><b>{pluginName(key) || '未识别的插件'}</b><small>{x.count} 次</small></span></span><span>{sec(x.ms ?? 0)}</span></div>
+            <div key={key} class="rbt-ctr"><span><span><b>{pluginName(key) || t('未识别的插件')}</b><small>{t('{n} 次', { n: x.count })}</small></span></span><span>{sec(x.ms ?? 0)}</span></div>
           ))}
         </div>
       )}
@@ -729,11 +732,11 @@ export function roundTitle(c: Capture): string {
   const p2 = (n: number) => String(n).padStart(2, '0');
   // 不是今天的（刷新后从浏览器里读回来的旧轮次）前面加日期，免得当成今天的
   const today = new Date().toDateString() === c.time.toDateString();
-  const t = `${today ? '' : `${p2(c.time.getMonth() + 1)}-${p2(c.time.getDate())} `}${p2(c.time.getHours())}:${p2(c.time.getMinutes())}`;
-  if (c.genType === 'preview') return `预览 · ${t}`;
-  if (c.targetFloor === null) return `${c.genTypeLabel} · ${t}`;
-  const kind = ['swipe', 'regenerate'].includes(c.genType) ? '重新生成' : c.genType === 'continue' ? '继续' : '';
-  return [`第 ${c.targetFloor} 楼回复`, kind, t].filter(Boolean).join(' · ');
+  const time = `${today ? '' : `${p2(c.time.getMonth() + 1)}-${p2(c.time.getDate())} `}${p2(c.time.getHours())}:${p2(c.time.getMinutes())}`;
+  if (c.genType === 'preview') return t('预览 · {time}', { time });
+  if (c.targetFloor === null) return `${c.genTypeLabel} · ${time}`;
+  const kind = ['swipe', 'regenerate'].includes(c.genType) ? t('重新生成') : c.genType === 'continue' ? t('继续') : '';
+  return [t('第 {n} 楼回复', { n: c.targetFloor }), kind, time].filter(Boolean).join(' · ');
 }
 
 export { cacheBreak };

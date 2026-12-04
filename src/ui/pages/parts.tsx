@@ -24,6 +24,7 @@ import { sourceFor, sourcesTick, updateSource, type SourceKind } from '../../too
 import { openDrawer } from '../../shell/drawers';
 import { closeSheet, useFocusSection } from '../views';
 import { openBookInEditor } from '../../shell/worldNote';
+import { t } from '../../i18n/i18n';
 
 export const OK = '#2fbf8f';
 export const WARN = '#f0a43a';
@@ -47,7 +48,7 @@ export function LongText({ text, limit = 400 }: { text: string; limit?: number }
   return (
     <div class="rbt-pre">
       <LinkText text={long && !open ? `${text.slice(0, limit)}…` : text} />
-      {long && <div><button class="rbt-btn rbt-btn-small" onClick={() => setOpen(!open)}>{open ? '收起' : '展开全部'}</button></div>}
+      {long && <div><button class="rbt-btn rbt-btn-small" onClick={() => setOpen(!open)}>{open ? t('收起') : t('展开全部')}</button></div>}
     </div>
   );
 }
@@ -112,28 +113,28 @@ export function NotesSection({ kind, id, sub, startEditing, onDone }: { kind: So
   const start = () => { setAuthor(ownAuthor); setNotes(text); setEditing(true); };
   const save = () => { updateSource(kind, id, { author: author.trim(), notes: notes.trim(), links: [] }); setEditing(false); };
   return (
-    <Section sub={sub} title="我的备注" actions={editing ? undefined : <button type="button" class="rbt-btn rbt-btn-small" onClick={start}>编辑</button>}>
+    <Section sub={sub} title={t('我的备注')} actions={editing ? undefined : <button type="button" class="rbt-btn rbt-btn-small" onClick={start}>{t('编辑')}</button>}>
       {editing ? (
         <div class="rbt-notes-edit">
           <label class="rbt-field">
-            <span class="rbt-field-label">作者</span>
-            <input class="text_pole" placeholder={v.autoAuthor ? `${v.autoAuthor}（插件自带，可改）` : '作者名字'} value={author} onInput={(e) => setAuthor((e.currentTarget as HTMLInputElement).value)} />
+            <span class="rbt-field-label">{t('作者')}</span>
+            <input class="text_pole" placeholder={v.autoAuthor ? t('{name}（插件自带，可改）', { name: v.autoAuthor }) : t('作者名字')} value={author} onInput={(e) => setAuthor((e.currentTarget as HTMLInputElement).value)} />
           </label>
           <label class="rbt-field">
-            <span class="rbt-field-label">备注</span>
-            <textarea class="text_pole" rows={5} placeholder="链接、这一版改了什么、怎么用……想记什么都行" value={notes} onInput={(e) => setNotes((e.currentTarget as HTMLTextAreaElement).value)} />
+            <span class="rbt-field-label">{t('备注')}</span>
+            <textarea class="text_pole" rows={5} placeholder={t('链接、这一版改了什么、怎么用……想记什么都行')} value={notes} onInput={(e) => setNotes((e.currentTarget as HTMLTextAreaElement).value)} />
           </label>
           <div class="rbt-row rbt-notes-btns">
-            <button type="button" class="rbt-btn rbt-btn-small" onClick={() => setEditing(false)}>取消</button>
-            <button type="button" class="rbt-btn rbt-btn-small rbt-btn-primary" onClick={save}>完成</button>
+            <button type="button" class="rbt-btn rbt-btn-small" onClick={() => setEditing(false)}>{t('取消')}</button>
+            <button type="button" class="rbt-btn rbt-btn-small rbt-btn-primary" onClick={save}>{t('完成')}</button>
           </div>
         </div>
       ) : (
         <div class="rbt-notes">
-          {v.author && <div>作者 <b>{v.author}</b></div>}
+          {v.author && <div>{t('作者')} <b>{v.author}</b></div>}
           {v.autoLinks.map((l) => <div key={l.url}>{l.label} <LinkText text={l.url} /></div>)}
           {text && <div class="rbt-notes-text"><LinkText text={text} /></div>}
-          {!text && !v.author && !v.autoLinks.length && <small class="rbt-muted">暂无备注。可记录作者、来源链接或版本修改内容。</small>}
+          {!text && !v.author && !v.autoLinks.length && <small class="rbt-muted">{t('暂无备注。可记录作者、来源链接或版本修改内容。')}</small>}
         </div>
       )}
     </Section>
@@ -141,12 +142,12 @@ export function NotesSection({ kind, id, sub, startEditing, onDone }: { kind: So
 }
 
 export const STATUS_CHIP: Record<ExtStatus, { color: string; text: string }> = {
-  enabled: { color: OK, text: '已启用' },
-  disabled: { color: WARN, text: '已装，未启用' },
-  missing: { color: BAD, text: '未安装' },
+  enabled: { color: OK, text: t('已启用') },
+  disabled: { color: WARN, text: t('已装，未启用') },
+  missing: { color: BAD, text: t('未安装') },
 };
 
-const CONTACT_LABEL = { discord: 'Discord', qq: 'QQ', qqgroup: 'QQ 群', url: '链接' } as const;
+const CONTACT_LABEL = { discord: 'Discord', qq: 'QQ', qqgroup: t('QQ 群'), url: t('链接') } as const;
 
 export function inputValue(e: Event): string {
   return (e.currentTarget as HTMLInputElement).value;
@@ -182,21 +183,21 @@ export function CardHeader({ info, embedded }: { info: CardInfo; embedded?: bool
         <div class="rbt-card-title">
           <b>{info.name}</b>
         </div>
-        {info.creator && <div class="rbt-muted rbt-pre-line">作者：{info.creator}</div>}
+        {info.creator && <div class="rbt-muted rbt-pre-line">{t('作者：{name}', { name: info.creator })}</div>}
         {firstLine && (
           rest.length ? (
             <details class="rbt-inline-details">
-              <summary class="rbt-muted">版本：{firstLine}（还有 {rest.length} 行更新记录）</summary>
+              <summary class="rbt-muted">{t('版本：{v}（还有 {n} 行更新记录）', { v: firstLine, n: rest.length })}</summary>
               <div class="rbt-pre">{rest.join('\n')}</div>
             </details>
-          ) : <div class="rbt-muted">版本：{firstLine}</div>
+          ) : <div class="rbt-muted">{t('版本：{v}', { v: firstLine })}</div>
         )}
         {info.tags.length > 0 && <div class="rbt-chips">{info.tags.map((t) => <Chip key={t}>{t}</Chip>)}</div>}
       </div>
       <div class="rbt-card-head-actions">
-        {!info.isCurrent && <button type="button" class="rbt-btn rbt-btn-small rbt-btn-primary" title={`打开和「${info.name}」的聊天`} onClick={() => { void withCardOpen(info, () => {}); }}>去聊天</button>}
-        <button type="button" class="rbt-btn rbt-btn-small" title={`在酒馆的角色面板里编辑「${info.name}」`} onClick={() => { void withCardOpen(info, () => openDrawer('characters')); }}>编辑角色 ↗</button>
-        {!embedded && !info.isCurrent && currentCharacter() && <button class="rbt-btn rbt-btn-small" onClick={() => { archiveTarget.value = null; }}>回到当前卡</button>}
+        {!info.isCurrent && <button type="button" class="rbt-btn rbt-btn-small rbt-btn-primary" title={t('打开和「{name}」的聊天', { name: info.name })} onClick={() => { void withCardOpen(info, () => {}); }}>{t('去聊天')}</button>}
+        <button type="button" class="rbt-btn rbt-btn-small" title={t('在酒馆的角色面板里编辑「{name}」', { name: info.name })} onClick={() => { void withCardOpen(info, () => openDrawer('characters')); }}>{t('编辑角色 ↗')}</button>
+        {!embedded && !info.isCurrent && currentCharacter() && <button class="rbt-btn rbt-btn-small" onClick={() => { archiveTarget.value = null; }}>{t('回到当前卡')}</button>}
       </div>
     </div>
   );
@@ -237,14 +238,14 @@ export function SourceSection({ info, bare }: { info: CardInfo; bare?: boolean }
     const before = links;
     const gone = links[i];
     updateRecord(info.avatar, info.name, { links: links.filter((_, j) => j !== i) });
-    toast('success', `已删除链接「${gone.label}」。点这里撤销。`, APP_NAME, { onclick: () => updateRecord(info.avatar, info.name, { links: before }), timeOut: 8000 });
+    toast('success', t('已删除链接「{name}」。点这里撤销。', { name: gone.label }), APP_NAME, { onclick: () => updateRecord(info.avatar, info.name, { links: before }), timeOut: 8000 });
   };
   const linkMenu = (i: number, anchor: HTMLElement) => {
     const l = links[i];
     openFloatMenu(anchor, l.label, [
-      { label: '编辑', icon: 'fa-pen', run: () => { setEditLabel(l.label); setEditUrl(l.url); setEditIdx(i); } },
-      { label: '复制链接', icon: 'fa-copy', run: async () => { try { await navigator.clipboard.writeText(l.url); toast('success', '已复制链接。'); } catch { toast('error', '没能复制。请手动选中链接复制。'); } } },
-      { label: '删除', icon: 'fa-trash-can', danger: true, run: () => removeLink(i) },
+      { label: t('编辑'), icon: 'fa-pen', run: () => { setEditLabel(l.label); setEditUrl(l.url); setEditIdx(i); } },
+      { label: t('复制链接'), icon: 'fa-copy', run: async () => { try { await navigator.clipboard.writeText(l.url); toast('success', t('已复制链接。')); } catch { toast('error', t('没能复制。请手动选中链接复制。')); } } },
+      { label: t('删除'), icon: 'fa-trash-can', danger: true, run: () => removeLink(i) },
     ]);
   };
 
@@ -252,42 +253,42 @@ export function SourceSection({ info, bare }: { info: CardInfo; bare?: boolean }
     <>
       {(info.contacts.length > 0 || info.autoSource) && (
         <div class="rbt-card-sub">
-          <small class="rbt-muted">卡里的联系方式</small>
+          <small class="rbt-muted">{t('卡里的联系方式')}</small>
           <div class="rbt-chips">
             {info.contacts.map((c, i) => (c.kind === 'url'
               ? <a key={i} href={c.value} target="_blank" rel="noopener noreferrer">{c.value}</a>
-              : <Chip key={i} title="从卡的作者信息里找到的">{CONTACT_LABEL[c.kind]} {c.value}</Chip>))}
+              : <Chip key={i} title={t('从卡的作者信息里找到的')}>{CONTACT_LABEL[c.kind]} {c.value}</Chip>))}
             {info.autoSource && <a href={info.autoSource} target="_blank" rel="noopener noreferrer">{info.autoSource}</a>}
           </div>
         </div>
       )}
       {info.creatorNotes.trim() && (
         <div class="rbt-card-sub">
-          <small class="rbt-muted">卡里的备注</small>
+          <small class="rbt-muted">{t('卡里的备注')}</small>
           <LongText text={info.creatorNotes} />
         </div>
       )}
 
       <div class="rbt-card-sub">
-        <small class="rbt-muted">链接</small>
+        <small class="rbt-muted">{t('链接')}</small>
         {/* 整行点一下就是打开链接（新标签页）；右边的「⋯」里是复制、删除 */}
         {links.length > 0 && (
           <div class="rbt-linklist">
             {links.map((l, i) => (editIdx === i ? (
               <div key={i} class="rbt-form-row rbt-linkitem-edit">
-                <input class="text_pole rbt-input rbt-w-label" placeholder="名称，如发布帖" aria-label="链接名称" value={editLabel} onInput={(e) => setEditLabel(inputValue(e))} />
-                <input class="text_pole rbt-input" placeholder="https://…" aria-label="网址" value={editUrl} autoFocus onInput={(e) => setEditUrl(inputValue(e))} onKeyDown={(e) => { if (e.key === 'Enter') saveEdit(); if (e.key === 'Escape') setEditIdx(null); }} />
-                <button class="rbt-btn rbt-btn-primary" disabled={!editOk} onClick={saveEdit}>保存</button>
-                <button class="rbt-btn" onClick={() => setEditIdx(null)}>取消</button>
+                <input class="text_pole rbt-input rbt-w-label" placeholder={t('名称，如发布帖')} aria-label={t('链接名称')} value={editLabel} onInput={(e) => setEditLabel(inputValue(e))} />
+                <input class="text_pole rbt-input" placeholder="https://…" aria-label={t('网址')} value={editUrl} autoFocus onInput={(e) => setEditUrl(inputValue(e))} onKeyDown={(e) => { if (e.key === 'Enter') saveEdit(); if (e.key === 'Escape') setEditIdx(null); }} />
+                <button class="rbt-btn rbt-btn-primary" disabled={!editOk} onClick={saveEdit}>{t('保存')}</button>
+                <button class="rbt-btn" onClick={() => setEditIdx(null)}>{t('取消')}</button>
               </div>
             ) : (
               <div key={i} class="rbt-linkitem">
-                <a class="rbt-linkitem-main" href={l.url} target="_blank" rel="noopener noreferrer" title={`打开 ${l.url}`}>
+                <a class="rbt-linkitem-main" href={l.url} target="_blank" rel="noopener noreferrer" title={t('打开 {url}', { url: l.url })}>
                   <i class={`fa-${/discord\.(com|gg)/i.test(l.url) ? 'brands fa-discord' : 'solid fa-link'} fa-fw rbt-linkitem-icon`} aria-hidden="true" />
                   <span class="rbt-linkitem-text"><span class="rbt-linkitem-label">{l.label}</span><small class="rbt-linkitem-url">{l.url.replace(/^https?:\/\//, '')}</small></span>
                   <i class="fa-solid fa-arrow-up-right-from-square rbt-linkitem-go" aria-hidden="true" />
                 </a>
-                <button type="button" class="rbt-linkitem-more" title="编辑、复制、删除" aria-label="更多" aria-haspopup="menu" onClick={(e) => linkMenu(i, e.currentTarget as HTMLElement)}>
+                <button type="button" class="rbt-linkitem-more" title={t('编辑、复制、删除')} aria-label={t('更多')} aria-haspopup="menu" onClick={(e) => linkMenu(i, e.currentTarget as HTMLElement)}>
                   <i class="fa-solid fa-ellipsis" />
                 </button>
               </div>
@@ -296,36 +297,36 @@ export function SourceSection({ info, bare }: { info: CardInfo; bare?: boolean }
         )}
         {adding ? (
           <div class="rbt-form-row">
-            <input class="text_pole rbt-input rbt-w-label" placeholder="名称，如发布帖" value={label} onInput={(e) => setLabel(inputValue(e))} />
+            <input class="text_pole rbt-input rbt-w-label" placeholder={t('名称，如发布帖')} value={label} onInput={(e) => setLabel(inputValue(e))} />
             <input class="text_pole rbt-input" placeholder="https://…" value={url} autoFocus onInput={(e) => setUrl(inputValue(e))} onKeyDown={(e) => { if (e.key === 'Enter') addLink(); if (e.key === 'Escape') setAdding(false); }} />
-            <button class="rbt-btn rbt-btn-primary" disabled={!urlOk} onClick={addLink}>添加</button>
-            <button class="rbt-btn" onClick={() => { setAdding(false); setLabel(''); setUrl(''); }}>取消</button>
+            <button class="rbt-btn rbt-btn-primary" disabled={!urlOk} onClick={addLink}>{t('添加')}</button>
+            <button class="rbt-btn" onClick={() => { setAdding(false); setLabel(''); setUrl(''); }}>{t('取消')}</button>
           </div>
         ) : (
-          <button type="button" class="rbt-linkbtn rbt-self-start" onClick={() => setAdding(true)}>＋ 添加链接</button>
+          <button type="button" class="rbt-linkbtn rbt-self-start" onClick={() => setAdding(true)}>{t('＋ 添加链接')}</button>
         )}
       </div>
 
       <div class="rbt-card-sub">
         {(rec?.notes || editing) && (
           <div class="rbt-row-between">
-            <small class="rbt-muted">作者说明</small>
-            {!editing && <IconBtn icon="fa-pen" title="编辑作者说明" onClick={() => { setDraft(rec?.notes ?? ''); setEditing(true); }} />}
+            <small class="rbt-muted">{t('作者说明')}</small>
+            {!editing && <IconBtn icon="fa-pen" title={t('编辑作者说明')} onClick={() => { setDraft(rec?.notes ?? ''); setEditing(true); }} />}
           </div>
         )}
         {editing ? (
           <>
-            <textarea class="text_pole rbt-textarea" rows={10} value={draft} placeholder="把发布帖里的推荐设置、玩法和注意事项粘进来。网址会自动变成链接。" onInput={(e) => setDraft((e.currentTarget as HTMLTextAreaElement).value)} />
+            <textarea class="text_pole rbt-textarea" rows={10} value={draft} placeholder={t('把发布帖里的推荐设置、玩法和注意事项粘进来。网址会自动变成链接。')} onInput={(e) => setDraft((e.currentTarget as HTMLTextAreaElement).value)} />
             <div class="rbt-row">
-              <button class="rbt-btn rbt-btn-primary" onClick={() => { updateRecord(info.avatar, info.name, { notes: draft }); setEditing(false); }}>保存</button>
-              <button class="rbt-btn" onClick={() => setEditing(false)}>取消</button>
+              <button class="rbt-btn rbt-btn-primary" onClick={() => { updateRecord(info.avatar, info.name, { notes: draft }); setEditing(false); }}>{t('保存')}</button>
+              <button class="rbt-btn" onClick={() => setEditing(false)}>{t('取消')}</button>
             </div>
           </>
-        ) : rec?.notes ? <LongText text={rec.notes} limit={600} /> : <button type="button" class="rbt-linkbtn rbt-self-start" onClick={() => { setDraft(''); setEditing(true); }}>＋ 添加作者说明</button>}
+        ) : rec?.notes ? <LongText text={rec.notes} limit={600} /> : <button type="button" class="rbt-linkbtn rbt-self-start" onClick={() => { setDraft(''); setEditing(true); }}>{t('＋ 添加作者说明')}</button>}
       </div>
     </>
   );
-  return bare ? body : <Section title="来源和作者说明">{body}</Section>;
+  return bare ? body : <Section title={t('来源和作者说明')}>{body}</Section>;
 }
 
 // ---------------------------------------------------- preset & extensions ---
@@ -406,7 +407,7 @@ export function ExtSection({ info, bare }: { info: CardInfo; bare?: boolean }) {
   };
   // 角色档案的「插件」一块（收起 / 展开）里只要内容；全局工具箱的卡详情还是一整块
   const Wrap = ({ children }: { children: ComponentChildren }) => (bare ? <div class="rbt-fold-list">{children}</div>
-    : <Section title="需要的插件" actions={<OpenBtn label="插件设置" title="打开酒馆的扩展面板，安装和设置插件" onClick={() => openDrawer('extensions')} />}>{children}</Section>);
+    : <Section title={t('需要的插件')} actions={<OpenBtn label={t('插件设置')} title={t('打开酒馆的扩展面板，安装和设置插件')} onClick={() => openDrawer('extensions')} />}>{children}</Section>);
   return (
     <Wrap>
       {list.map((l, i) => {
@@ -418,8 +419,8 @@ export function ExtSection({ info, bare }: { info: CardInfo; bare?: boolean }) {
             <Chip color={chip.color}>{chip.text}</Chip>
             <span class="rbt-env-name">{st.match?.name ?? l.req.name}</span>
             {l.auto && <small class="rbt-muted">{l.reason}</small>}
-            {st.status === 'missing' && l.req.url && <a href={l.req.url} target="_blank" rel="noopener noreferrer">安装地址</a>}
-            {!l.auto && <button class="rbt-btn rbt-btn-small rbt-push" title="从列表里删除" onClick={() => updateRecord(info.avatar, info.name, { extensions: manual.filter((m) => m !== l.req) })}>删除</button>}
+            {st.status === 'missing' && l.req.url && <a href={l.req.url} target="_blank" rel="noopener noreferrer">{t('安装地址')}</a>}
+            {!l.auto && <button class="rbt-btn rbt-btn-small rbt-push" title={t('从列表里删除')} onClick={() => updateRecord(info.avatar, info.name, { extensions: manual.filter((m) => m !== l.req) })}>{t('删除')}</button>}
           </div>
           {st.match && <SourceLine kind="plugin" id={st.match.id} />}
           </div>
@@ -427,17 +428,17 @@ export function ExtSection({ info, bare }: { info: CardInfo; bare?: boolean }) {
       })}
       <div class="rbt-form-row">
         <select class="text_pole rbt-select" value={pick} onChange={(e) => setPick((e.currentTarget as HTMLSelectElement).value)}>
-          <option value="">添加需要的插件…</option>
-          {installed.filter((e) => !listed.has(e.id)).map((e) => <option key={e.id} value={e.id}>{e.name}{e.enabled ? '' : '（未启用）'}</option>)}
-          <option value="__other">没装的插件（手动填写）…</option>
+          <option value="">{t('添加需要的插件…')}</option>
+          {installed.filter((e) => !listed.has(e.id)).map((e) => <option key={e.id} value={e.id}>{e.enabled ? e.name : t('{name}（未启用）', { name: e.name })}</option>)}
+          <option value="__other">{t('没装的插件（手动填写）…')}</option>
         </select>
-        {pick && pick !== '__other' && <button class="rbt-btn" onClick={add}>添加</button>}
+        {pick && pick !== '__other' && <button class="rbt-btn" onClick={add}>{t('添加')}</button>}
       </div>
       {pick === '__other' && (
         <div class="rbt-form-row">
-          <input class="text_pole rbt-input rbt-w-label" placeholder="插件名" value={name} onInput={(e) => setName(inputValue(e))} />
-          <input class="text_pole rbt-input" placeholder="安装地址（选填）" value={url} onInput={(e) => setUrl(inputValue(e))} />
-          <button class="rbt-btn" disabled={!name.trim()} onClick={add}>添加</button>
+          <input class="text_pole rbt-input rbt-w-label" placeholder={t('插件名')} value={name} onInput={(e) => setName(inputValue(e))} />
+          <input class="text_pole rbt-input" placeholder={t('安装地址（选填）')} value={url} onInput={(e) => setUrl(inputValue(e))} />
+          <button class="rbt-btn" disabled={!name.trim()} onClick={add}>{t('添加')}</button>
         </div>
       )}
     </Wrap>
@@ -450,10 +451,10 @@ export function DiffList({ title, entries }: { title: string; entries: { comment
   if (!entries.length) return null;
   return (
     <details class="rbt-inline-details">
-      <summary>{title} {entries.length} 条</summary>
+      <summary>{t('{title} {n} 条', { title, n: entries.length })}</summary>
       <ul class="rbt-diff-list">
-        {entries.slice(0, 30).map((e, i) => <li key={i}><b>{e.comment || '（无标题）'}</b> <small class="rbt-muted">{e.content.slice(0, 60)}</small></li>)}
-        {entries.length > 30 && <li class="rbt-muted">…还有 {entries.length - 30} 条</li>}
+        {entries.slice(0, 30).map((e, i) => <li key={i}><b>{e.comment || t('（无标题）')}</b> <small class="rbt-muted">{e.content.slice(0, 60)}</small></li>)}
+        {entries.length > 30 && <li class="rbt-muted">{t('…还有 {n} 条', { n: entries.length - 30 })}</li>}
       </ul>
     </details>
   );

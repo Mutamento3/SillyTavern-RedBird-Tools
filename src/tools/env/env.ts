@@ -2,6 +2,7 @@
  * 换卡体检：list everything that is active right now, grouped by scope (global / preset /
  * character / chat), flag things that leak across cards, and remember a per-card environment.
  */
+import { t } from '../../i18n/i18n';
 import { signal } from '@preact/signals';
 import {
   ctx,
@@ -58,7 +59,7 @@ export function regexKey(r: Any): string {
 }
 
 function regexEffectLabel(r: Any): string {
-  return [r.markdownOnly ? '只改显示' : '', r.promptOnly ? '只改发给 AI 的' : ''].filter(Boolean).join('、') || '改消息原文';
+  return [r.markdownOnly ? t('只改显示') : '', r.promptOnly ? t('只改发给 AI 的') : ''].filter(Boolean).join(t('、')) || t('改消息原文');
 }
 
 /**
@@ -71,7 +72,7 @@ async function setRegexEnabled(type: RxType, id: string, on: boolean): Promise<v
   if (!re) throw new Error('regex engine not loaded');
   const list: Any[] = re.getScriptsByType(type) ?? [];
   if (!list.some((s) => s.id === id)) {
-    toast('error', '没改成。找不到这条正则，可能已经改名或删除了。请刷新页面再看。');
+    toast('error', t('没改成。找不到这条正则，可能已经改名或删除了。请刷新页面再看。'));
     return;
   }
   const next = list.map((s) => (s.id === id ? { ...s, disabled: !on } : s));
@@ -99,7 +100,7 @@ async function setRegexGroupAllowed(type: RxType, on: boolean): Promise<void> {
 function regexSubItems(type: RxType, scripts: Any[]): EnvSubItem[] {
   return scripts.map((r, i) => ({
     id: String(r.id ?? i),
-    name: r.scriptName || '(未命名正则)',
+    name: r.scriptName || t('(未命名正则)'),
     detail: regexEffectLabel(r),
     enabled: !r.disabled,
     toggle: (on: boolean) => setRegexEnabled(type, r.id, on),
@@ -129,7 +130,7 @@ export function thScripts(node: Any, out: { name: string; enabled: boolean }[] =
   if (typeof node !== 'object') return out;
   const v = node.value && typeof node.value === 'object' ? node.value : node;
   if (typeof v.content === 'string' && (typeof v.name === 'string' || node.type === 'script')) {
-    out.push({ name: v.name || '(未命名脚本)', enabled: v.enabled !== false });
+    out.push({ name: v.name || t('(未命名脚本)'), enabled: v.enabled !== false });
     return out;
   }
   for (const key of ['scripts', 'value', 'children', 'items']) if (key in v) thScripts(v[key], out);
@@ -172,7 +173,7 @@ export function buildEnvReport(): EnvReport {
     items.push({
       id: `wb:g:${name}`, scope: 'global', kind: 'worldbook', name, enabled: true,
       leaks: !scopes.character.has(name) && !scopes.chat.has(name),
-      detail: scopes.character.has(name) ? '也绑在当前卡上' : '对所有卡生效',
+      detail: scopes.character.has(name) ? t('也绑在当前卡上') : t('对所有卡生效'),
       toggle: async (on) => runSlash(`/world state=${on ? 'on' : 'off'} silent=true ${slashQuote(name)}`),
     });
   }
@@ -191,7 +192,7 @@ export function buildEnvReport(): EnvReport {
   if (thGlobal.length) {
     const on = thSettings?.enabled?.global !== false;
     items.push({
-      id: 'th:g', scope: 'global', kind: 'script', name: `酒馆助手全局脚本 ${thGlobal.length} 个`, enabled: on,
+      id: 'th:g', scope: 'global', kind: 'script', name: t('酒馆助手全局脚本 {n} 个', { n: thGlobal.length }), enabled: on,
       leaks: on && thGlobal.some((s) => s.enabled), children: thGlobal.map((s) => `${s.enabled ? '●' : '○'} ${s.name}`),
     });
   }
@@ -199,22 +200,22 @@ export function buildEnvReport(): EnvReport {
   const exts = enabledThirdPartyExtensions();
   if (exts.length) {
     items.push({
-      id: 'ext', scope: 'global', kind: 'extension', name: `已启用的插件 ${exts.length} 个`, enabled: true, leaks: false,
-      detail: '对所有卡生效', children: exts,
+      id: 'ext', scope: 'global', kind: 'extension', name: t('已启用的插件 {n} 个', { n: exts.length }), enabled: true, leaks: false,
+      detail: t('对所有卡生效'), children: exts,
     });
   }
 
   // --- preset
   if (preset.name) {
-    items.push({ id: 'preset', scope: 'preset', kind: 'preset', name: preset.name, enabled: true, leaks: false, detail: `API：${preset.api}` });
+    items.push({ id: 'preset', scope: 'preset', kind: 'preset', name: preset.name, enabled: true, leaks: false, detail: t('API：{api}', { api: preset.api }) });
   }
   if (preset.regex.length) {
     const allowed = (es.preset_allowed_regex?.[preset.api] ?? []).includes(preset.name);
     const active = preset.regex.filter((r: Any) => !r.disabled);
     items.push({
-      id: 'rx:p', scope: 'preset', kind: 'regex', name: `预设里的正则 ${preset.regex.length} 条，开着 ${active.length} 条`,
+      id: 'rx:p', scope: 'preset', kind: 'regex', name: t('预设里的正则 {n} 条，开着 {on} 条', { n: preset.regex.length, on: active.length }),
       enabled: allowed, leaks: allowed && active.length > 0,
-      detail: allowed ? '用这个预设时对所有卡生效。右边的开关决定是否允许运行' : '未允许运行，打开右边的开关才会生效',
+      detail: allowed ? t('用这个预设时对所有卡生效。右边的开关决定是否允许运行') : t('未允许运行，打开右边的开关才会生效'),
       toggle: (on) => setRegexGroupAllowed(RX.PRESET, on),
       subItems: regexSubItems(RX.PRESET, preset.regex),
     });
@@ -223,8 +224,8 @@ export function buildEnvReport(): EnvReport {
   if (thPreset.length) {
     const on = (thSettings?.enabled?.presets ?? []).includes(preset.name);
     items.push({
-      id: 'th:p', scope: 'preset', kind: 'script', name: `预设里的酒馆助手脚本 ${thPreset.length} 个`, enabled: on,
-      leaks: on, detail: on ? '用这个预设时对所有卡生效' : '未启用',
+      id: 'th:p', scope: 'preset', kind: 'script', name: t('预设里的酒馆助手脚本 {n} 个', { n: thPreset.length }), enabled: on,
+      leaks: on, detail: on ? t('用这个预设时对所有卡生效') : t('未启用@@状态'),
       children: thPreset.map((s) => `${s.enabled ? '●' : '○'} ${s.name}`),
     });
   }
@@ -232,15 +233,15 @@ export function buildEnvReport(): EnvReport {
   // --- character
   if (char) {
     for (const name of scopes.character) {
-      items.push({ id: `wb:c:${name}`, scope: 'character', kind: 'worldbook', name, enabled: true, leaks: false, detail: name === char.data?.extensions?.world ? '主世界书' : '附加世界书' });
+      items.push({ id: `wb:c:${name}`, scope: 'character', kind: 'worldbook', name, enabled: true, leaks: false, detail: name === char.data?.extensions?.world ? t('主世界书') : t('附加世界书') });
     }
     const cardRegex: Any[] = char.data?.extensions?.regex_scripts ?? [];
     if (cardRegex.length) {
       const allowed = (es.character_allowed_regex ?? []).includes(avatar);
       const activeCard = cardRegex.filter((r: Any) => !r.disabled).length;
       items.push({
-        id: 'rx:c', scope: 'character', kind: 'regex', name: `卡里的正则 ${cardRegex.length} 条，开着 ${activeCard} 条`, enabled: allowed, leaks: false,
-        detail: allowed ? '右边的开关决定是否允许运行' : '未允许运行，卡里的正则不会生效',
+        id: 'rx:c', scope: 'character', kind: 'regex', name: t('卡里的正则 {n} 条，开着 {on} 条', { n: cardRegex.length, on: activeCard }), enabled: allowed, leaks: false,
+        detail: allowed ? t('右边的开关决定是否允许运行') : t('未允许运行，卡里的正则不会生效'),
         toggle: (on) => setRegexGroupAllowed(RX.SCOPED, on),
         subItems: regexSubItems(RX.SCOPED, cardRegex),
       });
@@ -249,13 +250,13 @@ export function buildEnvReport(): EnvReport {
     if (thChar.length) {
       const on = thCharacterScriptsEnabled(es, char);
       items.push({
-        id: 'th:c', scope: 'character', kind: 'script', name: `角色脚本（酒馆助手）${thChar.length} 个`, enabled: on, leaks: false,
-        detail: on ? '已启用' : '未启用，卡里的脚本不会运行', children: thChar.map((s) => `${s.enabled ? '●' : '○'} ${s.name}`),
+        id: 'th:c', scope: 'character', kind: 'script', name: t('角色脚本（酒馆助手）{n} 个', { n: thChar.length }), enabled: on, leaks: false,
+        detail: on ? t('已启用@@状态') : t('未启用，卡里的脚本不会运行'), children: thChar.map((s) => `${s.enabled ? '●' : '○'} ${s.name}`),
       });
     }
   }
-  for (const name of scopes.chat) items.push({ id: `wb:chat:${name}`, scope: 'chat', kind: 'worldbook', name, enabled: true, leaks: false, detail: '绑在当前聊天上' });
-  for (const name of scopes.persona) items.push({ id: `wb:p:${name}`, scope: 'persona', kind: 'worldbook', name, enabled: true, leaks: true, detail: '绑在用户人设上，换卡后仍然生效' });
+  for (const name of scopes.chat) items.push({ id: `wb:chat:${name}`, scope: 'chat', kind: 'worldbook', name, enabled: true, leaks: false, detail: t('绑在当前聊天上') });
+  for (const name of scopes.persona) items.push({ id: `wb:p:${name}`, scope: 'persona', kind: 'worldbook', name, enabled: true, leaks: true, detail: t('绑在用户人设上，换卡后仍然生效') });
 
   return { cardName: char?.name ?? '', avatar, presetApi: preset.api, presetName: preset.name, items };
 }

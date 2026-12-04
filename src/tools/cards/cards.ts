@@ -6,6 +6,7 @@
  * Hand-filled data lives in extension_settings.redbird_tools (cards / regexOwners); the recommended
  * preset is the `preset` of the 换卡体检 profile, so switching cards can restore it.
  */
+import { t } from '../../i18n/i18n';
 import { saveFiles } from '../../st/saveFile';
 import { signal } from '@preact/signals';
 import { track } from '../../st/busy';
@@ -176,7 +177,7 @@ export function cardInfo(char: Any): CardInfo {
   const th = char.shallow ? [] : thScripts(ext.tavern_helper ?? ext.TavernHelper_scripts);
   const scriptCount = facts?.scripts ?? 0;
   const autoExts: CardInfo['autoExts'] = [];
-  if (scriptCount) autoExts.push({ req: TAVERN_HELPER, reason: `卡里有 ${scriptCount} 个酒馆助手脚本` });
+  if (scriptCount) autoExts.push({ req: TAVERN_HELPER, reason: t('卡里有 {n} 个酒馆助手脚本', { n: scriptCount }) });
   const cur = currentCharacter();
   return {
     avatar: char.avatar,
@@ -238,7 +239,7 @@ export function updateRecord(avatar: string, cardName: string, patch: Partial<Ca
 
 /** 预设属于哪种 API，给人看的名字。 */
 export function apiLabel(api: string): string {
-  return ({ openai: '对话补全', textgenerationwebui: '文本补全', kobold: 'KoboldAI', novel: 'NovelAI' } as Record<string, string>)[api] ?? api;
+  return ({ openai: t('对话补全'), textgenerationwebui: t('文本补全'), kobold: 'KoboldAI', novel: 'NovelAI' } as Record<string, string>)[api] ?? api;
 }
 
 export function presetApi(): string {
@@ -305,7 +306,7 @@ export function setRecommendedPreset(avatar: string, cardName: string, name: str
 /** Switch to a preset by its exact name. /preset falls back to the closest-named preset, so check first. */
 export async function switchPreset(name: string): Promise<boolean> {
   if (!presetNames().includes(name)) {
-    toast('error', `没有换预设。找不到「${name}」，可能已经删除或改名了。`, '预设');
+    toast('error', t('没有换预设。找不到「{name}」，可能已经删除或改名了。', { name }), t('预设'));
     return false;
   }
   await track('preset', () => runSlash(`/preset ${slashQuote(name)}`));
@@ -334,14 +335,14 @@ function toBase64(text: string): string {
 /** Save the current world file to data/<user>/user/files before it gets overwritten. */
 async function backupWorld(name: string): Promise<string> {
   const data = await loaded.worldInfo?.loadWorldInfo?.(name);
-  if (!data) throw new Error(`读不到世界书「${name}」`);
+  if (!data) throw new Error(t('读不到世界书「{name}」', { name }));
   const file = backupFileName(name, new Date());
   const res = await fetch('/api/files/upload', {
     method: 'POST',
     headers: ctx().getRequestHeaders(),
     body: JSON.stringify({ name: file, data: toBase64(JSON.stringify({ ...data, rbtBackupOf: name }, null, 2)) }),
   });
-  if (!res.ok) throw new Error(`备份失败：${res.status} ${await res.text()}`);
+  if (!res.ok) throw new Error(t('备份失败：{status} {text}', { status: res.status, text: await res.text() }));
   settings().worldBackups.push({ file, world: name, at: new Date().toISOString() });
   saveSettings();
   return file;
@@ -377,13 +378,13 @@ export async function updateCardBook(avatar: string): Promise<boolean> {
   const f = findChar(avatar);
   const name: string = f?.char?.data?.extensions?.world ?? '';
   const data = name ? await loaded.worldInfo?.loadWorldInfo?.(name) : null;
-  if (!f || !data?.entries) { toast('error', name ? `卡里的世界书没有更新，因为读不到世界书「${name}」。` : '卡里的世界书没有更新，因为这张卡没有绑世界书。'); return false; }
+  if (!f || !data?.entries) { toast('error', name ? t('卡里的世界书没有更新，因为读不到世界书「{name}」。', { name }) : t('卡里的世界书没有更新，因为这张卡没有绑世界书。')); return false; }
   try {
     const old = f.char.data?.character_book;
     if (old) {
       const file = backupFileName(`${name}（卡里原来的）`, new Date());
       const res = await fetch('/api/files/upload', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ name: file, data: toBase64(JSON.stringify({ character_book: old, rbtBackupOf: avatar }, null, 2)) }) });
-      if (!res.ok) throw new Error(`备份失败：${res.status}`);
+      if (!res.ok) throw new Error(t('备份失败：{status}', { status: res.status }));
       settings().worldBackups.push({ file, world: name, at: new Date().toISOString() });
       saveSettings();
     }
@@ -391,11 +392,11 @@ export async function updateCardBook(avatar: string): Promise<boolean> {
     const res = await fetch('/api/characters/merge-attributes', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ avatar, data: { character_book: book } }) });
     if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
     if (f.char.data) f.char.data.character_book = book;
-    toast('success', '已更新卡里的世界书。原来的版本已备份。');
+    toast('success', t('已更新卡里的世界书。原来的版本已备份。'));
     bump();
     return true;
   } catch (e) {
-    toast('error', `没能更新「${f.char.name}」卡里的世界书。请再试一次。（${String((e as Error)?.message ?? e)}）`);
+    toast('error', t('没能更新「{name}」卡里的世界书。请再试一次。（{msg}）', { name: f.char.name, msg: String((e as Error)?.message ?? e) }));
     return false;
   }
 }
@@ -408,7 +409,7 @@ export async function bindCardWorld(avatar: string, name: string): Promise<boole
   await ensureFullCharacter(avatar);
   const f = findChar(avatar);
   const data = await loaded.worldInfo?.loadWorldInfo?.(name);
-  if (!f || !data?.entries) { toast('error', `没能绑定世界书「${name}」，因为读不到它。请刷新后再试。`, '角色档案'); return false; }
+  if (!f || !data?.entries) { toast('error', t('没能绑定世界书「{name}」，因为读不到它。请刷新后再试。', { name }), t('角色档案')); return false; }
   try {
     await ctx().writeExtensionField(f.chid, 'world', name);
     const book = worldToCharacterBook(name, data.entries);
@@ -416,12 +417,12 @@ export async function bindCardWorld(avatar: string, name: string): Promise<boole
     if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
     if (f.char.data) f.char.data.character_book = book;
     skipWorldPrompt(avatar);
-    toast('success', `已把世界书「${name}」绑定给「${f.char.name}」。`, '角色档案');
+    toast('success', t('已把世界书「{name}」绑定给「{char}」。', { name, char: f.char.name }), t('角色档案'));
     refreshEnv();
     bump();
     return true;
   } catch (e) {
-    toast('error', `没能把世界书「${name}」绑定给「${f.char.name}」。请再试一次。（${String((e as Error)?.message ?? e)}）`, '角色档案');
+    toast('error', t('没能把世界书「{name}」绑定给「{char}」。请再试一次。（{msg}）', { name, char: f.char.name, msg: String((e as Error)?.message ?? e) }), t('角色档案'));
     return false;
   }
 }
@@ -457,15 +458,15 @@ export async function importCardWorld(avatar: string, { overwrite = false, quiet
     skipWorldPrompt(avatar);
     if (!quiet) {
       toast('success', exists
-        ? `已用卡里的世界书替换「${name}」。原来的版本已备份。`
-        : `已从卡里导入世界书「${name}」，并绑定到「${f.char.name}」。`, '角色档案');
+        ? t('已用卡里的世界书替换「{name}」。原来的版本已备份。', { name })
+        : t('已从卡里导入世界书「{name}」，并绑定到「{char}」。', { name, char: f.char.name }), t('角色档案'));
     }
     refreshEnv();
     bump();
     return exists ? 'overwritten' : 'imported';
   } catch (e) {
     console.error('[RedBird] world import failed', e);
-    toast('error', `没能导入世界书「${name}」。请再试一次。（${(e as Error).message}）`, '角色档案');
+    toast('error', t('没能导入世界书「{name}」。请再试一次。（{msg}）', { name, msg: (e as Error).message }), t('角色档案'));
     return 'failed';
   }
 }
@@ -479,7 +480,7 @@ export function cardsMissingWorld(): CardInfo[] {
 export async function importAllMissingWorlds(): Promise<number> {
   let n = 0;
   for (const i of cardsMissingWorld()) if ((await importCardWorld(i.avatar, { quiet: true })) === 'imported') n++;
-  toast('success', `已从卡里导入 ${n} 本世界书。`, '角色档案');
+  toast('success', t('已从卡里导入 {n} 本世界书。', { n }), t('角色档案'));
   return n;
 }
 
@@ -543,7 +544,7 @@ export async function migrateRegexOwners(): Promise<void> {
     else { delete s.regexOwners[id]; markDeleted('regexOwners', id); }
   }
   saveSettings();
-  if (moves.length) await moveRegex(moves, (n) => `以前选了「属于」的 ${n} 条正则，已移进选好的卡和预设里。`);
+  if (moves.length) await moveRegex(moves, (n) => t('以前选了「属于」的 {n} 条正则，已移进选好的卡和预设里。', { n }));
 }
 
 export async function moveRegex(moves: { id: string; to: MoveTo }[], message?: (n: number) => string): Promise<void> {
@@ -573,7 +574,7 @@ export async function moveRegex(moves: { id: string; to: MoveTo }[], message?: (
     }
   }
   const moved = new Set(done.flatMap((d) => d.ids));
-  if (!moved.size) { toast('error', '没能移过去。请刷新页面再试一次。'); return; }
+  if (!moved.size) { toast('error', t('没能移过去。请刷新页面再试一次。')); return; }
   const removed = global.map((s, index) => ({ s, index })).filter((x) => moved.has(x.s.id));
   await re.saveScriptsByType(global.filter((s) => !moved.has(s.id)), GLOBAL);
   const s = settings();
@@ -591,12 +592,12 @@ export async function moveRegex(moves: { id: string; to: MoveTo }[], message?: (
     for (const r of removed) if (!list.some((x) => x.id === r.s.id)) list.splice(Math.min(r.index, list.length), 0, r.s);
     await re.saveScriptsByType(list, GLOBAL);
     after();
-    toast('success', '已移回全局。');
+    toast('success', t('已移回全局。'));
   };
   const failed = moves.length - moved.size;
-  const what = message ? message(removed.length) : removed.length === 1 ? `已把「${removed[0].s.scriptName || '(未命名正则)'}」移到「${done[0].to.label}」里。` : `已把 ${removed.length} 条正则移到各自的卡和预设里。`;
+  const what = message ? message(removed.length) : removed.length === 1 ? t('已把「{name}」移到「{to}」里。', { name: removed[0].s.scriptName || t('(未命名正则)'), to: done[0].to.label }) : t('已把 {n} 条正则移到各自的卡和预设里。', { n: removed.length });
   let undone = false;
-  toast(failed ? 'warning' : 'success', `${what}${failed ? `另有 ${failed} 条没移成，请再试一次。` : ''}点这里撤销。`, APP_NAME, {
+  toast(failed ? 'warning' : 'success', failed ? t('{what}另有 {n} 条没移成，请再试一次。点这里撤销。', { what, n: failed }) : t('{what}点这里撤销。', { what }), APP_NAME, {
     timeOut: 15000,
     extendedTimeOut: 8000,
     onclick: () => { if (!undone) { undone = true; void undo(); } },
@@ -676,7 +677,7 @@ export async function importArchive(text: string, mode: 'merge' | 'overwrite'): 
   const inc = parseArchive(text);
   const s = settings();
   if (mode === 'overwrite') {
-    const ok = await confirmText('用文件里的档案替换现在的？', '现在所有的角色档案、记住的配套、正则归属，以及预设、世界书、插件和美化的来源，都会换成文件里的。现在的会被替换，不能撤销。想留一份的话，先点「导出」。', '覆盖');
+    const ok = await confirmText(t('用文件里的档案替换现在的？'), t('现在所有的角色档案、记住的配套、正则归属，以及预设、世界书、插件和美化的来源，都会换成文件里的。现在的会被替换，不能撤销。想留一份的话，先点「导出」。'), t('覆盖'));
     if (!ok) return;
   }
   s.cards = mergeRecords(s.cards, inc.cards, mode, (v) => v.updatedAt ?? '');
@@ -691,7 +692,7 @@ export async function importArchive(text: string, mode: 'merge' | 'overwrite'): 
   if (mode === 'overwrite') { s.deleted = {}; void syncStore(true); }
   refreshEnv();
   bump();
-  toast('success', `已导入 ${Object.keys(inc.cards).length} 张卡的档案（${mode === 'merge' ? '合并' : '覆盖'}）。`, '角色档案');
+  toast('success', t('已导入 {n} 张卡的档案（{mode}）。', { n: Object.keys(inc.cards).length, mode: mode === 'merge' ? t('合并') : t('覆盖') }), t('角色档案'));
 }
 
 // ---------------------------------------------------------------- watch ---

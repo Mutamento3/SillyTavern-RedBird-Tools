@@ -5,6 +5,7 @@
  * large overlays when the three-column shell is active, and as dock tabs otherwise.
  */
 import { installChatGuard } from './st/chatGuard';
+import { langChoice, setLangChoice, t, type LangChoice } from './i18n/i18n';
 import { installUploadProgress } from './st/upload';
 import { installSlowLoadNotice } from './tools/diag';
 import { render } from 'preact';
@@ -58,14 +59,14 @@ function addMenuButton(): void {
   item.id = 'rbt_menu_button';
   item.className = 'list-group-item flex-container flexGap5 interactable';
   item.tabIndex = 0;
-  item.innerHTML = '<div class="fa-solid fa-feather-pointed extensionsMenuExtensionButton"></div><span>红鸟工具箱</span>';
+  item.innerHTML = '<div class="fa-solid fa-feather-pointed extensionsMenuExtensionButton"></div><span>' + t('红鸟工具箱') + '</span>';
   item.addEventListener('click', () => { panelOpen.value = !panelOpen.value; });
   // 三栏界面的开关：从哪进就从哪出，三栏界面出问题时这里（酒馆自己的输入框旁边）也一定能退出去
   const shell = document.createElement('div');
   shell.id = 'rbt_shell_button';
   shell.className = item.className;
   shell.tabIndex = 0;
-  shell.innerHTML = '<div class="fa-solid fa-table-columns extensionsMenuExtensionButton"></div><span class="rbt-wand-open">打开红鸟三栏界面</span><span class="rbt-wand-close">关闭红鸟三栏界面</span>';
+  shell.innerHTML = '<div class="fa-solid fa-table-columns extensionsMenuExtensionButton"></div><span class="rbt-wand-open">' + t('打开红鸟三栏界面') + '</span><span class="rbt-wand-close">' + t('关闭红鸟三栏界面') + '</span>';
   shell.addEventListener('click', () => { if (shellOn.value) void leaveShell(); else setShellEnabled(true); });
   menu.append(item, shell);
 }
@@ -89,53 +90,61 @@ function addSettingsDrawer(): void {
         <div class="rbt-set-group" id="rbt_update_row" hidden>
           <div class="rbt-set-item">
             <span class="rbt-set-ico accent"><i class="fa-solid fa-circle-arrow-up"></i></span>
-            <span class="rbt-set-text"><span id="rbt_update_title">有新版本</span><small>更新后刷新页面生效</small></span>
-            <div class="menu_button rbt-set-primary" id="rbt_update_now">更新</div>
+            <span class="rbt-set-text"><span id="rbt_update_title">${t('有新版本')}</span><small>${t('更新后刷新页面生效')}</small></span>
+            <div class="menu_button rbt-set-primary" id="rbt_update_now">${t('更新')}</div>
           </div>
         </div>
         <div class="rbt-set-group">
-          <div class="rbt-set-title">工具箱</div>
+          <div class="rbt-set-title">${t('工具箱')}</div>
           <div class="rbt-set-item rbt-set-nav" id="rbt_open_chat" role="button" tabindex="0">
             <span class="rbt-set-ico"><i class="fa-solid fa-toolbox"></i></span>
-            <span class="rbt-set-text"><span>聊天工具箱</span><small>当前这张卡</small></span>
+            <span class="rbt-set-text"><span>${t('聊天工具箱')}</span><small>${t('当前这张卡')}</small></span>
             <i class="fa-solid fa-chevron-right rbt-set-chev"></i>
           </div>
           <div class="rbt-set-item rbt-set-nav" id="rbt_open_global" role="button" tabindex="0">
             <span class="rbt-set-ico"><i class="fa-solid fa-globe"></i></span>
-            <span class="rbt-set-text"><span>全局工具箱</span><small>所有卡共用的预设、世界书、正则…</small></span>
+            <span class="rbt-set-text"><span>${t('全局工具箱')}</span><small>${t('所有卡共用的预设、世界书、正则…')}</small></span>
             <i class="fa-solid fa-chevron-right rbt-set-chev"></i>
           </div>
         </div>
         <div class="rbt-set-group">
-          <div class="rbt-set-title">界面</div>
-          ${row('rbt_shell_switch', '三栏界面', '左栏入口、中间聊天、右边工具箱；左栏底部可以切回原版')}
+          <div class="rbt-set-title">${t('界面')}</div>
+          ${row('rbt_shell_switch', t('三栏界面'), t('左栏入口、中间聊天、右边工具箱；左栏底部可以切回原版'))}
           ${row('rbt_look_switch', LOOK_COPY.lookLabel, LOOK_COPY.lookDesc)}
           ${row('rbt_mes_layout', LOOK_COPY.mesLayoutLabel, LOOK_COPY.mesLayoutDesc)}
+          <div class="rbt-set-item">
+            <span class="rbt-set-text"><span>${t('语言')}</span><small>${t('换了以后页面会刷新')}</small></span>
+            <select class="text_pole rbt-set-select" id="rbt_lang">
+              <option value="auto">${t('跟随酒馆')}</option>
+              <option value="zh">中文</option>
+              <option value="en">English</option>
+            </select>
+          </div>
         </div>
         <div class="rbt-set-group" id="rbt_chat_group">
-          <div class="rbt-set-title">聊天</div>
-          ${row('rbt_think_fold', '收起回复开头的思考过程', '收进可以展开的框里，也不再发给 AI。消息原文不变，关掉就恢复原样')}
+          <div class="rbt-set-title">${t('聊天')}</div>
+          ${row('rbt_think_fold', t('收起回复开头的思考过程'), t('收进可以展开的框里，也不再发给 AI。消息原文不变，关掉就恢复原样'))}
           <div class="rbt-set-item" id="rbt_think_tags_row">
-            <span class="rbt-set-text"><span>当作思考的标签</span><small class="rbt-set-wrap" id="rbt_think_tags_val"></small><small class="rbt-set-wrap" id="rbt_think_prefix" hidden></small></span>
-            <button type="button" class="rbt-set-link" id="rbt_think_tags_edit">修改</button>
+            <span class="rbt-set-text"><span>${t('当作思考的标签')}</span><small class="rbt-set-wrap" id="rbt_think_tags_val"></small><small class="rbt-set-wrap" id="rbt_think_prefix" hidden></small></span>
+            <button type="button" class="rbt-set-link" id="rbt_think_tags_edit">${t('修改')}</button>
           </div>
           <div class="rbt-set-edit" id="rbt_think_tags_form" hidden>
             <input type="text" class="text_pole" id="rbt_think_tags_input" />
-            <small>用逗号分开。只看回复最开头的那一段。</small>
+            <small>${t('用逗号分开。只看回复最开头的那一段。')}</small>
             <div class="rbt-set-btns">
-              <button type="button" class="menu_button" id="rbt_think_tags_save">保存</button>
-              <button type="button" class="menu_button" id="rbt_think_tags_reset">恢复默认</button>
+              <button type="button" class="menu_button" id="rbt_think_tags_save">${t('保存')}</button>
+              <button type="button" class="menu_button" id="rbt_think_tags_reset">${t('恢复默认')}</button>
             </div>
           </div>
         </div>
         <div class="rbt-set-group">
-          <div class="rbt-set-title">换卡时</div>
-          ${row('rbt_auto_world', '自动导入卡里自带的世界书', '导入后绑到这张卡上')}
+          <div class="rbt-set-title">${t('换卡时')}</div>
+          ${row('rbt_auto_world', t('自动导入卡里自带的世界书'), t('导入后绑到这张卡上'))}
         </div>
         <div class="rbt-set-foot">
-          <span>版本 <span id="rbt_version"></span></span>
-          <button type="button" class="rbt-set-link" id="rbt_check_update">检查更新</button>
-          <a class="rbt-set-link" href="https://github.com/RebBirdTD/SillyTavern-RedBird-Tools#readme" target="_blank" rel="noopener">使用说明 ↗</a>
+          <span>${t('版本 {v}', { v: '<span id="rbt_version"></span>' })}</span>
+          <button type="button" class="rbt-set-link" id="rbt_check_update">${t('检查更新')}</button>
+          <a class="rbt-set-link" href="https://github.com/RebBirdTD/SillyTavern-RedBird-Tools#readme" target="_blank" rel="noopener">${t('使用说明')} ↗</a>
         </div>
       </div>
     </div>`;
@@ -162,6 +171,10 @@ function addSettingsDrawer(): void {
   const mesCb = bind('rbt_mes_layout', () => mesLayoutOn.value, (v) => setMesLayout(v));
   mesLayoutOn.subscribe((v) => { mesCb.checked = v; });
   shellOn.subscribe((v) => { mesCb.closest('label')?.toggleAttribute('hidden', !v); });
+  // 语言：存在这台设备上（和酒馆自己的语言设置一样），换了就刷新，和酒馆换语言一样
+  const langSel = wrap.querySelector<HTMLSelectElement>('#rbt_lang')!;
+  langSel.value = langChoice();
+  langSel.addEventListener('change', () => { setLangChoice(langSel.value as LangChoice); location.reload(); });
   bind('rbt_auto_world', () => settings().autoImportWorld, (v) => { settings().autoImportWorld = v; saveSettings(); });
   bindThinkFold(wrap, bind);
   const ver = wrap.querySelector<HTMLElement>('#rbt_version');
@@ -171,7 +184,7 @@ function addSettingsDrawer(): void {
   wrap.querySelector('#rbt_update_now')?.addEventListener('click', () => { void updateNow(); });
   newVersion.subscribe((v) => {
     const title = wrap.querySelector<HTMLElement>('#rbt_update_title');
-    if (title && v) title.textContent = `有新版本 ${v.version}`;
+    if (title && v) title.textContent = t('有新版本 {v}', { v: v.version });
     wrap.querySelector<HTMLElement>('#rbt_update_row')?.toggleAttribute('hidden', !v);
   });
 }
@@ -188,11 +201,11 @@ function bindThinkFold(wrap: HTMLElement, bind: (id: string, get: () => boolean,
     row.hidden = !on;
     if (!on) form.hidden = true;
     const list = settings().thinkTags ?? DEFAULT_THINK_TAGS;
-    $('rbt_think_tags_val').textContent = list.join('、');
+    $('rbt_think_tags_val').textContent = list.join(t('、'));
     const own = prefixTag(String(ctx().powerUserSettings?.reasoning?.prefix ?? ''));
     const p = $('rbt_think_prefix');
     p.hidden = !own || list.includes(own);
-    p.textContent = own ? `另外也认酒馆「推理」里填的前缀 <${own}>。` : '';
+    p.textContent = own ? t('另外也认酒馆「推理」里填的前缀 <{tag}>。', { tag: own }) : '';
   };
   const saveTags = (tags: string[] | undefined) => {
     const old = thinkTags();
@@ -210,7 +223,7 @@ function bindThinkFold(wrap: HTMLElement, bind: (id: string, get: () => boolean,
   });
   $('rbt_think_tags_save').addEventListener('click', () => {
     const tags = parseThinkTags(input.value);
-    if (!tags.length) { toast('warning', '至少填一个标签，比如 thinking。'); return; }
+    if (!tags.length) { toast('warning', t('至少填一个标签，比如 thinking。')); return; }
     saveTags(tags);
   });
   $('rbt_think_tags_reset').addEventListener('click', () => saveTags(undefined));
@@ -233,7 +246,7 @@ function addSlashCommand(): void {
         else panelOpen.value = !panelOpen.value;
         return '';
       },
-      helpString: `打开/关闭${APP_NAME}。参数：card（角色档案）/ flow（花费明细）/ vars（变量）/ table（角色配套总表）/ presets、worlds、regex、scripts、plugins、backup（全局工具箱的各标签）；/rbt shell 开关三栏界面。`,
+      helpString: t('打开/关闭{app}。参数：card（角色档案）/ flow（花费明细）/ vars（变量）/ table（角色配套总表）/ presets、worlds、regex、scripts、plugins、backup（全局工具箱的各标签）；/rbt shell 开关三栏界面。', { app: APP_NAME }),
     }));
   } catch (e) {
     console.warn('[RedBird] slash command registration failed', e);

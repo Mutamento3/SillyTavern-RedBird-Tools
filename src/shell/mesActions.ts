@@ -12,6 +12,7 @@
  * 只是在同一条消息里挪位置：酒馆找这些元素都是在这条消息里找（.find、.last_mes .swipe_right），
  * 点击是 document 上的委托事件，挪了照样能用。窗口变宽（不是手机布局）时原样放回去。
  */
+import { t } from '../i18n/i18n';
 import { computed, signal } from '@preact/signals';
 import { ctx, saveSettings, settings, toast } from '../st/st';
 import { compact, shellOn } from './Shell';
@@ -141,11 +142,11 @@ const BAR = 'rbt-edit-bar';
 
 /** 「⋯」里的几项：酒馆按钮的类名 → 文字和图标。点不了的（第一条不能上移等）不列出来。 */
 const EDIT_MORE: [string, string, string, boolean?][] = [
-  ['mes_edit_copy', '复制成一条新消息', 'fa-copy'],
-  ['mes_edit_add_reasoning', '添加思考过程', 'fa-lightbulb'],
-  ['mes_edit_up', '往上移一条', 'fa-arrow-up'],
-  ['mes_edit_down', '往下移一条', 'fa-arrow-down'],
-  ['mes_edit_delete', '删除这条消息', 'fa-trash-can', true],
+  ['mes_edit_copy', t('复制成一条新消息'), 'fa-copy'],
+  ['mes_edit_add_reasoning', t('添加思考过程'), 'fa-lightbulb'],
+  ['mes_edit_up', t('往上移一条'), 'fa-arrow-up'],
+  ['mes_edit_down', t('往下移一条'), 'fa-arrow-down'],
+  ['mes_edit_delete', t('删除这条消息'), 'fa-trash-can', true],
 ];
 
 function stButton(mes: Element, cls: string): HTMLElement | null {
@@ -164,17 +165,17 @@ function makeBar(mes: Element): HTMLElement {
     b.addEventListener('click', (e) => { e.stopPropagation(); go(b); });
     return b;
   };
-  const cancel = btn('rbt-btn rbt-edit-cancel', '取消', '取消编辑，不保存', () => { stButton(mes, 'mes_edit_cancel')?.click(); syncSoon(); });
-  const more = btn('rbt-edit-more', '<i class="fa-solid fa-ellipsis"></i>', '更多', (b) => {
+  const cancel = btn('rbt-btn rbt-edit-cancel', t('取消'), t('取消编辑，不保存'), () => { stButton(mes, 'mes_edit_cancel')?.click(); syncSoon(); });
+  const more = btn('rbt-edit-more', '<i class="fa-solid fa-ellipsis"></i>', t('更多'), (b) => {
     const items: FloatMenuItem[] = [];
     for (const [cls, label, icon, danger] of EDIT_MORE) {
       const st = stButton(mes, cls);
       if (!st || st.classList.contains('disabled') || st.style.display === 'none') continue;
       items.push({ label, icon, danger, run: () => { st.click(); syncSoon(); } });
     }
-    openFloatMenu(b, '这条消息', items);
+    openFloatMenu(b, t('这条消息'), items);
   });
-  const save = btn('rbt-btn rbt-btn-primary rbt-edit-save', '保存', '保存修改', () => { stButton(mes, 'mes_edit_done')?.click(); syncSoon(); });
+  const save = btn('rbt-btn rbt-btn-primary rbt-edit-save', t('保存'), t('保存修改'), () => { stButton(mes, 'mes_edit_done')?.click(); syncSoon(); });
   const spacer = document.createElement('span');
   spacer.className = 'rbt-edit-spacer';
   bar.append(cancel, spacer, more, save);
@@ -245,7 +246,7 @@ function themeTip(): void {
   settings()[key] = [...seen, theme];
   saveSettings();
   // 说红鸟适配美化的好处；点了换过去
-  toast('info', phone ? LOOK_COPY.phoneTip : LOOK_COPY.deskTip, '美化', {
+  toast('info', phone ? LOOK_COPY.phoneTip : LOOK_COPY.deskTip, t('美化'), {
     onclick: () => { void useBuiltInLook(); }, timeOut: 12000,
   });
 }

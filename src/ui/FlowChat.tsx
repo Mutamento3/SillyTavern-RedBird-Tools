@@ -10,6 +10,7 @@ import { captures, currentChat, flowFocus } from '../tools/flow/capture';
 import { usageTick } from '../tools/flow/usage';
 import { ctx } from '../st/st';
 import { fmtTokens } from './common';
+import { t } from '../i18n/i18n';
 
 const C_REPLY = 'var(--rbd-accent, #0a84ff)';
 const C_PLUGIN = 'color-mix(in srgb, var(--t1) 45%, transparent)';
@@ -34,7 +35,7 @@ const roundOf = (floor: number) => captures.value.find((c) => c.chatId === curre
 
 /** 图例：色块 + 名字。图里的横线（平均 / 上限）由 Bars 自己写在图下面。 */
 function Legend({ items }: { items: [string, string][] }) {
-  return <div class="rbt-legend2">{items.map(([c, t]) => <span key={t}><i class="rbt-swatch" style={{ background: c }} />{t}</span>)}</div>;
+  return <div class="rbt-legend2">{items.map(([c, name]) => <span key={name}><i class="rbt-swatch" style={{ background: c }} />{name}</span>)}</div>;
 }
 
 /**
@@ -79,7 +80,7 @@ function Bars({ bars, lines, detail, selected, onSelect, agg }: {
     shown = bins;
   }
   // 「全部」里一根是一段：加起来的那种（花费），平均线换成「平均每 N 楼」；平均的那种（上下文、用时）不用换
-  const drawn = (binned && agg === 'sum' ? lines.map((l) => ({ ...l, v: l.v * size, name: `${l.name}每 ${size} 楼` })) : lines).map((l) => ({ ...l, label: `${l.name} ${l.fmt(l.v)}` }));
+  const drawn = (binned && agg === 'sum' ? lines.map((l) => ({ ...l, v: l.v * size, name: t('{name}每 {n} 楼', { name: l.name, n: size }) })) : lines).map((l) => ({ ...l, label: `${l.name} ${l.fmt(l.v)}` }));
   const max = Math.max(...shown.map(total), ...drawn.map((l) => l.v), 1e-9);
   const h = (v: number) => `${(v / max) * 100}%`;
   const pick = (b: (typeof shown)[number]) => {
@@ -91,12 +92,12 @@ function Bars({ bars, lines, detail, selected, onSelect, agg }: {
       {many && (
         <div class="rbt-chart-pages">
           {range
-            ? <><button type="button" class="rbt-linkbtn" onClick={() => { setZoom(null); setMode('all'); onSelect(null); }}>‹ 全部</button><span>第 {shown[0].floor}–{shown[shown.length - 1].floor} 楼</span></>
+            ? <><button type="button" class="rbt-linkbtn" onClick={() => { setZoom(null); setMode('all'); onSelect(null); }}>{t('‹ 全部')}</button><span>{t('第 {a}–{b} 楼', { a: shown[0].floor, b: shown[shown.length - 1].floor })}</span></>
             : <span class="rbt-seg2" role="tablist">
-              <button type="button" role="tab" aria-selected={mode === 'recent'} class={mode === 'recent' ? 'on' : ''} onClick={() => { setMode('recent'); onSelect(null); }}>最近 {PAGE} 楼</button>
-              <button type="button" role="tab" aria-selected={mode === 'all'} class={mode === 'all' ? 'on' : ''} onClick={() => { setMode('all'); onSelect(null); }}>全部</button>
+              <button type="button" role="tab" aria-selected={mode === 'recent'} class={mode === 'recent' ? 'on' : ''} onClick={() => { setMode('recent'); onSelect(null); }}>{t('最近 {n} 楼', { n: PAGE })}</button>
+              <button type="button" role="tab" aria-selected={mode === 'all'} class={mode === 'all' ? 'on' : ''} onClick={() => { setMode('all'); onSelect(null); }}>{t('全部')}</button>
             </span>}
-          {binned && <span>一根是 {size} 楼{agg === 'avg' ? '的平均' : '加起来'}，点一根放大</span>}
+          {binned && <span>{agg === 'avg' ? t('一根是 {n} 楼的平均，点一根放大', { n: size }) : t('一根是 {n} 楼加起来，点一根放大', { n: size })}</span>}
         </div>
       )}
       <div class={`rbt-bars ${selected != null ? 'picked' : ''}`}>
@@ -105,7 +106,7 @@ function Bars({ bars, lines, detail, selected, onSelect, agg }: {
         ))}
         {shown.map((b) => (
           <button key={b.floor} type="button" class={`rbt-bar ${b.floor === selected ? 'on' : ''}`}
-            aria-label={b.to != null ? `第 ${b.floor}–${b.to} 楼` : `第 ${b.floor} 楼`} aria-pressed={b.floor === selected} onClick={() => pick(b)}>
+            aria-label={b.to != null ? t('第 {a}–{b} 楼', { a: b.floor, b: b.to }) : t('第 {n} 楼', { n: b.floor })} aria-pressed={b.floor === selected} onClick={() => pick(b)}>
             <span class="rbt-bar-stack" style={{ height: h(total(b)) }}>
               {b.segs.map((s, i) => <i key={i} style={{ height: `${total(b) ? (s.v / total(b)) * 100 : 0}%`, background: b.hot ? C_HOT : s.color }} />)}
             </span>
@@ -116,7 +117,7 @@ function Bars({ bars, lines, detail, selected, onSelect, agg }: {
       {selected != null && (
         <div class="rbt-chart-detail">
           {detail(selected)}
-          {roundOf(selected) && <button type="button" class="rbt-linkbtn" onClick={() => { flowFocus.value = selected; }}>看这一轮的明细</button>}
+          {roundOf(selected) && <button type="button" class="rbt-linkbtn" onClick={() => { flowFocus.value = selected; }}>{t('看这一轮的明细')}</button>}
         </div>
       )}
     </div>
@@ -131,7 +132,7 @@ function Top({ title, rows, onSelect }: { title: string; rows: { floor: number; 
       <summary>{title}</summary>
       {rows.map((r) => (
         <button key={r.floor} type="button" class="rbt-top-row" onClick={() => onSelect(r.floor)}>
-          <span>第 {r.floor} 楼{r.sub && <small>{r.sub}</small>}</span><b>{r.value}</b>
+          <span>{t('第 {n} 楼', { n: r.floor })}{r.sub && <small>{r.sub}</small>}</span><b>{r.value}</b>
         </button>
       ))}
     </details>
@@ -155,17 +156,17 @@ export function CostChart() {
   }));
   const byFloor = new Map(floors.map((f) => [f.floor, f]));
   const hasSide = floors.some((f) => f.side > 0);
-  const costLines = [{ v: avg, name: '平均', fmt: fmtMoney }];
+  const costLines = [{ v: avg, name: t('平均'), fmt: fmtMoney }];
   return (
     <>
       <Bars bars={bars} lines={costLines} agg="sum" selected={sel} onSelect={setSel}
         detail={(n) => { const f = byFloor.get(n)!; return (<>
-          <b>第 {n} 楼 · {fmtMoney(f.cost!)}</b>
-          <small>{[`发送 ${fmtTokens(f.input)}`, f.cached ? `缓存 ${fmtTokens(f.cached)}` : '', f.side ? `插件在后台 ${fmtMoney(f.side)}` : ''].filter(Boolean).join(' · ')}</small>
+          <b>{t('第 {n} 楼 · {v}', { n, v: fmtMoney(f.cost!) })}</b>
+          <small>{[t('发送 {v}', { v: fmtTokens(f.input) }), f.cached ? t('缓存 {v}', { v: fmtTokens(f.cached) }) : '', f.side ? t('插件在后台 {v}', { v: fmtMoney(f.side) }) : ''].filter(Boolean).join(' · ')}</small>
           {f.model && <small>{f.model}</small>}
         </>); }} />
-      <Legend items={[[C_REPLY, '回复'], ...(hasSide ? [[C_PLUGIN, '插件在后台'] as [string, string]] : []), [C_HOT, '比平均贵一半以上']]} />
-      <Top title="最贵的 5 次" onSelect={setSel}
+      <Legend items={[[C_REPLY, t('回复')], ...(hasSide ? [[C_PLUGIN, t('插件在后台')] as [string, string]] : []), [C_HOT, t('比平均贵一半以上')]]} />
+      <Top title={t('最贵的 5 次')} onSelect={setSel}
         rows={[...floors].sort((a, b) => b.cost! - a.cost!).slice(0, 5).map((f) => ({ floor: f.floor, value: fmtMoney(f.cost!) }))} />
     </>
   );
@@ -177,7 +178,7 @@ export function CostChart() {
 export function ContextChart() {
   const floors = useFloors().filter((f) => f.input > 0);
   const [sel, setSel] = useState<number | null>(null);
-  if (floors.length < 2) return <p class="rbt-sec-note">发两轮以上才有这张图。</p>;
+  if (floors.length < 2) return <p class="rbt-sec-note">{t('发两轮以上才有这张图。')}</p>;
   const avg = avgOf(floors.map((f) => f.input));
   const withCache = floors.filter((f) => f.cached != null);
   const cacheWorks = floors.some((f) => (f.cached ?? 0) > 0);
@@ -186,7 +187,7 @@ export function ContextChart() {
   const limit = ctx().mainApi === 'openai' ? Number(s?.openai_max_context) || 0 : 0;
   const maxIn = Math.max(...floors.map((f) => f.input));
   // 上限比最高的柱子高太多就不画（不然柱子都挤在底下）
-  const lines = limit && limit <= maxIn * 1.6 ? [{ v: limit, name: '上限', fmt: fmtTokens, dashed: true }] : [];
+  const lines = limit && limit <= maxIn * 1.6 ? [{ v: limit, name: t('上限'), fmt: fmtTokens, dashed: true }] : [];
   const bars: Bar[] = floors.map((f) => {
     const c = Math.min(f.cached ?? 0, f.input);
     return { floor: f.floor, segs: [{ v: c, color: C_CACHE }, { v: f.input - c, color: C_REPLY }], hot: cacheWorks && f.cached != null && c < f.input * 0.5 };
@@ -194,14 +195,14 @@ export function ContextChart() {
   const byFloor = new Map(floors.map((f) => [f.floor, f]));
   return (
     <>
-      <div class="rbt-big"><b>{fmtTokens(Math.round(avg))}<small>tokens</small></b><span>{share != null ? `每轮平均发送，其中缓存占 ${share}%` : '每轮平均发送'}</span></div>
+      <div class="rbt-big"><b>{fmtTokens(Math.round(avg))}<small>tokens</small></b><span>{share != null ? t('每轮平均发送，其中缓存占 {n}%', { n: share }) : t('每轮平均发送')}</span></div>
       <Bars bars={bars} lines={lines} agg="avg" selected={sel} onSelect={setSel}
         detail={(n) => { const f = byFloor.get(n)!; const c = f.cached ?? 0; return (<>
-          <b>第 {n} 楼 · {fmtTokens(f.input)}</b>
-          {f.cached != null && <small>缓存 {fmtTokens(c)} · 全价 {fmtTokens(f.input - c)}</small>}
+          <b>{t('第 {n} 楼 · {v}', { n, v: fmtTokens(f.input) })}</b>
+          {f.cached != null && <small>{t('缓存 {a} · 全价 {b}', { a: fmtTokens(c), b: fmtTokens(f.input - c) })}</small>}
         </>); }} />
-      <Legend items={[...(withCache.length ? [[C_CACHE, '缓存'] as [string, string]] : []), [C_REPLY, withCache.length ? '全价' : '发送'], ...(cacheWorks ? [[C_HOT, '缓存不到一半'] as [string, string]] : [])]} />
-      <Top title="发送最多的 5 次" onSelect={setSel}
+      <Legend items={[...(withCache.length ? [[C_CACHE, t('缓存')] as [string, string]] : []), [C_REPLY, withCache.length ? t('全价') : t('发送')], ...(cacheWorks ? [[C_HOT, t('缓存不到一半')] as [string, string]] : [])]} />
+      <Top title={t('发送最多的 5 次')} onSelect={setSel}
         rows={[...floors].sort((a, b) => b.input - a.input).slice(0, 5).map((f) => ({ floor: f.floor, value: fmtTokens(f.input) }))} />
     </>
   );
@@ -209,7 +210,7 @@ export function ContextChart() {
 
 // ---------------------------------------------------------------- 用时 ---
 
-const PHASE = ['等待', '思考', '正文回复'] as const;
+const PHASE = [t('等待'), t('思考'), t('正文回复')];
 
 /** 整段聊天的用时：每一轮三段（现在显示的这一版）；记录明显不对的不画、不算平均。 */
 export function TimeChart() {
@@ -217,27 +218,27 @@ export function TimeChart() {
   const floors = all.filter((f) => f.timing!.ok);
   const bad = all.length - floors.length;
   const [sel, setSel] = useState<number | null>(null);
-  if (floors.length < 2) return <p class="rbt-sec-note">发两轮以上才有这张图。</p>;
+  if (floors.length < 2) return <p class="rbt-sec-note">{t('发两轮以上才有这张图。')}</p>;
   const avg = avgOf(floors.map((f) => f.timing!.total));
   const bars: Bar[] = floors.map((f) => {
-    const t = f.timing!;
-    return { floor: f.floor, segs: [{ v: t.wait, color: C_WAIT }, { v: t.think, color: C_THINK }, { v: t.write, color: C_REPLY }], hot: t.total > avg * 1.5 };
+    const tm = f.timing!;
+    return { floor: f.floor, segs: [{ v: tm.wait, color: C_WAIT }, { v: tm.think, color: C_THINK }, { v: tm.write, color: C_REPLY }], hot: tm.total > avg * 1.5 };
   });
-  const timeLines = [{ v: avg, name: '平均', fmt: fmtDuration }];
+  const timeLines = [{ v: avg, name: t('平均'), fmt: fmtDuration }];
   const byFloor = new Map(floors.map((f) => [f.floor, f]));
-  const longest = (f: FloorStat) => { const t = f.timing!; const v = [t.wait, t.think, t.write]; const i = v.indexOf(Math.max(...v)); return `${PHASE[i]} ${fmtDuration(v[i])}`; };
+  const longest = (f: FloorStat) => { const tm = f.timing!; const v = [tm.wait, tm.think, tm.write]; const i = v.indexOf(Math.max(...v)); return `${PHASE[i]} ${fmtDuration(v[i])}`; };
   return (
     <>
-      <div class="rbt-big"><b>{fmtDuration(avg)}</b><span>平均每次，共 {floors.length} 次回复</span></div>
+      <div class="rbt-big"><b>{fmtDuration(avg)}</b><span>{t('平均每次，共 {n} 次回复', { n: floors.length })}</span></div>
       <Bars bars={bars} lines={timeLines} agg="avg" selected={sel} onSelect={setSel}
-        detail={(n) => { const t = byFloor.get(n)!.timing!; return (<>
-          <b>第 {n} 楼 · {fmtDuration(t.total)}</b>
-          <small>{[`等待 ${fmtDuration(t.wait)}`, t.think ? `思考 ${fmtDuration(t.think)}` : '', `正文回复 ${fmtDuration(t.write)}`].filter(Boolean).join(' · ')}</small>
+        detail={(n) => { const tm = byFloor.get(n)!.timing!; return (<>
+          <b>{t('第 {n} 楼 · {v}', { n, v: fmtDuration(tm.total) })}</b>
+          <small>{[t('等待 {v}', { v: fmtDuration(tm.wait) }), tm.think ? t('思考 {v}', { v: fmtDuration(tm.think) }) : '', t('正文回复 {v}', { v: fmtDuration(tm.write) })].filter(Boolean).join(' · ')}</small>
         </>); }} />
-      <Legend items={[[C_WAIT, '等待'], [C_THINK, '思考'], [C_REPLY, '正文回复'], [C_HOT, '比平均慢一半以上']]} />
-      {bad > 0 && <p class="rbt-sec-note">有 {bad} 次的用时记录有误（比如不到 1 秒写了几千 tokens），没算进平均。</p>}
-      <Top title="用时最长的 5 次" onSelect={setSel}
-        rows={[...floors].sort((a, b) => b.timing!.total - a.timing!.total).slice(0, 5).map((f) => ({ floor: f.floor, value: fmtDuration(f.timing!.total), sub: `最久的是${longest(f)}` }))} />
+      <Legend items={[[C_WAIT, PHASE[0]], [C_THINK, PHASE[1]], [C_REPLY, PHASE[2]], [C_HOT, t('比平均慢一半以上')]]} />
+      {bad > 0 && <p class="rbt-sec-note">{t('有 {n} 次的用时记录有误（比如不到 1 秒写了几千 tokens），没算进平均。', { n: bad })}</p>}
+      <Top title={t('用时最长的 5 次')} onSelect={setSel}
+        rows={[...floors].sort((a, b) => b.timing!.total - a.timing!.total).slice(0, 5).map((f) => ({ floor: f.floor, value: fmtDuration(f.timing!.total), sub: t('最久的是{x}', { x: longest(f) }) }))} />
     </>
   );
 }

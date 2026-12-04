@@ -9,6 +9,7 @@
  *
  * 纯函数，方便测试。
  */
+import { t } from '../i18n/i18n';
 import type { AttributedMessage } from './attribute';
 import { PART_OF, type Part } from './costSplit';
 
@@ -108,7 +109,7 @@ function rawItems(messages: AttributedMessage[], wi: WIInfo[]): (Omit<SentItem, 
       seen.set(base, n + 1);
       const w = part === 'wi' && s.refKey ? wiByKey.get(s.refKey) : undefined;
       // 世界书的段名是「书名 · 条目名」：书名放到第三层写，这里只留条目名
-      const label = part === 'chat' && floor !== undefined ? `第 ${floor} 楼` : w && s.label.startsWith(`${w.book} · `) ? s.label.slice(w.book.length + 3) : s.label;
+      const label = part === 'chat' && floor !== undefined ? t('第 {n} 楼', { n: floor }) : w && s.label.startsWith(`${w.book} · `) ? s.label.slice(w.book.length + 3) : s.label;
       out.push({ key: n ? `${base}${SEQ}${n}` : base, part, label, text, raw: s.tokens, floor, tokens: 0, wi: w });
     }
   }

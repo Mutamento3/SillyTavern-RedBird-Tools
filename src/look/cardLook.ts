@@ -9,6 +9,7 @@
  * - 离开这张卡就把这一层拿掉，什么都不用恢复。
  * 字号、聊天宽度、头像形状、计时这些阅读习惯不跟着换，一直是你自己的。
  */
+import { t } from '../i18n/i18n';
 import { effect, signal } from '@preact/signals';
 import { ctx, currentCharacter, saveSettings, settings, toast } from '../st/st';
 import { openDrawers } from '../shell/drawers';
@@ -33,7 +34,7 @@ export function lookLabel(name: string): string {
 }
 /** 全局美化现在是什么（给「全局 · 和其他卡一样：X」）。 */
 export function globalLookLabel(): string {
-  return lookOn.value ? lookLabel(`${RBT_LOOK}${lookId.value}`) : currentStTheme() || '酒馆默认';
+  return lookOn.value ? lookLabel(`${RBT_LOOK}${lookId.value}`) : currentStTheme() || t('酒馆默认');
 }
 
 /** 这张卡记的美化（存在卡的配套里，和推荐预设放在一起）。 */
@@ -234,7 +235,7 @@ export function installCardLook(): void {
     const name = appliedCardTheme.value;
     if (!name || !openDrawers.value.includes('settings') || told.has(name)) return;
     told.add(name);
-    toast('info', `全局美化已改好。这张卡用的是自己的美化「${lookLabel(name)}」，回首页才看得到。`, '美化');
+    toast('info', t('全局美化已改好。这张卡用的是自己的美化「{name}」，回首页才看得到。', { name: lookLabel(name) }), t('美化'));
   });
   // 在酒馆里保存了美化：重新读一遍，卡的美化用的也是新的
   window.jQuery?.(document).on('click', '#ui-preset-save-button, #ui-preset-update-button', () => { setTimeout(() => { void loadThemes(); }, 1500); });

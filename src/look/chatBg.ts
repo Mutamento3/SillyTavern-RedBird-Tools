@@ -3,6 +3,7 @@
  * 不另存任何东西：锁用的是酒馆自己的（存在聊天的 chat_metadata.custom_background 里，和背景面板上的锁是同一个），
  * 锁 / 解锁走酒馆的 /lockbg、/unlockbg 命令。
  */
+import { t } from '../i18n/i18n';
 import { signal } from '@preact/signals';
 import { ctx, currentCharacter, runSlash } from '../st/st';
 
@@ -121,9 +122,9 @@ export async function uploadChatBg(file: File): Promise<void> {
   const p = (n: number) => String(n).padStart(2, '0');
   const stamp = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}@${p(d.getHours())}h${p(d.getMinutes())}m${p(d.getSeconds())}s`;
   const res = await fetch('/api/images/upload', { method: 'POST', headers: c.getRequestHeaders(), body: JSON.stringify({ image: data, format: ext, ch_name: owner, filename: `${owner}_${stamp}` }) });
-  if (!res.ok) throw new Error(`错误 ${res.status}`);
+  if (!res.ok) throw new Error(t('错误 {status}', { status: res.status }));
   const path = String((await res.json())?.path ?? '').replace(/\\/g, '/').replace(/^\/+/, '');
-  if (!path) throw new Error('没有返回路径');
+  if (!path) throw new Error(t('没有返回路径'));
   const list: string[] = Array.isArray(c.chatMetadata.chat_backgrounds) ? c.chatMetadata.chat_backgrounds : [];
   c.chatMetadata.chat_backgrounds = [...list, path];
   await setChatBg(path);

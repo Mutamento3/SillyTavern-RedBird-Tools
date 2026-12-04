@@ -3,6 +3,7 @@
  * 正文换成深色那套的浅色字（样式见 look.css「有背景图」）。三套美化都一样；没有背景图时不变。
  * 酒馆的背景图写在 #bg1 的 background-image 上（视频会先转成动图 webp，也能当图片读）。
  */
+import { t } from '../i18n/i18n';
 import { ON_IMAGE_TEXT, quoteColor, relLum, SHADE_UNKNOWN, shadeFor } from '../core/quote';
 import { settings } from '../st/st';
 
@@ -51,9 +52,9 @@ function averageColor(url: string): Promise<number[] | null> {
  * 所以让玩家在自动的基础上再盖深一点。
  */
 export const BG_SHADES = [
-  { id: 'auto', label: '自动（推荐）· 按图的亮度调', extra: 0 },
-  { id: 'darker', label: '更暗', extra: 0.2 },
-  { id: 'darkest', label: '最暗', extra: 0.4 },
+  { id: 'auto', label: t('自动（推荐）· 按图的亮度调'), extra: 0 },
+  { id: 'darker', label: t('更暗'), extra: 0.2 },
+  { id: 'darkest', label: t('最暗'), extra: 0.4 },
 ] as const;
 export type BgShade = (typeof BG_SHADES)[number]['id'];
 

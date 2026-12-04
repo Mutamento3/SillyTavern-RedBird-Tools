@@ -15,9 +15,10 @@ import type { WIInfo } from '../core/sentItems';
 import { currentPresetName } from '../tools/cards/cards';
 import { openDrawer } from '../shell/drawers';
 import { openWorldInST } from './pages/parts';
+import { t } from '../i18n/i18n';
 
 export const PART_NAME: Record<Part, string> = {
-  chat: '聊天记录', preset: '预设', character: '角色卡', persona: '用户人设', wi: '世界书', extension: '插件插入', other: '其他',
+  chat: t('聊天记录'), preset: t('预设'), character: t('角色卡'), persona: t('用户人设'), wi: t('世界书'), extension: t('插件插入'), other: t('其他'),
 };
 export const PART_COLOR: Record<Part, string> = {
   // 聊天记录用黄色：原来的浅灰和上下文长度条的灰色太像。混一点文字色，深色主题偏浅黄，浅色主题偏橄榄黄，两种底色上都看得清
@@ -29,13 +30,15 @@ export const PART_COLOR: Record<Part, string> = {
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 
 const PLACE: Record<number, string> = {
-  0: '角色定义前', 1: '角色定义后', 2: '作者注释前', 3: '作者注释后', 5: '示例对话前', 6: '示例对话后', 7: '出口',
+  0: t('角色定义前'), 1: t('角色定义后'), 2: t('作者注释前'), 3: t('作者注释后'), 5: t('示例对话前'), 6: t('示例对话后'), 7: t('出口'),
 };
+/** 插在聊天记录里（深度 N）的 place 都以这个开头 */
+const DEPTH = t('深度 {n}', { n: '' });
 /** 这一轮触发的世界书条目 → sentItems 要的样子 */
 export function wiInfo(wi: ActivatedWI[]): WIInfo[] {
   return wi.map((e) => ({
     key: e.key, book: e.book, constant: e.constant, matchedKeys: e.matchedKeys,
-    place: e.position === 4 ? `深度 ${e.depth ?? 0}` : PLACE[e.position ?? -1] ?? '',
+    place: e.position === 4 ? t('深度 {n}', { n: e.depth ?? 0 }) : PLACE[e.position ?? -1] ?? '',
   }));
 }
 
@@ -46,46 +49,50 @@ function groupTitle(g: SentGroup): string {
   const one = g.items[0].label;
   if (g.part === 'chat') {
     const floors = g.items.map((it) => it.floor).filter((x): x is number => x !== undefined);
-    return `聊天记录 · ${floors.length ? floorsText(floors) : `${n} 条`}`;
+    return floors.length ? t('聊天记录 · {floors}', { floors: floorsText(floors) }) : t('聊天记录 · {n} 条', { n });
   }
   if (g.part === 'persona') return PART_NAME.persona;
-  return `${PART_NAME[g.part]} · ${n === 1 ? one : `${n} ${g.part === 'preset' || g.part === 'wi' ? '条' : '段'}`}`;
+  if (n === 1) return `${PART_NAME[g.part]} · ${one}`;
+  return g.part === 'preset' || g.part === 'wi' ? t('{part} · {n} 条', { part: PART_NAME[g.part], n }) : t('{part} · {n} 段', { part: PART_NAME[g.part], n });
 }
 
 /**
  * 世界书条目为什么在这一轮：常驻；在最近的聊天里找到了触发词 = 关键词触发；
  * 找不到触发词（被别的条目带出来、正则关键词、黏性、向量匹配）= 本轮触发。
  */
-const wiTag = (w: WIInfo): string => (w.constant ? '常驻' : w.matchedKeys.length ? '关键词触发' : '本轮触发');
+const WI_TAG = { constant: t('常驻'), keyword: t('关键词触发'), other: t('本轮触发') };
+const wiTag = (w: WIInfo): string => (w.constant ? WI_TAG.constant : w.matchedKeys.length ? WI_TAG.keyword : WI_TAG.other);
 
 /** 这一组 / 这一条后面的小标签：常驻、关键词触发、本轮触发（一组里都一样才标）、新增、修改 */
 function tagsOf(items: SentItem[]): string[] {
   const tags: string[] = [];
   const wi = items.map((it) => (it.wi ? wiTag(it.wi) : ''));
-  if (wi[0] && wi.every((t) => t === wi[0])) tags.push(wi[0]);
+  if (wi[0] && wi.every((x) => x === wi[0])) tags.push(wi[0]);
   const added = items.filter((it) => it.status === 'new').length;
   const changed = items.filter((it) => it.status === 'changed').length;
-  if (added === items.length) tags.push('新增');
-  else if (changed === items.length) tags.push('修改');
+  if (added === items.length) tags.push(t('新增'));
+  else if (changed === items.length) tags.push(t('修改@@标签'));
   else {
-    if (added) tags.push(`${added} 条新增`);
-    if (changed) tags.push(`${changed} 条修改`);
+    if (added) tags.push(t('{n} 条新增', { n: added }));
+    if (changed) tags.push(t('{n} 条修改', { n: changed }));
   }
   return tags;
 }
 
 /** 世界书插在聊天记录里（深度 N）：写插在第几楼前（后面紧跟的那一楼），比「深度」好懂。nextFloor：这一组后面第一楼 */
 function groupNote(g: SentGroup, nextFloor: number | undefined): string {
-  const inChat = g.items.every((it) => it.wi?.place.startsWith('深度'));
+  const inChat = g.items.every((it) => it.wi?.place.startsWith(DEPTH));
   if (!inChat) return '';
-  return nextFloor !== undefined ? `插在第 ${nextFloor} 楼前` : '插在聊天记录最后';
+  return nextFloor !== undefined ? t('插在第 {n} 楼前', { n: nextFloor }) : t('插在聊天记录最后');
 }
 
 /** 「预设 · 文风」；名字就是来源名时（用户人设）不重复写 */
 const fullName = (it: SentItem) => (it.label === PART_NAME[it.part] ? it.label : `${PART_NAME[it.part]} · ${it.label}`);
 
 function Tags({ tags }: { tags: string[] }) {
-  return <>{tags.map((t) => <span key={t} class={`rbt-sent-tag ${/新增|修改/.test(t) ? 'new' : ''}`}>{t}</span>)}</>;
+  // 世界书那几个标签以外的（新增、修改）标成 new
+  const wi = Object.values(WI_TAG) as string[];
+  return <>{tags.map((tag) => <span key={tag} class={`rbt-sent-tag ${wi.includes(tag) ? '' : 'new'}`}>{tag}</span>)}</>;
 }
 
 /** 每一行右边的数：Token（带小 t）或占本轮输入的百分比，由「输入内容」标题右边的切换决定 */
@@ -137,7 +144,7 @@ export function SentList({ v, onOpen, pct }: { v: SentView; onOpen: (it: SentIte
       {v.groups.map((g, i) => (
         <div key={`${i}:${g.items[0].key}`}>
           {/* 第一组就和上一轮不同：上面没有可走缓存的部分 */}
-          {i === v.cutGroup && <div class="rbt-sent-cut">{i === 0 ? '与上一轮开头不同，全部按全价' : '以上可走缓存，以下按全价'}</div>}
+          {i === v.cutGroup && <div class="rbt-sent-cut">{i === 0 ? t('与上一轮开头不同，全部按全价') : t('以上可走缓存，以下按全价')}</div>}
           <GroupRow g={g} note={groupNote(g, next[i])} onOpen={onOpen} val={val} />
         </div>
       ))}
@@ -149,20 +156,20 @@ export function SentList({ v, onOpen, pct }: { v: SentView; onOpen: (it: SentIte
 
 export function SentItemPage({ it, presetName }: { it: SentItem; presetName: string }) {
   const w = it.wi;
-  const where = it.part === 'wi' && w ? `世界书「${w.book}」${w.place ? ` · 插在${w.place}` : ''}`
-    : it.part === 'preset' && presetName ? `预设「${presetName}」`
+  const where = it.part === 'wi' && w ? (w.place ? t('世界书「{book}」 · 插在{place}', { book: w.book, place: w.place }) : t('世界书「{book}」', { book: w.book }))
+    : it.part === 'preset' && presetName ? t('预设「{name}」', { name: presetName })
     : PART_NAME[it.part];
   const canEditPreset = it.part === 'preset' && presetName && presetName === currentPresetName();
   return (
     <div class="rbt-sent-item">
       <h3 class="rbt-sent-title">{it.part === 'chat' ? it.label : fullName(it)}<Tags tags={tagsOf([it])} /></h3>
       <p class="rbt-sec-note">{where} · {fmt(it.tokens)} Token</p>
-      {w && !w.constant && w.matchedKeys.length > 0 && <p class="rbt-sec-note">触发词：{w.matchedKeys.slice(0, 6).join('、')}</p>}
+      {w && !w.constant && w.matchedKeys.length > 0 && <p class="rbt-sec-note">{t('触发词：{keys}', { keys: w.matchedKeys.slice(0, 6).join(t('、')) })}</p>}
       <pre class="rbt-content">{it.text}</pre>
       {(w || canEditPreset) && (
         <div class="rbt-row rbt-sent-actions">
-          {w && <button type="button" class="rbt-btn rbt-btn-small" onClick={() => openWorldInST(w.book)}>编辑世界书 <i class="fa-solid fa-arrow-up-right-from-square" /></button>}
-          {canEditPreset && <button type="button" class="rbt-btn rbt-btn-small" onClick={() => openDrawer('preset')}>编辑预设 <i class="fa-solid fa-arrow-up-right-from-square" /></button>}
+          {w && <button type="button" class="rbt-btn rbt-btn-small" onClick={() => openWorldInST(w.book)}>{t('编辑世界书')} <i class="fa-solid fa-arrow-up-right-from-square" /></button>}
+          {canEditPreset && <button type="button" class="rbt-btn rbt-btn-small" onClick={() => openDrawer('preset')}>{t('编辑预设')} <i class="fa-solid fa-arrow-up-right-from-square" /></button>}
         </div>
       )}
     </div>

@@ -2,6 +2,7 @@
  * 每本世界书启用了几条、一共几条（角色档案里每本书下面写「28 / 30 条启用」）。
  * 第一次用到某本书时读一次；酒馆保存了某本书（在世界书面板里开关、改条目）就按存下的内容重算那本。
  */
+import { t } from '../i18n/i18n';
 import { signal } from '@preact/signals';
 import { ctx, type Any } from '../st/st';
 
@@ -28,5 +29,5 @@ export function entriesText(name: string): string | undefined {
   const c = counts.value[name];
   if (!c && !asked.has(name)) { asked.add(name); void load(name); }
   if (!c) return undefined;
-  return `${c.on} / ${c.total} 条启用`;
+  return t('{on} / {total} 条启用', { on: c.on, total: c.total });
 }

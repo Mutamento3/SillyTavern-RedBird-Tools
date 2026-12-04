@@ -563,6 +563,10 @@ html.rbt-look #openai_settings > div:first-child::before { content: '高级'; to
 html.rbt-look #range_block_openai > hr { visibility: hidden; height: 0; margin: var(--rbd-s-3) 0 0; }
 html.rbt-look #range_block_openai > hr + .range-block { position: relative; margin-top: calc(var(--rbd-s-4) + 14px); }
 html.rbt-look #range_block_openai > hr + .range-block::before { content: '生成参数'; top: -22px; }
+/* 英文版（i18n.ts 给 <html> 加 rbt-en） */
+html.rbt-look.rbt-en #range_block_openai::before { content: 'Context and response length'; }
+html.rbt-look.rbt-en #openai_settings > div:first-child::before { content: 'Advanced'; }
+html.rbt-look.rbt-en #range_block_openai > hr + .range-block::before { content: 'Sampling'; }
 
 /* 能展开的行：自成一张小卡片，标题和展开的内容在一起 */
 html.rbt-look :is(#range_block_openai, #openai_settings) .inline-drawer {

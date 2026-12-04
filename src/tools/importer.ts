@@ -3,6 +3,7 @@
  * 交给酒馆自己的导入功能（和在酒馆面板里点「导入」完全一样，酒馆的提示和确认都照常出现）。
  * 插件用 Git 链接安装，走酒馆自己的安装流程（会先弹酒馆的第三方插件提醒）。
  */
+import { t } from '../i18n/i18n';
 import { loaded, toast } from '../st/st';
 import { refreshEnv } from './env/env';
 import type { GlobalTab } from '../ui/views';
@@ -12,7 +13,7 @@ import { cardFromPng, looksLikeCardBook, summarizeCard, worldEntryCount, worldEn
 export type { ImportKind };
 
 export const KIND_LABEL: Record<ImportKind, string> = {
-  preset: '预设', world: '世界书', regex: '正则', character: '角色卡', theme: '美化', script: '酒馆助手脚本', unknown: '认不出的文件',
+  preset: t('预设'), world: t('世界书'), regex: t('正则'), character: t('角色卡'), theme: t('美化'), script: t('酒馆助手脚本'), unknown: t('认不出的文件'),
 };
 
 export const KIND_TAB: Partial<Record<ImportKind, GlobalTab>> = { preset: 'presets', world: 'worlds', regex: 'regex', theme: 'looks', script: 'scripts' };
@@ -43,7 +44,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Install a plugin from its Git link through ST's own installer. */
 export async function installPlugin(url: string): Promise<boolean> {
   const fn = loaded.extensions?.installExtension;
-  if (!fn) { toast('error', '插件没有安装。这个版本的酒馆不支持从这里装，请在「扩展 › 安装扩展程序」里装。', '安装插件'); return false; }
+  if (!fn) { toast('error', t('插件没有安装。这个版本的酒馆不支持从这里装，请在「扩展 › 安装扩展程序」里装。'), t('安装插件')); return false; }
   const ok = await fn(url.trim(), false);
   return ok !== false;
 }
@@ -107,7 +108,7 @@ export async function prepareImport(files: File[]): Promise<ImportItem[]> {
         const png = /.png$/i.test(file.name);
         const data = png ? cardFromPng(new Uint8Array(await file.arrayBuffer())) : /.json$/i.test(file.name) ? JSON.parse(await file.text()) : null;
         // 普通图片（没有角色卡数据）：酒馆一定导入失败，选文件时就说清楚
-        if (png && data === null) { it.kind = 'unknown'; it.note = '这张图片里没有角色卡，会跳过。'; }
+        if (png && data === null) { it.kind = 'unknown'; it.note = t('这张图片里没有角色卡，会跳过。'); }
         it.card = summarizeCard(data) ?? undefined;
         if (it.card) it.title = it.card.name;
       }
@@ -156,7 +157,7 @@ export function relate(items: ImportItem[]): ImportItem[] {
   for (const [name, group] of byName) {
     if (group.length < 2) continue;
     const keep = group.find((g) => /.png$/i.test(g.file.name)) ?? group[0];
-    for (const g of group) if (g !== keep) { g.skip = true; g.dupOf = keep.file.name; g.note = `这和「${keep.file.name}」是同一张卡（${name}）。导入 PNG 就够了，它带头像。`; }
+    for (const g of group) if (g !== keep) { g.skip = true; g.dupOf = keep.file.name; g.note = t('这和「{file}」是同一张卡（{name}）。导入 PNG 就够了，它带头像。', { file: keep.file.name, name }); }
   }
   const cards = items.filter((i) => i.kind === 'character' && !i.skip);
   if (cards.length !== 1 || !cards[0].card) return items;
@@ -166,10 +167,10 @@ export function relate(items: ImportItem[]): ImportItem[] {
       if (looksLikeCardBook(card, baseName(it.file), it.entries ?? 0, it.prints)) {
         it.skip = true;
         it.dupOf = card.name;
-        it.note = `这就是「${card.name}」自带的那本世界书，导入卡时会一起导入（卡里 ${card.bookEntries} 条，这个文件 ${it.entries ?? '?'} 条）。`;
+        it.note = t('这就是「{name}」自带的那本世界书，导入卡时会一起导入（卡里 {inCard} 条，这个文件 {inFile} 条）。', { name: card.name, inCard: card.bookEntries, inFile: it.entries ?? '?' });
       } else {
         it.toCard = true;
-        it.note = card.bookEntries ? '这张卡已经自带一本世界书，这本会作为附加世界书绑上。' : '';
+        it.note = card.bookEntries ? t('这张卡已经自带一本世界书，这本会作为附加世界书绑上。') : '';
       }
     }
     if (it.kind === 'preset') it.toCard = true;
@@ -258,7 +259,7 @@ export async function runImport(items: ImportItem[], hooks: {
 
   for (const it of items.filter((i) => i.kind === 'world')) {
     const before = new Set(hooks.worldNames());
-    try { await loaded.worldInfo?.importWorldInfo?.(it.file); } catch (e) { toast('error', `没能导入世界书「${it.file.name}」。这个文件可能坏了，或者不是酒馆的世界书。（${(e as Error).message}）`, '导入'); }
+    try { await loaded.worldInfo?.importWorldInfo?.(it.file); } catch (e) { toast('error', t('没能导入世界书「{file}」。这个文件可能坏了，或者不是酒馆的世界书。（{msg}）', { file: it.file.name, msg: (e as Error).message }), t('导入')); }
     const name = await waitForNew(hooks.worldNames, before, baseName(it.file), 3000);
     if (name && hasExtra(it)) hooks.saveSource('world', name, { author: it.author.trim(), links: linksOf(it), notes: it.notes.trim() });
     if (name && it.activate) await hooks.setWorldGlobal(name);
@@ -267,7 +268,7 @@ export async function runImport(items: ImportItem[], hooks: {
   }
   for (const it of items.filter((i) => i.kind === 'preset')) {
     const before = new Set(hooks.presetNames());
-    if (!feed('openai_preset_import_file', [it.file], 'input')) { toast('error', '预设没有导入。导入预设要先在「API 设置」里选 Chat Completion。', '导入'); break; }
+    if (!feed('openai_preset_import_file', [it.file], 'input')) { toast('error', t('预设没有导入。导入预设要先在「API 设置」里选 Chat Completion。'), t('导入')); break; }
     const name = await waitForNew(hooks.presetNames, before, baseName(it.file));
     if (name && hasExtra(it)) hooks.saveSource('preset', name, { author: it.author.trim(), links: linksOf(it), notes: it.notes.trim() });
     if (name && it.activate) await hooks.switchPreset(name);
@@ -278,8 +279,8 @@ export async function runImport(items: ImportItem[], hooks: {
     let name = '';
     try { name = String(JSON.parse(await it.file.text()).name ?? ''); } catch { /* unreadable */ }
     const has = () => !!name && [...document.querySelectorAll<HTMLOptionElement>('#themes option')].some((o) => o.value === name);
-    if (has()) { toast('warning', `美化「${name}」没有导入，因为已经有一个同名的。要更新的话，先在「用户设置 › 界面主题」里删掉旧的。`, '导入'); done.push({ item: it, name: null }); continue; }
-    if (!feed('ui_preset_import_file', [it.file], 'change')) { toast('error', `美化「${name || it.file.name}」没有导入。请切回原版界面，在「用户设置 › 界面主题」里导入。`, '导入'); break; }
+    if (has()) { toast('warning', t('美化「{name}」没有导入，因为已经有一个同名的。要更新的话，先在「用户设置 › 界面主题」里删掉旧的。', { name }), t('导入')); done.push({ item: it, name: null }); continue; }
+    if (!feed('ui_preset_import_file', [it.file], 'change')) { toast('error', t('美化「{name}」没有导入。请切回原版界面，在「用户设置 › 界面主题」里导入。', { name: name || it.file.name }), t('导入')); break; }
     const t0 = Date.now();
     while (!has() && Date.now() - t0 < 15000) await wait(300);
     if (has() && hasExtra(it)) hooks.saveSource('theme', name, { author: it.author.trim(), links: linksOf(it), notes: it.notes.trim() });
@@ -289,7 +290,7 @@ export async function runImport(items: ImportItem[], hooks: {
   }
   for (const it of items.filter((i) => i.kind === 'script')) {
     let name: string | null = null;
-    try { name = await hooks.importScript(JSON.parse(await it.file.text()), it.activate); } catch (e) { toast('error', `没能导入脚本「${it.file.name}」。这个文件可能坏了，或者不是酒馆助手的脚本。（${(e as Error).message}）`, '导入'); }
+    try { name = await hooks.importScript(JSON.parse(await it.file.text()), it.activate); } catch (e) { toast('error', t('没能导入脚本「{file}」。这个文件可能坏了，或者不是酒馆助手的脚本。（{msg}）', { file: it.file.name, msg: (e as Error).message }), t('导入')); }
     done.push({ item: it, name });
   }
   const rx = items.filter((i) => i.kind === 'regex');
@@ -305,7 +306,7 @@ export async function runImport(items: ImportItem[], hooks: {
       else feed('character_import_file', [it.file], 'change');
     });
     if (replacing) {
-      try { await replacing; } catch (e) { toast('error', `没能更新「${it.title}」。请刷新页面再试一次。（${(e as Error).message}）`, '导入'); done.push({ item: it, name: null, failed: true }); continue; }
+      try { await replacing; } catch (e) { toast('error', t('没能更新「{name}」。请刷新页面再试一次。（{msg}）', { name: it.title, msg: (e as Error).message }), t('导入')); done.push({ item: it, name: null, failed: true }); continue; }
     }
     const file = (reply as { file_name?: unknown } | undefined)?.file_name;
     // 酒馆说没导入成功：它已经提示过了，接着导下一个

@@ -9,6 +9,7 @@
  * 项的键：preset（预设名）/ model / w:书名（开 / 关）/ r:正则 id（开 / 关）。
  * 美化（cardLook.ts 自己换、自己换回）和人设（酒馆自己的「连接到角色」）不走这里。
  */
+import { t } from '../../i18n/i18n';
 import { APP_NAME, charaFileName, ctx, currentCharacter, loaded, reloadChatSafe, runSlash, saveSettings, settings, slashQuote, toast, type Any, type Baseline, type EnvProfile } from '../../st/st';
 import { markDeleted } from '../../st/store';
 import { migrateProfile, migrateWorlds, unnamedRegex, worldDefault, type WorldFacts } from '../../core/setup';
@@ -257,7 +258,7 @@ export async function setCardItem(avatar: string, cardName: string, key: string,
 /** 在角色档案里换模型没换成（多半是那个 API 还没填密钥）：要说出来，不然看着像换好了 */
 function warnIfModelMissed(m: ModelChoice | null | undefined): void {
   if (!m || sameModel(currentModel(), m)) return;
-  toast('warning', `没能换成 ${modelLabel(m)}。这个 API 可能还没填密钥。点这里打开「API 设置」。`, '模型', { onclick: () => openDrawer('api') });
+  toast('warning', t('没能换成 {model}。这个 API 可能还没填密钥。点这里打开「API 设置」。', { model: modelLabel(m) }), t('模型'), { onclick: () => openDrawer('api') });
 }
 
 /**
@@ -362,7 +363,7 @@ export function modelHolder(): 'card' | 'preset' | null {
 export async function setPresetModel(name: string, m: ModelChoice | null): Promise<boolean> {
   const ok = await writePresetModel(name, m);
   archiveVersion.value++;
-  if (!ok) { toast('error', `没能改「${name}」的预设专用模型。刷新页面后再试一次。`, APP_NAME); return false; }
+  if (!ok) { toast('error', t('没能改「{name}」的预设专用模型。刷新页面后再试一次。', { name }), APP_NAME); return false; }
   if (modelsApply() && name === currentPresetName() && modelHolder() !== 'card') {
     // 正在聊的卡用的就是这个预设专用模型时，原值收着：去掉了就换回原来的全局模型，换了就记成新的
     const b = baseline();

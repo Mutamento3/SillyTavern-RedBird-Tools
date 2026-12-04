@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { CATEGORY_META, CATEGORY_ORDER, type Category } from '../core/attribute';
 import { ctx } from '../st/st';
+import { t } from '../i18n/i18n';
 
 /** 一段字大约多少 Token：停止改动半秒后再算（用酒馆的分词器，和酒馆面板里显示的一样）。还没算出来是 null。 */
 export function useTokenCount(text: string): number | null {
@@ -49,7 +50,7 @@ export function StackBar({ totals, total }: { totals: Record<Category, number>; 
           key={c}
           class="rbt-stackbar-seg"
           style={{ width: `${(totals[c] / total) * 100}%`, background: CATEGORY_META[c].color }}
-          title={`${CATEGORY_META[c].label}：约 ${totals[c]} tokens（${((totals[c] / total) * 100).toFixed(1)}%）`}
+          title={t('{label}：约 {n} tokens（{pct}%）', { label: CATEGORY_META[c].label, n: totals[c], pct: ((totals[c] / total) * 100).toFixed(1) })}
         />
       ))}
     </div>

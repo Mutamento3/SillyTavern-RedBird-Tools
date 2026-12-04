@@ -17,17 +17,18 @@ import { checkPluginUpdates, deletePlugin, pluginStates, updatePlugins } from '.
 import { Popup, type Opt } from './setupParts';
 import { MoreMenu } from '../Menu';
 import type { ComponentChildren } from 'preact';
+import { quoteNames, t } from '../../i18n/i18n';
 
 const KIND_LABEL: Record<EnvItem['kind'], string> = {
-  worldbook: '世界书', regex: '正则', script: '脚本', extension: '插件', preset: '预设',
+  worldbook: t('世界书'), regex: t('正则'), script: t('脚本@@类型'), extension: t('插件@@类型'), preset: t('预设'),
 };
 
 /** Where to edit what a row shows: one regex → its editor; a group of regex → that list; scripts → 酒馆助手. */
 function editFor(item: EnvItem) {
-  if (item.kind === 'regex' && item.id.startsWith('rx:g:')) return <EditButton title="编辑这条正则" onClick={() => editRegex(item.id.slice(5))} />;
-  if (item.kind === 'regex' && item.id === 'rx:p') return <EditButton title="在正则面板里编辑预设的正则" onClick={() => openRegexManager('preset')} />;
-  if (item.kind === 'regex' && item.id === 'rx:c') return <EditButton title="在正则面板里编辑这张卡的正则" onClick={() => openRegexManager('scoped')} />;
-  if (item.kind === 'script') return <EditButton title="在酒馆助手里编辑脚本" onClick={openScriptManager} />;
+  if (item.kind === 'regex' && item.id.startsWith('rx:g:')) return <EditButton title={t('编辑这条正则')} onClick={() => editRegex(item.id.slice(5))} />;
+  if (item.kind === 'regex' && item.id === 'rx:p') return <EditButton title={t('在正则面板里编辑预设的正则')} onClick={() => openRegexManager('preset')} />;
+  if (item.kind === 'regex' && item.id === 'rx:c') return <EditButton title={t('在正则面板里编辑这张卡的正则')} onClick={() => openRegexManager('scoped')} />;
+  if (item.kind === 'script') return <EditButton title={t('在酒馆助手里编辑脚本')} onClick={openScriptManager} />;
   return null;
 }
 
@@ -59,7 +60,7 @@ export function ItemRow({ item, action, more }: { item: EnvItem; action?: Compon
       {item.toggle && (
         <span class="rbt-env-toggle">
           {busy && <small class="rbt-muted">…</small>}
-          <Toggle checked={item.enabled} onChange={onToggle} title="点击开 / 关" />
+          <Toggle checked={item.enabled} onChange={onToggle} title={t('点击开 / 关')} />
         </span>
       )}
       {more}
@@ -92,10 +93,10 @@ function SubItemRow({ sub }: { sub: EnvSubItem }) {
     <div class={`rbt-sub-item ${sub.enabled ? '' : 'off'}`}>
       <span class="rbt-sub-name">{sub.name}</span>
       {sub.detail && <small class="rbt-muted">{sub.detail}</small>}
-      <EditButton title="编辑这条正则" onClick={() => editRegex(sub.id)} />
+      <EditButton title={t('编辑这条正则')} onClick={() => editRegex(sub.id)} />
       <span class="rbt-env-toggle">
         {busy && <small class="rbt-muted">…</small>}
-        <Toggle checked={sub.enabled} onChange={onToggle} title="点击开 / 关这一条" />
+        <Toggle checked={sub.enabled} onChange={onToggle} title={t('点击开 / 关这一条')} />
       </span>
     </div>
   );
@@ -107,15 +108,15 @@ export function SubItemList({ items, groupOff }: { items: EnvSubItem[]; groupOff
   const shown = items.filter((s) => (!filter || s.name.includes(filter)) && (!onlyOn || s.enabled));
   return (
     <div class="rbt-sub-list">
-      {groupOff && <div class="rbt-hint">上面的总开关关着，所以下面这些都不会运行。</div>}
+      {groupOff && <div class="rbt-hint">{t('上面的总开关关着，所以下面这些都不会运行。')}</div>}
       {items.length > 10 && (
         <div class="rbt-sub-tools">
-          <input class="text_pole rbt-input" placeholder="搜索正则…" value={filter} onInput={(e) => setFilter((e.currentTarget as HTMLInputElement).value)} />
-          <label class="rbt-check-row rbt-check-inline"><CheckMark checked={onlyOn} onChange={setOnlyOn} /><span class="rbt-check-text"><span>只看开着的</span></span></label>
+          <input class="text_pole rbt-input" placeholder={t('搜索正则…')} value={filter} onInput={(e) => setFilter((e.currentTarget as HTMLInputElement).value)} />
+          <label class="rbt-check-row rbt-check-inline"><CheckMark checked={onlyOn} onChange={setOnlyOn} /><span class="rbt-check-text"><span>{t('只看开着的')}</span></span></label>
         </div>
       )}
       {shown.map((s) => <SubItemRow key={s.id} sub={s} />)}
-      {!shown.length && <small class="rbt-muted">没有符合的正则</small>}
+      {!shown.length && <small class="rbt-muted">{t('没有符合的正则')}</small>}
     </div>
   );
 }
@@ -128,14 +129,14 @@ function RegexMore({ id, name, busy, onMove }: { id: string; name: string; busy:
   const [open, setOpen] = useState(false);
   const pick = (to: RegexOwner & { kind: 'card' | 'preset' }) => { setOpen(false); onMove(id, to); };
   const options: Opt[] = open ? [
-    ...allCharacters().map((c) => ({ key: `card:${c.avatar}`, title: c.name, group: '角色卡', lead: thumbnailUrl(c.avatar), onPick: () => pick({ kind: 'card', key: c.avatar, label: c.name }) })),
-    ...presetNames().map((p) => ({ key: `preset:${p}`, title: p, group: '预设', onPick: () => pick({ kind: 'preset', key: p, label: p }) })),
+    ...allCharacters().map((c) => ({ key: `card:${c.avatar}`, title: c.name, group: t('角色卡@@分组'), lead: thumbnailUrl(c.avatar), onPick: () => pick({ kind: 'card', key: c.avatar, label: c.name }) })),
+    ...presetNames().map((p) => ({ key: `preset:${p}`, title: p, group: t('预设@@分组'), onPick: () => pick({ kind: 'preset', key: p, label: p }) })),
   ] : [];
   return (
-    <Popup title={`把「${name}」移到`} placeholder="搜角色卡或预设" open={open} onClose={() => setOpen(false)} options={options} cls="rbt-move">
+    <Popup title={t('把「{name}」移到', { name })} placeholder={t('搜角色卡或预设')} open={open} onClose={() => setOpen(false)} options={options} cls="rbt-move">
       <MoreMenu title={name} items={[
-        { icon: 'fa-pen', text: '编辑', onClick: () => editRegex(id) },
-        ...(busy ? [] : [{ icon: 'fa-arrow-right-to-bracket', text: '移到角色卡或预设…', onClick: () => setOpen(true) }]),
+        { icon: 'fa-pen', text: t('编辑'), onClick: () => editRegex(id) },
+        ...(busy ? [] : [{ icon: 'fa-arrow-right-to-bracket', text: t('移到角色卡或预设…'), onClick: () => setOpen(true) }]),
       ]} />
     </Popup>
   );
@@ -159,30 +160,31 @@ export function GlobalRegexList({ items, footer }: { items: EnvItem[]; footer?: 
   const del = async () => {
     const list = scripts.filter((r) => picked.includes(r.id));
     if (!list.length) return;
-    const shown = list.length <= 6 ? list.map((r) => `「${r.scriptName}」`).join('') : `${list.slice(0, 6).map((r) => `「${r.scriptName}」`).join('')} 等 ${list.length} 条`;
-    if (!(await confirmText(`删除 ${list.length} 条全局正则？`, `${shown}　删除前自动备份。删除后 15 秒内可撤销。`, '删除'))) return;
+    const names = list.map((r) => r.scriptName);
+    const shown = names.length <= 6 ? quoteNames(names) : t('{names} 等 {n} 条@@列表', { names: quoteNames(names.slice(0, 6)), n: names.length, more: names.length - 6 });
+    if (!(await confirmText(t('删除 {n} 条全局正则？', { n: list.length }), t('{list}　删除前自动备份。删除后 15 秒内可撤销。', { list: shown }), t('删除')))) return;
     setBusy(true);
     try { if (await trash('regex', list.map((r) => r.id))) setPicked([]); } finally { setBusy(false); }
   };
   const actions = org.on ? (
     <>
-      <button type="button" class="rbt-linkbtn" disabled={!scripts.length} onClick={() => setPicked(allOn ? [] : scripts.map((r) => r.id))}>{allOn ? '取消全选' : '全选'}</button>
-      <button type="button" class="rbt-btn rbt-btn-small rbt-btn-primary" onClick={done}>完成</button>
+      <button type="button" class="rbt-linkbtn" disabled={!scripts.length} onClick={() => setPicked(allOn ? [] : scripts.map((r) => r.id))}>{allOn ? t('取消全选') : t('全选')}</button>
+      <button type="button" class="rbt-btn rbt-btn-small rbt-btn-primary" onClick={done}>{t('完成')}</button>
     </>
-  ) : scripts.length ? <button type="button" class="rbt-btn rbt-btn-small" onClick={org.start}>管理</button> : undefined;
+  ) : scripts.length ? <button type="button" class="rbt-btn rbt-btn-small" onClick={org.start}>{t('管理')}</button> : undefined;
   return (
-    <Section title="全局正则" hint={org.on ? undefined : '对所有卡生效'} actions={actions}>
+    <Section title={t('全局正则')} hint={org.on ? undefined : t('对所有卡生效')} actions={actions}>
       <div ref={org.ref} class="rbt-folder-list">
         {org.on ? scripts.map((r) => (
           <label key={r.id} class={`rbt-pickrow ${picked.includes(r.id) ? 'on' : ''}`}>
             <input type="checkbox" checked={picked.includes(r.id)} onChange={() => setPicked((cur) => (cur.includes(r.id) ? cur.filter((x) => x !== r.id) : [...cur, r.id]))} />
-            <span class="rbt-navrow-main"><span class="rbt-navrow-title">{r.scriptName || '(未命名正则)'}</span><span class="rbt-navrow-sub">{r.disabled ? '关着' : '开着'}</span></span>
+            <span class="rbt-navrow-main"><span class="rbt-navrow-title">{r.scriptName || t('(未命名正则)')}</span><span class="rbt-navrow-sub">{r.disabled ? t('关着') : t('开着')}</span></span>
           </label>
         )) : scripts.map((r) => {
           const live = byId.get(`rx:g:${r.id ?? r.scriptName}`);
           // 显示、修改真正的全局：正在聊的卡单独停用 / 启用的，按进卡前的算，改了等离开这张卡再换上
           const item = live && { ...live, enabled: !!globalValue(`r:${r.id}`), toggle: (on: boolean) => setGlobal(`r:${r.id}`, on) };
-          const name = r.scriptName || '(未命名正则)';
+          const name = r.scriptName || t('(未命名正则)');
           const more = <RegexMore id={String(r.id)} name={name} busy={moving} onMove={(id, to) => { void move([{ id, to }]); }} />;
           return (
             <div key={r.id} class="rbt-owner-row">
@@ -190,12 +192,12 @@ export function GlobalRegexList({ items, footer }: { items: EnvItem[]; footer?: 
             </div>
           );
         })}
-        {!scripts.length && <small class="rbt-muted">没有全局正则。</small>}
+        {!scripts.length && <small class="rbt-muted">{t('没有全局正则。')}</small>}
       </div>
       {org.on ? (
-        <div class="rbt-selbar" role="toolbar" aria-label="对选中的正则">
-          <span class="rbt-org-count">已选 {picked.length} 条</span>
-          <button type="button" class="rbt-btn rbt-btn-small rbt-btn-danger rbt-push" disabled={!picked.length || busy} onClick={del}>{busy ? '正在删除…' : `删除${picked.length ? ` ${picked.length} 条` : ''}`}</button>
+        <div class="rbt-selbar" role="toolbar" aria-label={t('对选中的正则')}>
+          <span class="rbt-org-count">{t('已选 {n} 条', { n: picked.length })}</span>
+          <button type="button" class="rbt-btn rbt-btn-small rbt-btn-danger rbt-push" disabled={!picked.length || busy} onClick={del}>{busy ? t('正在删除…') : picked.length ? t('删除 {n} 条', { n: picked.length }) : t('删除')}</button>
         </div>
       ) : footer}
     </Section>
@@ -260,9 +262,9 @@ export function GlobalWorldList() {
   const run = async (f: () => Promise<unknown>) => { setBusy(true); try { await f(); } finally { setBusy(false); refreshEnv(); } };
   const keep = (w: string, owner: string) => run(async () => {
     const undo = await keepForOwner(w);
-    toast('success', `「${w}」不再是全局的，只在「${owner}」里启用。点这里撤销。`, APP_NAME, { onclick: () => { void run(undo); }, timeOut: 8000 });
+    toast('success', t('「{w}」不再是全局的，只在「{owner}」里启用。点这里撤销。', { w, owner }), APP_NAME, { onclick: () => { void run(undo); }, timeOut: 8000 });
   });
-  if (!books.length) return <small class="rbt-muted">暂无全局世界书。</small>;
+  if (!books.length) return <small class="rbt-muted">{t('暂无全局世界书。')}</small>;
   return (
     <>
       {books.map((w) => {
@@ -270,9 +272,9 @@ export function GlobalWorldList() {
         return (
           <div key={w} class="rbt-env-item">
             <span class="rbt-env-name">{w}</span>
-            {owner && <small class="rbt-muted">角色卡「{owner}」的书</small>}
-            {owner && <button type="button" class="rbt-btn rbt-btn-small" disabled={busy} onClick={() => { void keep(w, owner); }}>只给「{owner}」用</button>}
-            <span class="rbt-env-toggle"><Toggle checked onChange={(on) => { void run(() => setGlobal(`w:${w}`, on)); }} title="点击开 / 关" /></span>
+            {owner && <small class="rbt-muted">{t('角色卡「{owner}」的书', { owner })}</small>}
+            {owner && <button type="button" class="rbt-btn rbt-btn-small" disabled={busy} onClick={() => { void keep(w, owner); }}>{t('只给「{owner}」用', { owner })}</button>}
+            <span class="rbt-env-toggle"><Toggle checked onChange={(on) => { void run(() => setGlobal(`w:${w}`, on)); }} title={t('点击开 / 关')} /></span>
           </div>
         );
       })}
@@ -294,10 +296,10 @@ export function AddGlobalWorld() {
     setBusy(true);
     try { await setGlobal(`w:${name}`, true); } finally { setBusy(false); refreshEnv(); }
   };
-  const options: Opt[] = open ? names.map((w) => ({ key: w, title: w, sub: scopes.character.has(w) ? '已关联当前角色卡' : undefined, onPick: () => { void add(w); } })) : [];
+  const options: Opt[] = open ? names.map((w) => ({ key: w, title: w, sub: scopes.character.has(w) ? t('已关联当前角色卡') : undefined, onPick: () => { void add(w); } })) : [];
   return (
-    <Popup title="添加全局世界书" placeholder="搜世界书" open={open} onClose={() => setOpen(false)} options={options} cls="rbt-move">
-      <button type="button" class="rbt-btn rbt-btn-small" disabled={busy} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}><i class="fa-solid fa-plus" /> 添加全局世界书</button>
+    <Popup title={t('添加全局世界书')} placeholder={t('搜世界书')} open={open} onClose={() => setOpen(false)} options={options} cls="rbt-move">
+      <button type="button" class="rbt-btn rbt-btn-small" disabled={busy} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}><i class="fa-solid fa-plus" /> {t('添加全局世界书')}</button>
     </Popup>
   );
 }
@@ -322,9 +324,9 @@ export function PresetPicker() {
         {!names.includes(global) && <option value={global}>{global}</option>}
         {names.map((n) => <option key={n} value={n}>{n}</option>)}
       </select>
-      <button class="rbt-btn" onClick={() => openDrawer('preset')}>编辑预设</button>
+      <button class="rbt-btn" onClick={() => openDrawer('preset')}>{t('编辑预设')}</button>
     </div>
-    {held && cur !== global && <small class="rbt-muted">「{held}」用自己的「{cur}」。在这里换的全局预设，离开这张卡后生效。</small>}
+    {held && cur !== global && <small class="rbt-muted">{t('「{held}」用自己的「{cur}」。在这里换的全局预设，离开这张卡后生效。', { held, cur })}</small>}
     </>
   );
 }
@@ -375,8 +377,8 @@ export function PluginList() {
     <>
       {fresh.length > 1 && (
         <div class="rbt-row-between rbt-plugin-news">
-          <span>{fresh.length} 个插件有新版本</span>
-          <button type="button" class="rbt-btn rbt-btn-small" onClick={() => { void updatePlugins(fresh); }}>全部更新</button>
+          <span>{t('{n} 个插件有新版本', { n: fresh.length })}</span>
+          <button type="button" class="rbt-btn rbt-btn-small" onClick={() => { void updatePlugins(fresh); }}>{t('全部更新')}</button>
         </div>
       )}
       {list.map((e) => {
@@ -390,22 +392,22 @@ export function PluginList() {
           <div key={e.id} class="rbt-plugin">
           <div class={`rbt-env-item rbt-plugin-row ${on ? '' : 'off'}`}>
             <span class="rbt-env-toggle rbt-plugin-toggle">
-              <Toggle checked={on} onChange={(v) => setWant({ ...want, [e.id]: v })} title={`启用或停用「${e.name}」`} />
+              <Toggle checked={on} onChange={(v) => setWant({ ...want, [e.id]: v })} title={t('启用或停用「{name}」', { name: e.name })} />
             </span>
-            <button type="button" class="rbt-env-main rbt-plugin-name" aria-expanded={notesFor === e.id} title="查看我的备注" onClick={() => setNotesFor(notesFor === e.id ? null : e.id)}>
+            <button type="button" class="rbt-env-main rbt-plugin-name" aria-expanded={notesFor === e.id} title={t('查看我的备注')} onClick={() => setNotesFor(notesFor === e.id ? null : e.id)}>
               <span class="rbt-env-name">{e.name}{src.author && <small class="rbt-plugin-by"> by {src.author}</small>}</span>
               {note && <small class="rbt-muted rbt-plugin-note">{note}</small>}
             </button>
-            {((e.id in want && want[e.id] !== e.enabled) || st === 'updated') && <Chip color="#f0a43a">刷新后生效</Chip>}
+            {((e.id in want && want[e.id] !== e.enabled) || st === 'updated') && <Chip color="#f0a43a">{t('刷新后生效')}</Chip>}
             {(st === 'new' || st === 'updating') && (
-              <button type="button" class="rbt-btn rbt-btn-small rbt-plugin-up" disabled={st === 'updating'} onClick={() => { void updatePlugins([e]); }}>{st === 'updating' ? '正在更新…' : '更新'}</button>
+              <button type="button" class="rbt-btn rbt-btn-small rbt-plugin-up" disabled={st === 'updating'} onClick={() => { void updatePlugins([e]); }}>{st === 'updating' ? t('正在更新…') : t('更新')}</button>
             )}
             {openSettings && (
-              <button type="button" class="rbt-btn rbt-btn-small rbt-plugin-set" title={`打开「${e.name}」的设置`} onClick={openSettings}>设置 <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" /></button>
+              <button type="button" class="rbt-btn rbt-btn-small rbt-plugin-set" title={t('打开「{name}」的设置', { name: e.name })} onClick={openSettings}>{t('设置')} <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" /></button>
             )}
             <MoreMenu title={e.name} items={[
-              { icon: 'fa-pen', text: '我的备注', onClick: () => setNotesFor(notesFor === e.id ? null : e.id) },
-              { icon: 'fa-trash-can', text: '删除插件', danger: true, onClick: () => { void deletePlugin(e.id, e.name); } },
+              { icon: 'fa-pen', text: t('我的备注'), onClick: () => setNotesFor(notesFor === e.id ? null : e.id) },
+              { icon: 'fa-trash-can', text: t('删除插件'), danger: true, onClick: () => { void deletePlugin(e.id, e.name); } },
             ]} />
           </div>
           {notesFor === e.id && <div class="rbt-plugin-more"><NotesSection sub kind="plugin" id={e.id} /></div>}
@@ -414,11 +416,11 @@ export function PluginList() {
       })}
       {/* 钉在底部：列表长时翻到哪都看得到；加到桌面的网页没有浏览器的刷新按钮，只能点这里 */}
       {(changed.length > 0 || updated.length > 0) && (
-        <div class="rbt-selbar" role="toolbar" aria-label="刷新页面">
-          <span class="rbt-selbar-text">{changed.length ? `改了 ${changed.length} 个插件的开关，刷新页面后生效。` : `${updated.length} 个插件已更新，刷新页面后生效。`}</span>
+        <div class="rbt-selbar" role="toolbar" aria-label={t('刷新页面')}>
+          <span class="rbt-selbar-text">{changed.length ? t('改了 {n} 个插件的开关，刷新页面后生效。', { n: changed.length }) : t('{n} 个插件已更新，刷新页面后生效。', { n: updated.length })}</span>
           <span class="rbt-selbar-btns">
-            {changed.length > 0 && <button type="button" class="rbt-btn rbt-btn-small" disabled={busy} onClick={() => setWant({})}>撤销</button>}
-            <button type="button" class="rbt-btn rbt-btn-small rbt-btn-primary" disabled={busy} onClick={changed.length ? apply : () => location.reload()}>{changed.length ? '保存并刷新' : '刷新页面'}</button>
+            {changed.length > 0 && <button type="button" class="rbt-btn rbt-btn-small" disabled={busy} onClick={() => setWant({})}>{t('撤销')}</button>}
+            <button type="button" class="rbt-btn rbt-btn-small rbt-btn-primary" disabled={busy} onClick={changed.length ? apply : () => location.reload()}>{changed.length ? t('保存并刷新') : t('刷新页面')}</button>
           </span>
         </div>
       )}

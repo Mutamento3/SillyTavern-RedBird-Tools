@@ -3,6 +3,7 @@
  * 左栏只放最近的聊天；挑角色、新建 / 导入都在这里。
  */
 import { sharpImage, sharpNow } from './sharpImg';
+import { t } from '../i18n/i18n';
 import { matchSearch } from '../core/text';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { openImport } from '../ui/ImportDialog';
@@ -139,12 +140,12 @@ function NewMenu() {
   return (
     <div class="rbt-home-new" ref={ref}>
       <button type="button" class={'rbt-home-btn' + (open ? ' active' : '')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <i class="fa-solid fa-plus" /> 新建 <i class="fa-solid fa-chevron-down rbt-home-new-chev" />
+        <i class="fa-solid fa-plus" /> {t('新建')} <i class="fa-solid fa-chevron-down rbt-home-new-chev" />
       </button>
       {open && (
-        <Menu title="新建" cls="rbt-home-newmenu" menuRef={menuRef} onClose={() => setOpen(false)}>
-          <button type="button" role="menuitem" onClick={run(createCharacter)}><i class="fa-solid fa-user-plus fa-fw" /> 新建角色</button>
-          <button type="button" role="menuitem" onClick={run(createGroup)}><i class="fa-solid fa-users fa-fw" /> 新建群组</button>
+        <Menu title={t('新建')} cls="rbt-home-newmenu" menuRef={menuRef} onClose={() => setOpen(false)}>
+          <button type="button" role="menuitem" onClick={run(createCharacter)}><i class="fa-solid fa-user-plus fa-fw" /> {t('新建角色')}</button>
+          <button type="button" role="menuitem" onClick={run(createGroup)}><i class="fa-solid fa-users fa-fw" /> {t('新建群组')}</button>
         </Menu>
       )}
     </div>
@@ -164,13 +165,13 @@ function CardMenu({ it, onClose }: { it: CharItem; onClose: () => void }) {
   const run = (fn: () => unknown) => () => { onClose(); void fn(); };
   return (
     <Menu title={it.name} cls="rbt-hcard-menu" menuRef={ref} onClose={onClose}>
-      <button type="button" role="menuitem" onClick={run(() => toggleFavorite(it))}><i class="fa-solid fa-thumbtack fa-fw" /> {it.fav ? '取消置顶' : '置顶'}</button>
-      <button type="button" role="menuitem" onClick={run(() => editCharacter(it))}><i class="fa-solid fa-address-card fa-fw" /> 编辑角色</button>
-      <button type="button" role="menuitem" onClick={run(() => openSaves(it))}><i class="fa-solid fa-clock-rotate-left fa-fw" /> 所有存档</button>
-      <button type="button" role="menuitem" onClick={run(() => exportCharacters([it], 'png'))}><i class="fa-solid fa-file-image fa-fw" /> 导出 PNG</button>
-      <button type="button" role="menuitem" onClick={run(() => exportCharacters([it], 'json'))}><i class="fa-solid fa-file-code fa-fw" /> 导出 JSON</button>
-      <button type="button" role="menuitem" onClick={run(() => duplicateCharacter(it))}><i class="fa-solid fa-clone fa-fw" /> 复制一份</button>
-      <button type="button" role="menuitem" class="danger" onClick={run(() => deleteCharacters([it]))}><i class="fa-solid fa-trash-can fa-fw" /> 删除…</button>
+      <button type="button" role="menuitem" onClick={run(() => toggleFavorite(it))}><i class="fa-solid fa-thumbtack fa-fw" /> {it.fav ? t('取消置顶') : t('置顶')}</button>
+      <button type="button" role="menuitem" onClick={run(() => editCharacter(it))}><i class="fa-solid fa-address-card fa-fw" /> {t('编辑角色')}</button>
+      <button type="button" role="menuitem" onClick={run(() => openSaves(it))}><i class="fa-solid fa-clock-rotate-left fa-fw" /> {t('所有存档')}</button>
+      <button type="button" role="menuitem" onClick={run(() => exportCharacters([it], 'png'))}><i class="fa-solid fa-file-image fa-fw" /> {t('导出 PNG')}</button>
+      <button type="button" role="menuitem" onClick={run(() => exportCharacters([it], 'json'))}><i class="fa-solid fa-file-code fa-fw" /> {t('导出 JSON')}</button>
+      <button type="button" role="menuitem" onClick={run(() => duplicateCharacter(it))}><i class="fa-solid fa-clone fa-fw" /> {t('复制一份')}</button>
+      <button type="button" role="menuitem" class="danger" onClick={run(() => deleteCharacters([it]))}><i class="fa-solid fa-trash-can fa-fw" /> {t('删除…')}</button>
     </Menu>
   );
 }
@@ -191,7 +192,7 @@ function Card({ it, managing, selected, onSelect }: { it: CharItem; managing?: b
     <article class={cls} style={tint ? { '--tint': tint } : undefined}>
       <button
         type="button" class="rbt-hcard-hit"
-        title={managing ? (selectable ? (selected ? '取消选择' : '选择') : '群组不能在这里管理') : `和「${it.name}」聊天`}
+        title={managing ? (selectable ? (selected ? t('取消选择') : t('选择')) : t('群组不能在这里管理')) : t('和「{name}」聊天', { name: it.name })}
         aria-pressed={managing ? !!selected : undefined}
         onClick={() => { if (managing) { if (selectable) onSelect?.(it); } else void openCharacter(it); }}
       >
@@ -202,9 +203,9 @@ function Card({ it, managing, selected, onSelect }: { it: CharItem; managing?: b
         <span class="rbt-hcard-text">
           {/* 提醒放在名字上面：和右上角的「⋯」不在一行，手机上窄卡片也写得下 */}
           {it.problems.length > 0
-            ? <span class="rbt-hcard-pill warn" title={it.problems.join('、')}><i /><span class="rbt-hcard-pill-text">{it.problems.length > 1 ? `${it.problems.length} 个问题` : it.problems[0]}</span></span>
-            : it.kind === 'group' && <span class="rbt-hcard-pill"><i class="fa-solid fa-users" /> 群组</span>}
-          <span class="rbt-hcard-name">{it.fav && <i class="fa-solid fa-thumbtack rbt-hcard-namefav" aria-label="已置顶" />}{it.name}{it.aux && <small class="rbt-hcard-aux">{it.aux}</small>}</span>
+            ? <span class="rbt-hcard-pill warn" title={it.problems.join(t('、'))}><i /><span class="rbt-hcard-pill-text">{it.problems.length > 1 ? t('{n} 个问题', { n: it.problems.length }) : it.problems[0]}</span></span>
+            : it.kind === 'group' && <span class="rbt-hcard-pill"><i class="fa-solid fa-users" /> {t('群组')}</span>}
+          <span class="rbt-hcard-name">{it.fav && <i class="fa-solid fa-thumbtack rbt-hcard-namefav" aria-label={t('已置顶')} />}{it.name}{it.aux && <small class="rbt-hcard-aux">{it.aux}</small>}</span>
           {/* 聊天时间只在列表里显示：大图按最近聊过排，左栏也按时间排，不用再写一遍 */}
           <span class={'rbt-hcard-meta' + (it.kind === 'group' ? '' : ' time')}>{it.kind === 'group' ? it.note : lastChatText(it.lastChat)}</span>
           {/* 有同名的卡时，大图里写添加日期，好分清是哪一份（版本号常常一样或没写） */}
@@ -224,11 +225,11 @@ function Card({ it, managing, selected, onSelect }: { it: CharItem; managing?: b
       ) : (
         <span class="rbt-hcard-acts">
           {/* 群组没有「⋯」菜单，直接放「编辑」 */}
-          {it.kind === 'group' && <button type="button" class="rbt-hcard-act rbt-hcard-act-edit" title="编辑群组" onClick={() => { void editCharacter(it); }}>
+          {it.kind === 'group' && <button type="button" class="rbt-hcard-act rbt-hcard-act-edit" title={t('编辑群组')} onClick={() => { void editCharacter(it); }}>
             <i class="fa-solid fa-pen" />
           </button>}
           {it.kind === 'character' && (
-            <button type="button" class="rbt-hcard-act rbt-hcard-act-more" title="置顶、编辑、所有存档、导出、复制、删除" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+            <button type="button" class="rbt-hcard-act rbt-hcard-act-more" title={t('置顶、编辑、所有存档、导出、复制、删除')} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
               <i class="fa-solid fa-ellipsis" />
             </button>
           )}
@@ -258,10 +259,10 @@ function TagMenu({ picked, onClose }: { picked: CharItem[]; onClose: () => void 
     if (id) { await setTagOn(picked, id, true); setName(''); }
   };
   return (
-    <Menu title={`给 ${picked.length} 张卡加减标签`} cls="rbt-tag-menu" menuRef={ref} onClose={onClose} closeLabel="完成">
+    <Menu title={t('给 {n} 张卡加减标签', { n: picked.length })} cls="rbt-tag-menu" menuRef={ref} onClose={onClose} closeLabel={t('完成')}>
       <div class="rbt-tag-new">
-        <input class="text_pole rbt-input" placeholder="新标签" value={name} onInput={(e) => setName((e.currentTarget as HTMLInputElement).value)} onKeyDown={(e) => { if (e.key === 'Enter') void add(); }} />
-        <button type="button" class="rbt-btn rbt-btn-small" disabled={!name.trim()} onClick={() => { void add(); }}>添加</button>
+        <input class="text_pole rbt-input" placeholder={t('新标签')} value={name} onInput={(e) => setName((e.currentTarget as HTMLInputElement).value)} onKeyDown={(e) => { if (e.key === 'Enter') void add(); }} />
+        <button type="button" class="rbt-btn rbt-btn-small" disabled={!name.trim()} onClick={() => { void add(); }}>{t('添加')}</button>
       </div>
       <div class="rbt-tag-list">
         {all.map((t) => {
@@ -273,7 +274,7 @@ function TagMenu({ picked, onClose }: { picked: CharItem[]; onClose: () => void 
             </button>
           );
         })}
-        {!all.length && <small class="rbt-muted">还没有标签，在上面输入一个。</small>}
+        {!all.length && <small class="rbt-muted">{t('还没有标签，在上面输入一个。')}</small>}
       </div>
     </Menu>
   );
@@ -286,27 +287,27 @@ function ManageBar({ picked, total, onAll, onDone }: { picked: CharItem[]; total
   const exportAll = () => exportCharacters(picked, 'png');
   const [tagsOpen, setTagsOpen] = useState(false);
   return (
-    <div class="rbt-manage-bar" role="toolbar" aria-label="批量管理">
-      <span class="rbt-manage-count">{n ? `已选 ${n} 张` : '点卡片来选择'}</span>
-      <button type="button" class="rbt-home-btn" onClick={onAll}>{n === total && total > 0 ? '全不选' : '全选'}</button>
+    <div class="rbt-manage-bar" role="toolbar" aria-label={t('批量管理')}>
+      <span class="rbt-manage-count">{n ? t('已选 {n} 张', { n }) : t('点卡片来选择')}</span>
+      <button type="button" class="rbt-home-btn" onClick={onAll}>{n === total && total > 0 ? t('全不选') : t('全选')}</button>
       <span class="rbt-manage-gap" />
       <button type="button" class="rbt-home-btn" disabled={!n} onClick={() => { void setFavorite(picked, !allFav); }}>
-        <i class="fa-solid fa-thumbtack" /> {allFav ? '取消置顶' : '置顶'}
+        <i class="fa-solid fa-thumbtack" /> {allFav ? t('取消置顶') : t('置顶')}
       </button>
       <span class="rbt-tag-anchor">
-        <button type="button" class="rbt-home-btn rbt-tag-btn" disabled={!n} aria-expanded={tagsOpen} onClick={() => setTagsOpen(!tagsOpen)}><i class="fa-solid fa-tags" /> 标签</button>
+        <button type="button" class="rbt-home-btn rbt-tag-btn" disabled={!n} aria-expanded={tagsOpen} onClick={() => setTagsOpen(!tagsOpen)}><i class="fa-solid fa-tags" /> {t('标签')}</button>
         {tagsOpen && n > 0 && <TagMenu picked={picked} onClose={() => setTagsOpen(false)} />}
       </span>
-      <button type="button" class="rbt-home-btn" disabled={!n} onClick={() => { void exportAll(); }}><i class="fa-solid fa-download" /> 导出</button>
-      <button type="button" class="rbt-home-btn danger" disabled={!n} onClick={() => { void deleteCharacters(picked).then((ok) => { if (ok) onDone(); }); }}><i class="fa-solid fa-trash-can" /> 删除…</button>
-      <button type="button" class="rbt-home-btn primary" onClick={onDone}>完成</button>
+      <button type="button" class="rbt-home-btn" disabled={!n} onClick={() => { void exportAll(); }}><i class="fa-solid fa-download" /> {t('导出')}</button>
+      <button type="button" class="rbt-home-btn danger" disabled={!n} onClick={() => { void deleteCharacters(picked).then((ok) => { if (ok) onDone(); }); }}><i class="fa-solid fa-trash-can" /> {t('删除…')}</button>
+      <button type="button" class="rbt-home-btn primary" onClick={onDone}>{t('完成')}</button>
     </div>
   );
 }
 
 type Filter = 'all' | 'fav' | 'problem' | 'group' | `tag:${string}`;
 
-const SORT_TEXT: Record<CharSort, string> = { recent: '最近聊过', chats: '聊得最多', name: '名称', added: '最近添加' };
+const SORT_TEXT: Record<CharSort, string> = { recent: t('最近聊过'), chats: t('聊得最多'), name: t('名称'), added: t('最近添加') };
 
 /**
  * 筛选、排序：一个按钮，点开是工具箱自己的选择菜单（电脑上在按钮下面，手机上从底部弹出）。
@@ -317,7 +318,7 @@ export function IconPicker({ icon, label, title, name, value, options, onChange,
   return (
     <Popup title={name} placeholder={placeholder} open={open} onClose={() => setOpen(false)} cls="rbt-home-pop"
       options={options.map((o) => ({ key: o.value || '-', title: o.text, group: o.group, selected: o.value === value, onPick: () => { setOpen(false); onChange(o.value); } }))}>
-      <button type="button" class={'rbt-home-select rbt-home-picker' + (active ? ' active' : '')} title={title} aria-label={`${name}：${label}`} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" class={'rbt-home-select rbt-home-picker' + (active ? ' active' : '')} title={title} aria-label={t('{name}：{value}', { name, value: label })} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
         {/* 有卡出问题时，「筛选」前面一个琥珀色小点，和卡片上的提醒同色 */}
         {dot && <span class="rbt-home-dot" aria-hidden="true" />}
         <i class={`fa-solid ${icon} fa-fw`} aria-hidden="true" />
@@ -358,8 +359,8 @@ export function HomeGallery() {
   const nFav = all.filter((x) => x.fav).length;
   const nProblem = all.filter((x) => x.problems.length).length;
   const nGroup = all.filter((x) => x.kind === 'group').length;
-  const filterText = filter === 'all' ? '筛选' : filter === 'problem' ? '有问题' : filter === 'fav' ? '置顶' : filter === 'group' ? '群组'
-    : (tags.find((t) => 'tag:' + t.tag.id === filter)?.tag.name ?? '筛选');
+  const filterText = filter === 'all' ? t('筛选') : filter === 'problem' ? t('有问题') : filter === 'fav' ? t('置顶@@状态') : filter === 'group' ? t('群组')
+    : (tags.find((x) => 'tag:' + x.tag.id === filter)?.tag.name ?? t('筛选'));
   // 管理模式：只能选角色（群组不在这里管）；选中的里面被删掉 / 筛掉的不算
   const selectable = shown.filter((x) => x.kind === 'character');
   const pickedItems = selectable.filter((x) => picked.has(x.key));
@@ -375,60 +376,60 @@ export function HomeGallery() {
   const phone = compact.value;
   const tools = (
           <div class="rbt-home-tools">
-            <IconPicker icon="fa-filter" name="筛选" label={filterText} title="只看有问题的、置顶的、群组，或带某个标签的角色" active={filter !== 'all'} dot={nProblem > 0 && filter !== 'problem'}
-              placeholder="搜标签名字" value={filter} onChange={(v) => setFilter(v as Filter)}
+            <IconPicker icon="fa-filter" name={t('筛选')} label={filterText} title={t('只看有问题的、置顶的、群组，或带某个标签的角色')} active={filter !== 'all'} dot={nProblem > 0 && filter !== 'problem'}
+              placeholder={t('搜标签名字')} value={filter} onChange={(v) => setFilter(v as Filter)}
               options={[
-                { value: 'all', text: `全部（${all.length}）` },
-                ...(nProblem > 0 ? [{ value: 'problem', text: `有问题（${nProblem}）` }] : []),
-                ...(nFav > 0 ? [{ value: 'fav', text: `置顶（${nFav}）` }] : []),
-                ...(nGroup > 0 ? [{ value: 'group', text: `群组（${nGroup}）` }] : []),
-                ...tags.map(({ tag, count }) => ({ value: 'tag:' + tag.id, text: `${tag.name}（${count}）`, group: '标签' })),
+                { value: 'all', text: t('全部（{n}）', { n: all.length }) },
+                ...(nProblem > 0 ? [{ value: 'problem', text: t('有问题（{n}）', { n: nProblem }) }] : []),
+                ...(nFav > 0 ? [{ value: 'fav', text: t('置顶（{n}）', { n: nFav }) }] : []),
+                ...(nGroup > 0 ? [{ value: 'group', text: t('群组（{n}）', { n: nGroup }) }] : []),
+                ...tags.map(({ tag, count }) => ({ value: 'tag:' + tag.id, text: t('{name}（{n}）', { name: tag.name, n: count }), group: t('标签') })),
               ]} />
-            <IconPicker icon="fa-arrow-down-wide-short" name="排序" label={`排序：${SORT_TEXT[sort]}`} title="排序方式" value={sort} onChange={(v) => setSort(v as CharSort)}
+            <IconPicker icon="fa-arrow-down-wide-short" name={t('排序')} label={t('排序：{by}', { by: SORT_TEXT[sort] })} title={t('排序方式')} value={sort} onChange={(v) => setSort(v as CharSort)}
               options={(Object.keys(SORT_TEXT) as CharSort[]).map((k) => ({ value: k, text: SORT_TEXT[k] }))} />
-            <button type="button" class={'rbt-home-select rbt-home-manage' + (managing ? ' active' : '')} title="多选：批量置顶、加减标签、导出、删除" onClick={() => (managing ? stopManaging() : setManaging(true))}>
-              <i class="fa-solid fa-list-check fa-fw" /> <span class="rbt-home-picker-text">{managing ? '完成' : '管理'}</span>
+            <button type="button" class={'rbt-home-select rbt-home-manage' + (managing ? ' active' : '')} title={t('多选：批量置顶、加减标签、导出、删除')} onClick={() => (managing ? stopManaging() : setManaging(true))}>
+              <i class="fa-solid fa-list-check fa-fw" /> <span class="rbt-home-picker-text">{managing ? t('完成') : t('管理')}</span>
             </button>
           </div>
   );
 
   return (
-    <main class="rbt-home-gallery" aria-label="角色" data-lint-spacing="ok">
+    <main class="rbt-home-gallery" aria-label={t('角色')} data-lint-spacing="ok">
       <header class="rbt-home-head">
-        <h1>角色 <small>{all.length}</small></h1>
+        <h1>{t('角色')} <small>{all.length}</small></h1>
         <div class="rbt-home-searchrow">
           <label class="rbt-search rbt-home-search">
             <i class="fa-solid fa-magnifying-glass" />
-            <input type="search" placeholder="搜索角色、备注、标签" value={q} onInput={(e) => setQ((e.currentTarget as HTMLInputElement).value)} />
+            <input type="search" placeholder={t('搜索角色、备注、标签')} value={q} onInput={(e) => setQ((e.currentTarget as HTMLInputElement).value)} />
           </label>
           {/* 大图 / 列表：两个图标，亮的是现在的 */}
-          <div class="rbt-home-view" role="group" aria-label="显示方式">
-            <button type="button" class={view === 'grid' ? 'active' : ''} aria-pressed={view === 'grid'} title="大图" aria-label="大图" onClick={() => setView('grid')}><i class="fa-solid fa-table-cells-large" /></button>
-            <button type="button" class={view === 'list' ? 'active' : ''} aria-pressed={view === 'list'} title="列表" aria-label="列表" onClick={() => setView('list')}><i class="fa-solid fa-list" /></button>
+          <div class="rbt-home-view" role="group" aria-label={t('显示方式')}>
+            <button type="button" class={view === 'grid' ? 'active' : ''} aria-pressed={view === 'grid'} title={t('大图')} aria-label={t('大图')} onClick={() => setView('grid')}><i class="fa-solid fa-table-cells-large" /></button>
+            <button type="button" class={view === 'list' ? 'active' : ''} aria-pressed={view === 'list'} title={t('列表')} aria-label={t('列表')} onClick={() => setView('list')}><i class="fa-solid fa-list" /></button>
           </div>
         </div>
         {phone && tools}
         <div class="rbt-home-actions">
           {/* 手机上左栏收在 ☰ 里，导入放到这里（电脑上隐藏，用左栏那个） */}
-          <button type="button" class="rbt-home-btn accent rbt-home-import" onClick={() => { void openImport(); }}><i class="fa-solid fa-file-import" /> 导入文件</button>
+          <button type="button" class="rbt-home-btn accent rbt-home-import" onClick={() => { void openImport(); }}><i class="fa-solid fa-file-import" /> {t('导入文件')}</button>
           <NewMenu />
         </div>
       </header>
       {!phone && <div class="rbt-home-filters">{tools}</div>}
       {filter === 'problem' && (
-        <div class="rbt-home-note">这些卡缺插件或世界书文件，打开卡也补不上。点进去，在「聊天工具箱 › 角色档案」里看缺什么。</div>
+        <div class="rbt-home-note">{t('这些卡缺插件或世界书文件，打开卡也补不上。点进去，在「聊天工具箱 › 角色档案」里看缺什么。')}</div>
       )}
       <div class={'rbt-home-grid' + (view === 'list' ? ' list' : '')}>
         {shown.map((it) => <Card key={it.key} it={it} managing={managing} selected={picked.has(it.key)} onSelect={toggle} />)}
       </div>
       {!shown.length && (query || filter !== 'all'
-        ? <div class="rbt-home-empty">没有符合的角色。</div>
+        ? <div class="rbt-home-empty">{t('没有符合的角色。')}</div>
         // 不写按钮在哪（手机和电脑位置不一样），直接把按钮放在这里
         : <div class="rbt-home-empty">
-            <p>还没有角色。</p>
+            <p>{t('还没有角色。')}</p>
             <div class="rbt-empty-actions">
-              <button type="button" class="rbt-btn rbt-btn-primary" onClick={() => { void openImport(); }}><i class="fa-solid fa-file-import" /> 导入文件</button>
-              <button type="button" class="rbt-btn" onClick={() => createCharacter()}><i class="fa-solid fa-user-plus" /> 新建角色</button>
+              <button type="button" class="rbt-btn rbt-btn-primary" onClick={() => { void openImport(); }}><i class="fa-solid fa-file-import" /> {t('导入文件')}</button>
+              <button type="button" class="rbt-btn" onClick={() => createCharacter()}><i class="fa-solid fa-user-plus" /> {t('新建角色')}</button>
             </div>
           </div>)}
       {managing && <ManageBar picked={pickedItems} total={selectable.length} onAll={toggleAll} onDone={stopManaging} />}

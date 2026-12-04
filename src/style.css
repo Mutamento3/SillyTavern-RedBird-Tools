@@ -834,6 +834,8 @@ body.rbt-resizing #sheld { transition: none !important; }
 /* 左栏最上面：「导入文件」单独一行，主题色，比「全局工具箱」醒目 */
 .rbt-gtool-row { display: flex; gap: 6px; }
 .rbt-gtool-row .rbt-gtool { flex: 1; min-width: 0; }
+/* 英文「Import」短、「Global Toolbox」长：按字的长短分宽度（中文两个差不多长，还是平分） */
+html.rbt-en .rbt-gtool-row .rbt-gtool { flex: 1 1 auto; width: auto; }
 /* 主按钮：实心主题色，整个界面只有它一个 */
 .rbt-gtool.rbt-gtool-import { background: var(--rbd-accent, var(--accent)); box-shadow: none; color: #fff; }
 .rbt-gtool.rbt-gtool-import > i { opacity: 1; }
@@ -1289,8 +1291,11 @@ html.rbt-look:is(.rbt-look-light, .rbt-look-warm) .rbt-header-tabs .rbt-tabs but
 #rbt_settings .rbt-set-ico { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: color-mix(in srgb, var(--rbd-text1) 10%, transparent); color: var(--rbd-text1, inherit); font-size: 14px; }
 #rbt_settings .rbt-set-ico.accent { background: var(--rbd-accent, #0a84ff); color: #fff; }
 #rbt_settings .rbt-set-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+#rbt_settings .rbt-set-select { flex: none; width: auto; min-width: 0; min-height: 36px; margin: 0; }
 #rbt_settings .rbt-set-text > span { font-size: 14px; color: var(--rbd-text1, inherit); }
 #rbt_settings .rbt-set-text > small { font-size: 12px; color: var(--rbd-text3, color-mix(in srgb, var(--rbd-text1) 45%, transparent)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 英文比中文长，说明字一行放不下：英文时可以折行，不截断 */
+html.rbt-en #rbt_settings .rbt-set-text > small { white-space: normal; }
 #rbt_settings .rbt-set-chev { flex: none; font-size: 12px; color: var(--rbd-text3, color-mix(in srgb, var(--rbd-text1) 45%, transparent)); }
 #rbt_settings .rbt-set-primary { flex: none; margin: 0; padding: 6px 16px; border-radius: 999px; background: var(--rbd-accent, #0a84ff); color: #fff; font-weight: 600; }
 #rbt_settings .rbt-set-row { margin: 0; padding: 10px 0; border-radius: 0; }
@@ -1597,7 +1602,12 @@ html.rbt-look:is(.rbt-look-light, .rbt-look-warm) .rbt-header-tabs .rbt-tabs but
 .rbt-pill-c > i { margin-left: 4px; font-size: 11px; }
 .rbt-pill-av { width: 16px; height: 16px; border-radius: 50%; object-fit: cover; flex: none; }
 
+:root { --rbt-pick-indent: calc(2.6em + 8px); } /* 「预设」「模型」这一列字的宽度；下面的提示、快捷按钮、菜单都和框对齐 */
 .rbt-pick-row { display: grid; grid-template-columns: 2.6em minmax(0, 1fr); gap: 8px; align-items: start; }
+/* 英文的「Background」「Model」比两个汉字长，放在框上面一行（中文保持左右排，紧凑） */
+html.rbt-en { --rbt-pick-indent: 0px; }
+html.rbt-en .rbt-pick-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+html.rbt-en .rbt-pick-k { padding-top: 8px; }
 .rbt-pick-k { padding-top: 9px; font-size: 12.5px; color: var(--t3); white-space: nowrap; }
 .rbt-pick-box { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 38px; padding: 7px 10px; border-radius: var(--rbd-r-s, 8px); background: var(--g3); color: var(--t1); font-size: 14px; line-height: 1.4; cursor: pointer; }
 .rbt-pick-box:hover { background: color-mix(in srgb, var(--g3) 100%, var(--t1) 4%); }
@@ -1610,12 +1620,12 @@ html.rbt-look:is(.rbt-look-light, .rbt-look-warm) .rbt-header-tabs .rbt-tabs but
 .rbt-pick-lead { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; flex: none; }
 /* 背景菜单：缩略图是长方形（背景是横图）；背景那一行下面的「用卡图」「上传图片…」和选择框左边对齐 */
 .rbt-pick-lead.wide { width: 40px; height: 24px; border-radius: var(--rbd-r-xs, 4px); }
-.rbt-bg-quick { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 0 calc(2.6em + 8px); }
+.rbt-bg-quick { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 0 var(--rbt-pick-indent); }
 .rbt-bg-quick .rbt-btn { display: inline-flex; align-items: center; gap: 6px; }
 .rbt-bg-quick .rbt-btn img { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; }
 .rbt-pick-thumb { width: 40px; height: 26px; border-radius: 5px; object-fit: cover; flex: none; }
 .rbt-pick-ar { color: var(--t3); font-size: 11px; flex: none; }
-.rbt-pick-hint { margin: 2px 0 0 calc(2.6em + 8px); font-size: 12.5px; line-height: 1.5; color: var(--t3); }
+.rbt-pick-hint { margin: 2px 0 0 var(--rbt-pick-indent); font-size: 12.5px; line-height: 1.5; color: var(--t3); }
 .rbt-pick-hint.warn { color: var(--warnc, #e0a040); }
 .rbt-pick-hint .rbt-btn { margin-top: 4px; }
 
@@ -1715,7 +1725,7 @@ html.rbt-look:is(.rbt-look-light, .rbt-look-warm) .rbt-header-tabs .rbt-tabs but
 .rbt-pick { position: relative; }
 .rbt-pick.open { z-index: 40; }
 .rbt-menu {
-  position: absolute; top: calc(100% + 4px); left: calc(2.6em + 8px); right: 0; z-index: 41; margin: 0;
+  position: absolute; top: calc(100% + 4px); left: var(--rbt-pick-indent); right: 0; z-index: 41; margin: 0;
   display: flex; flex-direction: column; max-height: min(60vh, 440px); padding: 4px 0; overflow: hidden; border-radius: 12px;
   background: var(--rbd-bg1, #1e1e21); border: 1px solid var(--hair); box-shadow: 0 12px 32px rgba(0, 0, 0, .35);
 }
@@ -1731,7 +1741,7 @@ html.rbt-look:is(.rbt-look-light, .rbt-look-warm) .rbt-header-tabs .rbt-tabs but
 .rbt-revert-k { color: var(--t2); }
 .rbt-revert > .rbt-btn { align-self: flex-start; }
 /* 手机：选择框从底部弹出，放在页面最外层（工具箱面板里的 fixed 会被面板裁掉），用整屏大小的外壳定位 */
-.rbt-menu-portal { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 3100; }
+.rbt-menu-portal { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 3300; } /* 和手机底部菜单同一层：要盖住手机左栏（3200） */
 .rbt-menu-portal .rbt-menu-scrim { display: block; position: absolute; inset: 0; background: rgba(0, 0, 0, .4); }
 .rbt-menu-portal .rbt-menu {
   position: absolute; left: 0; right: 0; bottom: 0; top: auto; max-height: 75vh; color: var(--t1);

@@ -11,6 +11,7 @@
  *   总开关是酒馆助手设置里的预设名单。
  * - 别的卡：只读（老卡的脚本可能是另一种存法，直接改容易写坏），总开关可以改（头像文件名名单）。
  */
+import { t } from '../../i18n/i18n';
 import { signal } from '@preact/signals';
 import { ctx, toast, type Any } from '../../st/st';
 import { cardFacts } from '../cards/cards';
@@ -65,7 +66,7 @@ function toScript(s: Any): ThScript {
   return {
     type: 'script',
     id: String(s?.id ?? ''),
-    name: String(s?.name ?? '（没有名字）'),
+    name: String(s?.name ?? t('（没有名字）')),
     enabled: !!s?.enabled,
     info: String(s?.info ?? ''),
     buttons: Array.isArray(s?.button?.buttons) && s?.button?.enabled !== false
@@ -81,10 +82,10 @@ export function parseTrees(raw: unknown): ThNode[] {
   const out: ThNode[] = [];
   for (const n of raw) {
     if (!n || typeof n !== 'object' || Array.isArray(n)) continue;
-    const t = n as Any;
-    if (t.type === 'folder') {
-      out.push({ type: 'folder', id: String(t.id ?? ''), name: String(t.name ?? '文件夹'), enabled: !!t.enabled, scripts: (Array.isArray(t.scripts) ? t.scripts : []).map(toScript) });
-    } else out.push(toScript(t));
+    const node = n as Any;
+    if (node.type === 'folder') {
+      out.push({ type: 'folder', id: String(node.id ?? ''), name: String(node.name ?? t('文件夹')), enabled: !!node.enabled, scripts: (Array.isArray(node.scripts) ? node.scripts : []).map(toScript) });
+    } else out.push(toScript(node));
   }
   return out;
 }
@@ -143,7 +144,7 @@ export function currentGroups(): ThGroup[] {
   if (!th) return [];
   const lists = enabledLists();
   const read = (kind: ThKind) => { try { return parseTrees(th.getScriptTrees({ type: kind })); } catch { return []; } };
-  const out: ThGroup[] = [{ kind: 'global', key: '', label: '全局', allowed: store('global_scripts')?.enabled ?? lists.global, nodes: read('global'), editable: true }];
+  const out: ThGroup[] = [{ kind: 'global', key: '', label: t('全局'), allowed: store('global_scripts')?.enabled ?? lists.global, nodes: read('global'), editable: true }];
   const preset = currentPreset();
   if (preset) out.push({ kind: 'preset', key: preset, label: preset, allowed: store('preset_scripts')?.enabled ?? lists.presets.includes(preset), nodes: read('preset'), editable: true });
   const ch = currentChar();
@@ -240,7 +241,7 @@ export function setGroupAllowed(g: ThGroup, on: boolean): void {
   } else {
     const gs = store('global_settings')?.settings?.script?.enabled;
     const list: string[] | undefined = g.kind === 'preset' ? gs?.presets : g.kind === 'character' ? gs?.characters : undefined;
-    if (!list) { toast('warning', '酒馆助手还没加载好，请过一会儿再试。'); bump(); return; }
+    if (!list) { toast('warning', t('酒馆助手还没加载好，请过一会儿再试。')); bump(); return; }
     const i = list.indexOf(g.key);
     if (on && i < 0) list.push(g.key);
     if (!on && i >= 0) list.splice(i, 1);
@@ -264,7 +265,7 @@ export async function setNodeEnabled(g: ThGroup, id: string, on: boolean): Promi
         // 酒馆先改了内存再存文件；没存上就把内存改回去，免得看着改了、刷新又变回来
         console.error('[RedBird] saving preset scripts failed', e);
         try { pm.writePresetExtensionField({ name: g.key, path: 'tavern_helper.scripts', value: raw }).catch(() => {}); } catch { /* ignore */ }
-        toast('error', `没能保存到预设「${g.key}」。请再试一次。`);
+        toast('error', t('没能保存到预设「{name}」。请再试一次。', { name: g.key }));
       }
     }
   }
@@ -292,7 +293,7 @@ function fileScript(x: Any, run: boolean): Any {
 export async function importThScripts(raw: unknown, run: boolean): Promise<string | null> {
   const th = TH();
   if (!th?.updateScriptTreesWith) {
-    toast('error', '脚本没有导入。请先安装酒馆助手插件。', '导入');
+    toast('error', t('脚本没有导入。请先安装酒馆助手插件。'), t('导入'));
     return null;
   }
   const list: Any[] = Array.isArray(raw) ? raw : [raw];
@@ -301,7 +302,7 @@ export async function importThScripts(raw: unknown, run: boolean): Promise<strin
     : fileScript(x, run)));
   if (!nodes.length) return null;
   await th.updateScriptTreesWith((trees: Any[]) => [...trees, ...nodes], { type: 'global' });
-  if (run && store('global_scripts')?.enabled === false) toast('warning', '脚本已导入，但还不会运行，因为酒馆助手的全局脚本没有打开。请到「全局工具箱 › 脚本」里打开。', '导入', { timeOut: 10000 });
+  if (run && store('global_scripts')?.enabled === false) toast('warning', t('脚本已导入，但还不会运行，因为酒馆助手的全局脚本没有打开。请到「全局工具箱 › 脚本」里打开。'), t('导入'), { timeOut: 10000 });
   bump();
   return nodes.map((n) => n.name).join('、');
 }

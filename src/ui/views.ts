@@ -7,29 +7,30 @@
  */
 import { signal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
+import { t } from '../i18n/i18n';
 
 export type ViewId = 'flow' | 'vars' | 'card' | 'global';
 export type GlobalTab = 'cards' | 'presets' | 'models' | 'personas' | 'worlds' | 'regex' | 'scripts' | 'plugins' | 'looks' | 'backup';
 
 export const VIEW_LABELS: Record<ViewId, string> = {
-  card: '角色档案',
-  flow: '花费明细',
-  vars: '变量',
-  global: '全局工具箱',
+  card: t('角色档案@@标签'),
+  flow: t('花费明细'),
+  vars: t('变量'),
+  global: t('全局工具箱'),
 };
 
 export const GLOBAL_TABS: GlobalTab[] = ['cards', 'presets', 'models', 'personas', 'worlds', 'regex', 'looks', 'plugins', 'scripts', 'backup'];
 export const GLOBAL_TAB_LABELS: Record<GlobalTab, string> = {
-  cards: '角色',
-  presets: '预设',
-  models: '模型',
-  personas: '人设',
-  worlds: '世界书',
-  regex: '正则',
-  scripts: '脚本',
-  plugins: '插件',
-  looks: '美化',
-  backup: '备份',
+  cards: t('角色@@标签'),
+  presets: t('预设@@标签'),
+  models: t('模型@@标签'),
+  personas: t('人设@@标签'),
+  worlds: t('世界书@@标签'),
+  regex: t('正则@@标签'),
+  scripts: t('脚本@@标签'),
+  plugins: t('插件@@标签'),
+  looks: t('美化@@标签'),
+  backup: t('备份@@标签'),
 };
 /** 电脑上全局工具箱左边竖排标签的图标（和导入窗口、左栏用的同一套）。 */
 export const GLOBAL_TAB_ICONS: Record<GlobalTab, string> = {

@@ -7,6 +7,7 @@
  */
 import { effect, signal } from '@preact/signals';
 import { titleBarElement } from '../ui/TitleBar';
+import { t } from '../i18n/i18n';
 import { currentChatKey } from './recent';
 import { shellOn } from './Shell';
 
@@ -29,15 +30,15 @@ export interface DrawerDef {
 }
 
 export const DRAWERS: DrawerDef[] = [
-  { key: 'preset', id: 'left-nav-panel', holder: 'ai-config-button', label: '预设', icon: 'fa-sliders', size: 'wide' },
+  { key: 'preset', id: 'left-nav-panel', holder: 'ai-config-button', label: t('预设'), icon: 'fa-sliders', size: 'wide' },
   { key: 'api', id: 'rm_api_block', holder: 'sys-settings-button', label: 'API', icon: 'fa-plug', size: 'form' },
-  { key: 'persona', id: 'PersonaManagement', holder: 'persona-management-button', label: '人设', icon: 'fa-face-smile', size: 'wide' },
-  { key: 'extensions', id: 'rm_extensions_block', holder: 'extensions-settings-button', label: '扩展·正则', icon: 'fa-cubes', size: 'wide' },
-  { key: 'settings', id: 'user-settings-block', holder: 'user-settings-button', label: '设置', icon: 'fa-user-cog', size: 'wide' },
-  { key: 'backgrounds', id: 'Backgrounds', holder: 'backgrounds-button', label: '背景', icon: 'fa-panorama', size: 'wide' },
-  { key: 'formatting', id: 'AdvancedFormatting', holder: 'advanced-formatting-button', label: '格式化', icon: 'fa-font', size: 'wide' },
-  { key: 'characters', id: 'right-nav-panel', holder: 'rightNavHolder', label: '角色', icon: 'fa-address-card', size: 'wide' },
-  { key: 'worldinfo', id: 'WorldInfo', holder: 'WI-SP-button', label: '世界书', icon: 'fa-book-atlas', size: 'wide' },
+  { key: 'persona', id: 'PersonaManagement', holder: 'persona-management-button', label: t('人设'), icon: 'fa-face-smile', size: 'wide' },
+  { key: 'extensions', id: 'rm_extensions_block', holder: 'extensions-settings-button', label: t('扩展·正则'), icon: 'fa-cubes', size: 'wide' },
+  { key: 'settings', id: 'user-settings-block', holder: 'user-settings-button', label: t('设置'), icon: 'fa-user-cog', size: 'wide' },
+  { key: 'backgrounds', id: 'Backgrounds', holder: 'backgrounds-button', label: t('背景'), icon: 'fa-panorama', size: 'wide' },
+  { key: 'formatting', id: 'AdvancedFormatting', holder: 'advanced-formatting-button', label: t('格式化'), icon: 'fa-font', size: 'wide' },
+  { key: 'characters', id: 'right-nav-panel', holder: 'rightNavHolder', label: t('角色'), icon: 'fa-address-card', size: 'wide' },
+  { key: 'worldinfo', id: 'WorldInfo', holder: 'WI-SP-button', label: t('世界书'), icon: 'fa-book-atlas', size: 'wide' },
 ];
 
 export const drawerByKey = Object.fromEntries(DRAWERS.map((d) => [d.key, d])) as Record<DrawerKey, DrawerDef>;
@@ -148,7 +149,7 @@ function syncCharacterTitle(): void {
   const name = !st?.groupId && id !== undefined && id !== null && String(id) !== '' ? st?.characters?.[Number(id)]?.name : undefined;
   // 新建角色时用的是同一个面板（表单的 actiontype 是 createcharacter）
   const creating = document.getElementById('form_create')?.getAttribute('actiontype') === 'createcharacter';
-  const text = creating ? '新建角色' : name ? `编辑角色 · ${name}` : drawerByKey.characters.label;
+  const text = creating ? t('新建角色') : name ? t('编辑角色 · {name}', { name }) : drawerByKey.characters.label;
   if (span.textContent !== text) span.textContent = text;
   document.body.classList.toggle('rbt-creating-char', creating);
 }
@@ -162,7 +163,7 @@ function syncCharacterTokens(): void {
   const node = el(drawerByKey.characters);
   const note = node?.querySelector<HTMLElement>(':scope > .rbt-sheet-head .rbt-sheet-note');
   if (!note) return;
-  const editing = (node?.querySelector('.rbt-titlebar-text')?.textContent ?? '').startsWith('编辑角色');
+  const editing = (node?.querySelector('.rbt-titlebar-text')?.textContent ?? '').startsWith(t('编辑角色'));
   const total = document.getElementById('result_info_total_tokens')?.textContent?.trim() ?? '';
   const perm = document.getElementById('result_info_permanent_tokens')?.textContent?.trim() ?? '';
   // 酒馆在卡占掉上下文一半以上时会标黄提醒；顶上那行藏了，提醒要跟过来
@@ -172,26 +173,28 @@ function syncCharacterTokens(): void {
   note.dataset.rbtTokens = key;
   note.replaceChildren();
   if (!editing || !total) return;
-  const t = document.createElement('span');
-  t.className = 'rbt-char-tokens';
-  t.textContent = perm ? `${total} tokens · 常驻 ${perm}` : `${total} tokens`;
-  t.title = `这张卡一共约 ${total} tokens${perm ? `，其中 ${perm} 每次都会发给 AI（描述、性格、场景等）；开场白和对话示例不是每次都发` : ''}。只是估算。`;
+  const tok = document.createElement('span');
+  tok.className = 'rbt-char-tokens';
+  tok.textContent = perm ? t('{total} tokens · 常驻 {perm}', { total, perm }) : `${total} tokens`;
+  tok.title = perm
+    ? t('这张卡一共约 {total} tokens，其中 {perm} 每次都会发给 AI（描述、性格、场景等）；开场白和对话示例不是每次都发。只是估算。', { total, perm })
+    : t('这张卡一共约 {total} tokens。只是估算。', { total });
   if (warn) {
-    t.classList.add('warn');
-    t.title += '\n这张卡占掉了上下文的一半以上，能放进去的聊天记录会变少。';
+    tok.classList.add('warn');
+    tok.title += '\n' + t('这张卡占掉了上下文的一半以上，能放进去的聊天记录会变少。');
   }
   const stats = document.createElement('button');
   stats.type = 'button';
   stats.className = 'rbt-char-stats';
-  stats.title = '聊天统计';
-  stats.setAttribute('aria-label', '聊天统计');
+  stats.title = t('聊天统计');
+  stats.setAttribute('aria-label', t('聊天统计'));
   stats.innerHTML = '<i class="fa-solid fa-ranking-star"></i>';
   stats.addEventListener('click', () => {
     const b = document.querySelector('#result_info .rm_stats_button');
     const $ = window.jQuery;
     if (b) { if ($) $(b).trigger('click'); else (b as HTMLElement).click(); }
   });
-  note.append(t, stats);
+  note.append(tok, stats);
 }
 
 /**
@@ -271,7 +274,7 @@ function describe(holder: HTMLElement, toggle: HTMLElement): { label: string; ic
   const iconEl = toggle.querySelector<HTMLElement>('[class*="fa-"]') ?? (toggle.className.includes('fa-') ? toggle : null);
   const icon = iconEl ? [...iconEl.classList].find((c) => c.startsWith('fa-') && !FA_SKIP.test(c)) ?? 'fa-puzzle-piece' : 'fa-puzzle-piece';
   const img = toggle.querySelector('img')?.getAttribute('src') ?? undefined;
-  const raw = iconEl?.getAttribute('title') || toggle.getAttribute('title') || iconEl?.getAttribute('aria-label') || toggle.textContent?.trim() || holder.id || '插件';
+  const raw = iconEl?.getAttribute('title') || toggle.getAttribute('title') || iconEl?.getAttribute('aria-label') || toggle.textContent?.trim() || holder.id || t('插件@@类型');
   return { label: raw.trim().slice(0, 12), icon, img };
 }
 
@@ -415,7 +418,7 @@ function chatsTitle(): string {
   const group = st?.groupId ? st.groups?.find((g) => g.id === st.groupId) : undefined;
   const id = st?.characterId;
   const name = group?.name ?? (id !== undefined && id !== null && String(id) !== '' ? st?.characters?.[Number(id)]?.name : undefined);
-  return name ? `存档 · ${name}` : '存档';
+  return name ? t('存档 · {name}', { name }) : t('存档');
 }
 
 function syncChatsHead(): void {
@@ -423,7 +426,7 @@ function syncChatsHead(): void {
   if (!pop) return;
   let head = pop.querySelector<HTMLElement>(':scope > .rbt-sheet-head');
   if (!head) {
-    head = titleBarElement('fa-clock-rotate-left', '存档', () => document.getElementById('select_chat_cross')?.click(), 'rbt-sheet-head rbt-chats-head').bar;
+    head = titleBarElement('fa-clock-rotate-left', t('存档'), () => document.getElementById('select_chat_cross')?.click(), 'rbt-sheet-head rbt-chats-head').bar;
     pop.prepend(head);
   }
   const text = chatsTitle();

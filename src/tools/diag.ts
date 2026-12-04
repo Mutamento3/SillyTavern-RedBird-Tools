@@ -2,6 +2,7 @@
  * 导出诊断数据：把最近捕获的提示词归因、变量楼层、换卡体检结果存成一个 JSON 文件，
  * 写进酒馆的 data/<用户>/user/files/，方便排查问题（也方便把文件发给别人看）。
  */
+import { t } from '../i18n/i18n';
 import { APP_NAME, ctx, currentCharacter, settings, toast } from '../st/st';
 import { planFor } from './env/autoapply';
 import { installedVersion } from './update';
@@ -58,7 +59,7 @@ export function installSlowLoadNotice(): void {
       if (localStorage.getItem(SLOW_KEY)) return;
       localStorage.setItem(SLOW_KEY, '1');
     } catch { return; /* 记不住就不提醒，免得每次都弹 */ }
-    toast('info', `打开酒馆要先下载 ${mb} MB 的角色卡，所以手机上打开可能会卡顿。点这里看怎么改。`, APP_NAME, {
+    toast('info', t('打开酒馆要先下载 {mb} MB 的角色卡，所以手机上打开可能会卡顿。点这里看怎么改。', { mb }), APP_NAME, {
       onclick: () => window.open(SLOW_HELP, '_blank', 'noopener'),
       timeOut: 15000,
     });
@@ -118,11 +119,11 @@ export async function exportDiagnostics(): Promise<string | null> {
     const res = await fetch('/api/files/upload', { method: 'POST', headers: ctx().getRequestHeaders(), body });
     if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
     const { path } = await res.json();
-    toast('success', `已保存诊断数据：${path}`);
+    toast('success', t('已保存诊断数据：{path}', { path }));
     return path;
   } catch (e) {
     console.error('[RedBird] export failed', e);
-    toast('error', `没能导出诊断数据。请再试一次。（${String(e)}）`);
+    toast('error', t('没能导出诊断数据。请再试一次。（{err}）', { err: String(e) }));
     return null;
   }
 }

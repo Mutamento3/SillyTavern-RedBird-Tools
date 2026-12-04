@@ -9,6 +9,7 @@
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { t } from '../i18n/i18n';
 import { SIDE_EFFECT_MACRO } from '../core/macros';
 import type { CardRecord, ModelChoice, RegexOwner, SourceRecord } from '../core/cards';
 import { APP_NAME } from '../core/name';
@@ -51,7 +52,7 @@ export async function openGroup(groupId: string, chatId?: string): Promise<void>
   const c = ctx();
   if (String(c.groupId ?? '') !== groupId) {
     const gc = await stModule('/scripts/group-chats.js');
-    if (typeof gc?.openGroupById !== 'function') throw new Error('没找到酒馆打开群聊的功能');
+    if (typeof gc?.openGroupById !== 'function') throw new Error(t('没找到酒馆打开群聊的功能'));
     await gc.openGroupById(groupId);
   }
   // 酒馆没换过去（正在存档等）：不能接着换聊天，不然会把这个群的聊天开到别处
@@ -103,7 +104,7 @@ export function charaFileName(avatar: string | undefined): string {
 export function canSwitchChat(): boolean {
   const stop = document.getElementById('mes_stop');
   if (!stop || getComputedStyle(stop).display === 'none') return true;
-  toast('info', '回复还在生成，写完才能换聊天。想马上换，先点停止。');
+  toast('info', t('回复还在生成，写完才能换聊天。想马上换，先点停止。'));
   return false;
 }
 
@@ -143,7 +144,7 @@ export async function reloadChatSafe(): Promise<void> {
   if (!chatBusy()) { await redrawChat(); return; }
   if (reloadWaiting) return;
   reloadWaiting = true;
-  toast('info', '刚才的改动要刷新聊天才能看到。等这条回复生成完或编辑保存后，会自动刷新。');
+  toast('info', t('刚才的改动要刷新聊天才能看到。等这条回复生成完或编辑保存后，会自动刷新。'));
   try {
     while (chatBusy()) await new Promise((r) => setTimeout(r, 1000));
     if (ctx().getCurrentChatId?.() === id) await redrawChat();
@@ -179,7 +180,7 @@ export function slashQuote(v: string): string {
 export { APP_NAME };
 
 export function toast(kind: 'info' | 'success' | 'warning' | 'error', msg: string, title = APP_NAME, opts: Any = {}): void {
-  window.toastr?.[kind]?.(msg, title, { closeButton: true, ...opts });
+  window.toastr?.[kind]?.(msg, t(title), { closeButton: true, ...opts });
 }
 
 /** Escape text for HTML. ST's Popup renders its content as HTML, and names come from imported files. */
@@ -195,13 +196,13 @@ export async function confirmBox(title: string, text: string, note: string, ok: 
 }
 
 /** 按钮写会发生什么（「删除」「更新」），不用酒馆默认的「是 / 否」。 */
-export async function confirmText(title: string, text: string, ok: string, cancel = '取消'): Promise<boolean> {
+export async function confirmText(title: string, text: string, ok: string, cancel = t('取消')): Promise<boolean> {
   return !!(await ctx().Popup?.show?.confirm?.(escHtml(title), escHtml(text), { okButton: ok, cancelButton: cancel }));
 }
 
 /** 让玩家填一行字（用酒馆自己的输入框弹窗）。取消返回 null，填的字去掉首尾空格。 */
 export async function askText(title: string, value: string, ok: string): Promise<string | null> {
-  const r = await ctx().Popup?.show?.input?.(escHtml(title), '', value, { okButton: ok, cancelButton: '取消' });
+  const r = await ctx().Popup?.show?.input?.(escHtml(title), '', value, { okButton: ok, cancelButton: t('取消') });
   return typeof r === 'string' ? r.trim() : null;
 }
 

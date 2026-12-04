@@ -8,6 +8,7 @@
  *
  * 正在用的预设和美化不能删（界面上也不让选）。
  */
+import { t } from '../i18n/i18n';
 import { ctx, loaded, reloadChatSafe, runSlash, saveSettings, slashQuote, toast, type Any } from '../st/st';
 import { loadThemes, stThemes, type StTheme } from '../look/look';
 import { archiveVersion } from './cards/cards';
@@ -15,7 +16,7 @@ import { refreshEnv } from './env/env';
 
 export type TrashKind = 'preset' | 'world' | 'theme' | 'regex';
 
-export const TRASH_LABEL: Record<TrashKind, string> = { preset: '预设', world: '世界书', theme: '美化', regex: '正则' };
+export const TRASH_LABEL: Record<TrashKind, string> = { preset: t('预设'), world: t('世界书'), theme: t('美化'), regex: t('正则') };
 
 interface Removed {
   kind: TrashKind;
@@ -40,7 +41,7 @@ async function backup(kind: TrashKind, items: Removed[]): Promise<string> {
   const file = `rbt-deleted-${kind}-${stamp}.json`;
   const body = JSON.stringify({ rbtDeleted: kind, at: new Date().toISOString(), items: items.map(({ name, data, wasGlobal, index }) => ({ name, data, wasGlobal, index })) }, null, 2);
   const res = await fetch('/api/files/upload', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ name: file, data: toBase64(body) }) });
-  if (!res.ok) throw new Error(`错误 ${res.status}`);
+  if (!res.ok) throw new Error(t('错误 {status}', { status: res.status }));
   return file;
 }
 
@@ -68,7 +69,7 @@ async function collect(kind: TrashKind, ids: string[]): Promise<Removed[]> {
     }
   } else {
     const list: Any[] = loaded.regexEngine?.getScriptsByType?.(REGEX_GLOBAL) ?? [];
-    list.forEach((s, index) => { if (ids.includes(s.id)) out.push({ kind, id: s.id, name: s.scriptName || '(未命名正则)', data: structuredClone(s), index }); });
+    list.forEach((s, index) => { if (ids.includes(s.id)) out.push({ kind, id: s.id, name: s.scriptName || t('(未命名正则)'), data: structuredClone(s), index }); });
   }
   return out;
 }
@@ -146,16 +147,16 @@ export async function trash(kind: TrashKind, ids: string[]): Promise<number> {
   try {
     file = await backup(kind, items);
   } catch (e) {
-    toast('error', `没能先备份，所以没有删除。请再试一次。（${(e as Error).message}）`, '删除');
+    toast('error', t('没能先备份，所以没有删除。请再试一次。（{msg}）', { msg: (e as Error).message }), t('删除'));
     return 0;
   }
   const done = await remove(items);
   after(kind);
-  if (!done.length) { toast('error', `没能删除${label}。请刷新页面再试一次。`, '删除'); return 0; }
+  if (!done.length) { toast('error', t('没能删除{label}。请刷新页面再试一次。', { label }), t('删除')); return 0; }
   const failed = items.length - done.length;
-  const what = done.length === 1 ? `「${done[0].name}」` : `${done.length} 个${label}`;
+  const what = done.length === 1 ? t('「{name}」', { name: done[0].name }) : t('{n} 个{label}@@删除', { n: done.length, label });
   let undone = false;
-  toast('success', `已删除${what}${failed ? `，另有 ${failed} 个没删掉` : ''}。备份在 data/你的用户名/user/files 里。点这里撤销。`, '删除', {
+  toast('success', failed ? t('已删除{what}，另有 {failed} 个没删掉。备份在 data/你的用户名/user/files 里。点这里撤销。', { what, failed }) : t('已删除{what}。备份在 data/你的用户名/user/files 里。点这里撤销。', { what }), t('删除'), {
     timeOut: 15000,
     extendedTimeOut: 8000,
     onclick: async () => {
@@ -163,7 +164,7 @@ export async function trash(kind: TrashKind, ids: string[]): Promise<number> {
       undone = true;
       await restore(done);
       after(kind);
-      toast('success', `已恢复${what}。`, '删除');
+      toast('success', t('已恢复{what}。', { what }), t('删除'));
     },
   });
   return done.length;

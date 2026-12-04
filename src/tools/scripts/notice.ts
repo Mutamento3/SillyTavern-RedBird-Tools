@@ -6,6 +6,7 @@
  * - 换卡时自动换的预设：并进「已换成某卡的配置」那条提示里（autoapply 调 presetScriptLine），这里不再单独说。
  * - 同一个预设，打开酒馆后只说一次。
  */
+import { t } from '../../i18n/i18n';
 import { ctx, toast } from '../../st/st';
 import { applyingPreset } from '../env/autoapply';
 import { openGlobal } from '../../ui/views';
@@ -14,14 +15,19 @@ import { countRunning, oaiPresets, presetGroup, thInstalled } from './th';
 
 const told = new Set<string>();
 
-/** 「预设带了 N 个脚本，正在运行」；没有在运行的就返回 null。说过一次后也返回 null。 */
-export function presetScriptLine(name: string): string | null {
-  if (!thInstalled() || told.has(name)) return null;
+/** 这个预设正在运行几个脚本；说过一次后返回 0。 */
+function runningCount(name: string): number {
+  if (!thInstalled() || told.has(name)) return 0;
   const g = presetGroup(name);
   const n = countRunning(g.nodes, g.allowed);
-  if (!n) return null;
-  told.add(name);
-  return `预设带了 ${n} 个脚本，正在运行`;
+  if (n) told.add(name);
+  return n;
+}
+
+/** 「预设带了 N 个脚本，正在运行」；没有在运行的就返回 null。说过一次后也返回 null。 */
+export function presetScriptLine(name: string): string | null {
+  const n = runningCount(name);
+  return n ? t('预设带了 {n} 个脚本，正在运行', { n }) : null;
 }
 
 let installed = false;
@@ -39,8 +45,8 @@ export function installScriptNotice(): void {
       let name = '';
       try { name = String(oaiPresets()?.getSelectedPresetName?.() ?? ''); } catch { /* ignore */ }
       if (!name) return;
-      const line = presetScriptLine(name);
-      if (line) toast('info', `预设「${name}」${line.replace(/^预设/, '')}。点这里查看或关掉。`, '酒馆助手脚本', { onclick: () => { showSeg('scripts', 'presets'); openGlobal('scripts'); }, timeOut: 8000 });
+      const n = runningCount(name);
+      if (n) toast('info', t('预设「{name}」带了 {n} 个脚本，正在运行。点这里查看或关掉。', { name, n }), t('酒馆助手脚本'), { onclick: () => { showSeg('scripts', 'presets'); openGlobal('scripts'); }, timeOut: 8000 });
     }, 800);
   });
 }

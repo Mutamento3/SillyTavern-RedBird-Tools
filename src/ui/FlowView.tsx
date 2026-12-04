@@ -9,19 +9,21 @@ import { lookShown } from '../look/look';
 import { Banner, Big, WholeChatGroup, WholeChatPage, ContextSection, ContextZoom, OutputSection, RoundCostSection, TimeSection, UnitToggle, bannerFor, cacheBreak, previousCapture, roundTitle, showPct, vsLast } from './FlowRound';
 import { USAGE_COPY as U } from './copy';
 import { SentItemPage, SentList, wiInfo } from './FlowSent';
+import { t } from '../i18n/i18n';
 
 /** 「第 23 楼（AI 回复）」：这一轮写的是哪一楼、谁写的 */
 function floorText(c: Capture): string {
-  if (c.genType === 'preview') return '下一轮（预览，未发送）';
-  const who: Record<string, string> = { swipe: 'AI 回复 · 重新生成', regenerate: 'AI 回复 · 重新生成', continue: 'AI 回复 · 继续', impersonate: '用户 · AI 代写' };
-  return `${c.targetFloor != null ? `第 ${c.targetFloor} 楼` : '新的一楼'}（${who[c.genType] ?? 'AI 回复'}）`;
+  if (c.genType === 'preview') return t('下一轮（预览，未发送）');
+  const who: Record<string, string> = { swipe: t('AI 回复 · 重新生成'), regenerate: t('AI 回复 · 重新生成'), continue: t('AI 回复 · 继续'), impersonate: t('用户 · AI 代写') };
+  const by = who[c.genType] ?? t('AI 回复');
+  return c.targetFloor != null ? t('第 {n} 楼（{by}）', { n: c.targetFloor, by }) : t('新的一楼（{by}）', { by });
 }
 
 /** 发给 AI 的时间：今天写「今天 02:10」，别的日子写「11-27 02:10」 */
-function sentAt(t: Date): string {
+function sentAt(d: Date): string {
   const p2 = (n: number) => String(n).padStart(2, '0');
-  const hm = `${p2(t.getHours())}:${p2(t.getMinutes())}`;
-  return new Date().toDateString() === t.toDateString() ? `今天 ${hm}` : `${p2(t.getMonth() + 1)}-${p2(t.getDate())} ${hm}`;
+  const hm = `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  return new Date().toDateString() === d.toDateString() ? t('今天 {hm}', { hm }) : `${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${hm}`;
 }
 
 /** 这一轮输入的总 Token：接口给的准数，没有就用估算 */
@@ -32,14 +34,14 @@ function PreviewButton({ onDone }: { onDone: () => void }) {
     <button
       class="rbt-btn"
       disabled={previewBusy.value}
-      title="把下一轮要发给 AI 的内容先拼出来看看，不会真的发送，不花钱，也不改动聊天"
+      title={t('把下一轮要发给 AI 的内容先拼出来看看，不会真的发送，不花钱，也不改动聊天')}
       onClick={async () => {
         const ok = await previewNextPrompt();
         if (ok) onDone();
-        else toast('warning', '没能预览。请先打开一个角色，并使用 Chat Completion。');
+        else toast('warning', t('没能预览。请先打开一个角色，并使用 Chat Completion。'));
       }}
     >
-      {previewBusy.value ? '正在预览…' : '预览下一轮'}
+      {previewBusy.value ? t('正在预览…') : t('预览下一轮')}
     </button>
   );
 }
@@ -70,7 +72,7 @@ function PlaceIcon({ at, phone }: { at: 'avatar' | 'bottom'; phone: boolean }) {
 
 /** 一行开关：左边勾选框和名字，右边是它在聊天里长什么样。前面写「例：」，不然会被当成这段聊天的真实数字。 */
 function ShowRow({ label, sample, checked, onChange }: { label: string; sample: ComponentChildren; checked: boolean; onChange: (v: boolean) => void }) {
-  return <CheckRow label={<span class="rbt-show-row"><span>{label}</span><small>例：{sample}</small></span>} checked={checked} onChange={onChange} />;
+  return <CheckRow label={<span class="rbt-show-row"><span>{label}</span><small>{t('例：')}{sample}</small></span>} checked={checked} onChange={onChange} />;
 }
 
 /**
@@ -96,7 +98,7 @@ function ShowInChat() {
       <div class="rbt-show-group"><PlaceIcon at="avatar" phone={phone} />{U.showUnderAvatar(phone)}</div>
       <div class="rbt-show-list">
         <ShowRow label={U.showFloor} sample="#23" checked={floor} onChange={setFloorOn} />
-        <ShowRow label={U.showTimer} sample={!ours ? '54.2s' : phone ? '54 秒' : '54秒'} checked={timer} onChange={setTimerOn} />
+        <ShowRow label={U.showTimer} sample={!ours ? '54.2s' : phone ? t('54 秒') : t('54秒')} checked={timer} onChange={setTimerOn} />
         <ShowRow label={U.showTokens} sample={phone && ours ? '949 tokens' : '949t'} checked={tokens} onChange={setTokensOn} />
         <ShowRow label={U.showCost} sample="$0.21" checked={cost} onChange={setCostOn} />
       </div>
@@ -105,7 +107,7 @@ function ShowInChat() {
       <div class="rbt-show-block">
       <div class="rbt-show-group"><PlaceIcon at="bottom" phone={phone} />{U.showBottom}</div>
       <div class="rbt-show-list">
-        <ShowRow label={U.showBird} sample={<><i class="fa-solid fa-crow rbt-show-crow" />写完了 · 54 秒 · $0.21</>} checked={bird} onChange={setBirdOn} />
+        <ShowRow label={U.showBird} sample={<><i class="fa-solid fa-crow rbt-show-crow" />{t('写完了 · 54 秒 · $0.21')}</>} checked={bird} onChange={setBirdOn} />
       </div>
       </div>
       </div>
@@ -127,7 +129,7 @@ export function FlowView() {
   if (shownChat !== chatId) { setShownChat(chatId); setPage('main'); setItemKey(null); setSelectedId(null); }
   // 「输入内容」每一行写 Token 还是百分比：记住上次选的
   const go = (p: 'main' | 'sent' | 'chat' | 'item') => { setPage(p); requestAnimationFrame(() => document.querySelector('.rbt-panel .rbt-flow')?.scrollIntoView({ block: 'start' })); };
-  const back = <button type="button" class="rbt-back" onClick={() => go('main')}><i class="fa-solid fa-chevron-left" /> 花费明细</button>;
+  const back = <button type="button" class="rbt-back" onClick={() => go('main')}><i class="fa-solid fa-chevron-left" /> {t('花费明细')}</button>;
   // 从聊天里点了某一楼的用量（或图里的「看这一轮的明细」）：回到主页面，选这一楼最近的那一轮（这次打开酒馆以后才有；没有就照常显示最近一轮）
   const focus = flowFocus.value;
   if (focus != null) {
@@ -159,14 +161,14 @@ export function FlowView() {
       <div class="rbt-flow">
         {/* 刷新以后还没抓到过：「这一轮」那几块等发了消息才有，存档总览照常看 */}
         <div class="rbt-flow-g">
-        <div class="rbt-flow-group">本轮</div>
+        <div class="rbt-flow-group">{t('本轮')}</div>
         <section class="rbt-sec">
           {ctx().mainApi === 'openai' ? (
             <>
-              <p class="rbt-sec-note">发一条消息后，这里会显示本轮的花费、输入和回复。也可以先预览下一轮会发什么，不花钱。</p>
+              <p class="rbt-sec-note">{t('发一条消息后，这里会显示本轮的花费、输入和回复。也可以先预览下一轮会发什么，不花钱。')}</p>
               <div><PreviewButton onDone={() => setSelectedId(null)} /></div>
             </>
-          ) : <p class="rbt-sec-note">本轮的明细只支持 Chat Completion 接口。</p>}
+          ) : <p class="rbt-sec-note">{t('本轮的明细只支持 Chat Completion 接口。')}</p>}
         </section>
         </div>
         <WholeChatGroup onOpen={() => go('chat')} />
@@ -183,7 +185,7 @@ export function FlowView() {
   if (item) {
     return (
       <div class="rbt-flow">
-        <button type="button" class="rbt-back" onClick={() => go('sent')}><i class="fa-solid fa-chevron-left" /> 输入明细</button>
+        <button type="button" class="rbt-back" onClick={() => go('sent')}><i class="fa-solid fa-chevron-left" /> {t('输入明细')}</button>
         <section class="rbt-sec"><SentItemPage it={item} presetName={cap.presetName} /></section>
       </div>
     );
@@ -197,32 +199,32 @@ export function FlowView() {
         <section class="rbt-sec" data-lint-spacing="ok">
           {/* 标题只写这一页是什么；是哪一轮、哪个预设写在下面 */}
           <div class="rbt-sec-h">
-            <b>输入明细</b>
-            {!result.aligned && <Chip color="#c98a00" title="拿不到预设的结构，来源是按文字推测的">推测</Chip>}
+            <b>{t('输入明细')}</b>
+            {!result.aligned && <Chip color="#c98a00" title={t('拿不到预设的结构，来源是按文字推测的')}>{t('推测')}</Chip>}
             <span class="rbt-push"><UnitToggle /></span>
           </div>
           {/* 一行一件事：哪一楼（谁写的）、什么时候发给 AI 的、用的哪个预设 */}
           <div class="rbt-sent-meta">
-            <span>楼层</span><span>{floorText(cap)}</span>
-            {cap.genType !== 'preview' && <><span>发送时间</span><span>{sentAt(cap.time)}</span></>}
-            {cap.presetName && <><span>预设</span><span>{cap.presetName}</span></>}
+            <span>{t('楼层')}</span><span>{floorText(cap)}</span>
+            {cap.genType !== 'preview' && <><span>{t('发送时间')}</span><span>{sentAt(cap.time)}</span></>}
+            {cap.presetName && <><span>{t('预设')}</span><span>{cap.presetName}</span></>}
           </div>
           <div class="rbt-in-top">
-            <Big value={`${cap.usage?.input ? '' : '约 '}${sent.total.toLocaleString('en-US')}`} unit="Token" />
+            <Big value={cap.usage?.input ? sent.total.toLocaleString('en-US') : t('约 {m}', { m: sent.total.toLocaleString('en-US') })} unit="Token" />
             {sent.delta !== null && <span class="rbt-in-cmp">{vsLast(sent.delta)}</span>}
           </div>
           {/* 上下文长度条 → 放大「本轮输入」→ 按来源的组成条；下面是按发送顺序的每一条。
               括号：接口给了缓存就画实际缓存了多少；否则画和上一轮开头相同、可走缓存的那一段 */}
-          <ContextZoom cap={cap} used={sent.total} bracket={cap.usage?.cached != null ? { tokens: cap.usage.cached, label: `已缓存 ${cap.usage.cached.toLocaleString('en-US')}` }
-            : prev ? { tokens: sent.same, label: `可走缓存 约 ${sent.same.toLocaleString('en-US')}` } : null} />
+          <ContextZoom cap={cap} used={sent.total} bracket={cap.usage?.cached != null ? { tokens: cap.usage.cached, label: t('已缓存 {n}', { n: cap.usage.cached.toLocaleString('en-US') }) }
+            : prev ? { tokens: sent.same, label: t('可走缓存 约 {n}', { n: sent.same.toLocaleString('en-US') }) } : null} />
         </section>
         {/* 每一条单独一张卡片：上面看总量，这里看具体是哪一条。标题下那句说明故意紧贴标题：ui-audit 不查这张卡片的间距 */}
         <section class="rbt-sec" data-lint-spacing="ok">
           <div class="rbt-sec-h">
-            <b>输入内容</b>
+            <b>{t('输入内容')}</b>
             <UnitToggle />
           </div>
-          <p class="rbt-sec-note rbt-sent-order">从上到下是实际发送顺序。</p>
+          <p class="rbt-sec-note rbt-sent-order">{t('从上到下是实际发送顺序。')}</p>
           <SentList v={sent} onOpen={(it) => { setItemKey(it.key); go('item'); }} pct={showPct.value} />
         </section>
       </div>
@@ -234,7 +236,7 @@ export function FlowView() {
       {/* 按多常看排：这一轮（每次都看）→ 存档总览（偶尔看一眼，图在第二层）→ 在聊天里显示（设好就不动）。
           「这一轮」那一组：先选第几楼，下面的提醒、花费、上下文、用时、发给 AI 的内容都只讲选中的这一轮 */}
       <div class="rbt-flow-g">
-      <div class="rbt-flow-group">本轮</div>
+      <div class="rbt-flow-group">{t('本轮')}</div>
       <div class="rbt-toolbar">
         <select class="text_pole rbt-select" value={cap.id} onChange={(e) => setSelectedId(Number((e.currentTarget as HTMLSelectElement).value))}>
           {/* 只列回复和预览：插件后台调用的花费已经在「花费」表里单独列出 */}
@@ -243,11 +245,11 @@ export function FlowView() {
         <PreviewButton onDone={() => setSelectedId(null)} />
       </div>
       {cap.genType === 'preview' && (
-        <div class="rbt-hint">这是预览，没有发给 AI。预览时看不到具体触发了哪些世界书条目，发一条消息后就能看到。</div>
+        <div class="rbt-hint">{t('这是预览，没有发给 AI。预览时看不到具体触发了哪些世界书条目，发一条消息后就能看到。')}</div>
       )}
       <Banner data={banner} onOpenSent={() => go('sent')} />
       {globalWI > 0 && (
-        <div class="rbt-warn">全局世界书「{globalBooks.join('、')}」也发给了 AI，约 {globalWI} tokens。不是这张卡用的话，请把它关掉。</div>
+        <div class="rbt-warn">{t('全局世界书「{books}」也发给了 AI，约 {n} tokens。不是这张卡用的话，请把它关掉。', { books: globalBooks.join(t('、')), n: globalWI })}</div>
       )}
       <RoundCostSection cap={cap} />
       {sent && <ContextSection cap={cap} v={sent} onOpenSent={() => go('sent')} />}

@@ -1,0 +1,161 @@
+# RedBird Toolbox
+
+[中文](README.md)
+
+RedBird Toolbox is a SillyTavern extension. It helps you see what each character uses and what the AI is actually sent, while you play.
+
+With it you can:
+
+- Check that a character's lorebooks, preset, regex and scripts are ready before you play.
+- See exactly what each turn sent to the AI, where each part came from, and what it cost.
+- Watch MVU variables: current values, which message changed them, and which prompts use them.
+- Give a character its own preset, model, persona and theme. They switch in when you open the character and switch back when you leave.
+- Keep the creator, source links, version and notes next to each character, preset, lorebook and theme.
+- Turn on the Three-column layout and the RedBird theme for a tidier everyday setup, on desktop and phone.
+
+The Chinese README is the full reference. This page covers the main features.
+
+## Install
+
+1. In SillyTavern, open **Extensions › Install extension**.
+2. Paste `https://github.com/RebBirdTD/SillyTavern-RedBird-Tools`.
+3. Reload the page.
+4. Open the toolbox from the magic wand menu next to the message box, or type `/rbt`.
+
+The Three-column layout is off when you first install. To turn it on, click the magic wand, then **Open RedBird three-column layout**. You can also turn it on in **Extensions › RedBird Toolbox**, or type `/rbt shell`.
+
+### Requirements
+
+- Built and tested on SillyTavern 1.19. Older versions are not tested.
+- Per-turn costs and model switching need Chat Completion.
+- JS-Slash-Runner is recommended. MVU variable cards need it.
+
+### Language
+
+The toolbox shows English when SillyTavern is set to any language other than Chinese. To choose one yourself, go to **Extensions › RedBird Toolbox › Interface › Language** and pick **Same as SillyTavern**, **中文** or **English**. The setting is saved on this device. The page reloads after you change it.
+
+### Updates
+
+About 15 seconds after the page loads, the toolbox checks GitHub for a new version. It only reads `manifest.json` and sends nothing about your chats or settings. When there is an update, you see an **Update** button in the left column and in the extension settings, and a notice at most once a day.
+
+## Where things are
+
+**Chat Toolbox** is about the open chat and its character. **Global Toolbox** manages everything installed in SillyTavern.
+
+| Tool | Use it to | Where |
+|---|---|---|
+| **Character Profile** | See what this character uses and what is missing, and change it | Chat Toolbox › Profile |
+| **Costs** | See each turn's cost, input, reply time and what was sent, plus totals for the chat | Chat Toolbox › Costs |
+| **Variables** | See MVU variable values and how they changed | Chat Toolbox › Variables |
+| **Global Toolbox** | Manage characters, presets, models, personas, lorebooks, regex, scripts, extensions, themes and backups | Left column (Three-column layout), or Extensions › RedBird Toolbox |
+
+### `/rbt` commands
+
+| Command | Opens |
+|---|---|
+| `/rbt` | The toolbox |
+| `/rbt card` | Character Profile |
+| `/rbt flow` | Costs |
+| `/rbt vars` | Variables |
+| `/rbt table` | Global Toolbox › Characters |
+| `/rbt presets` / `worlds` / `regex` / `scripts` / `plugins` | The matching Global Toolbox tab |
+| `/rbt backup` | Global Toolbox › Backup |
+| `/rbt shell` | Turns the Three-column layout on or off |
+
+## Import
+
+Click **Import** in the left column (on phones, also next to **New** on the home page). Drop in or choose any mix of files. The toolbox recognizes character cards, presets, lorebooks, regex, themes and JS-Slash-Runner scripts, and lists them in one window.
+
+- If a PNG and a JSON are the same character, only the PNG is imported.
+- A lorebook that is already inside the card is skipped. Other lorebooks can be linked to the character.
+- A preset or theme imported with a character can be set for that character only.
+- You can add the creator, links and notes before importing. They are saved with each item.
+- If SillyTavern already has a character with the same name, **Update the existing character** is checked. Chats, tags and favorites are kept.
+
+Use **Import character from link** at the bottom of the window to import from a URL.
+
+## Character Profile
+
+Open **Chat Toolbox › Profile** to see and change everything this character uses: lorebooks, preset, model, persona, regex, scripts, extensions, theme and background.
+
+### Global and This character only
+
+Each setting is either **Global** or **This character only**:
+
+- **Global**: used by every character. Changes made in SillyTavern's own panels (AI Response Configuration, API Connections, Persona Management, World Info, Regex, User Settings) are always global.
+- **This character only**: pick a value in Character Profile and it is saved for this character. It switches in every time you open the character, and switches back to the global value when you leave.
+
+Labels next to each setting:
+
+| Label | Meaning |
+|---|---|
+| **Global** | Used by every character |
+| **This character only** (with the character's avatar) | Used only by this character |
+| **This chat only** | Used only by this chat, such as a locked persona or background |
+| **This preset only** | Used whenever this preset is in use, such as a preset model |
+
+To go back to the global value for one setting, choose **Global** in its menu. To clear them all, use **Clear character-only settings** at the bottom of the page. You can undo it from the notice.
+
+### What's on the page
+
+- **Needs attention** appears only when something is wrong, with a button to fix it, such as importing the card's lorebook, allowing the card's scripts to run, or turning on a required extension.
+- **Lorebook** groups books by where they come from: from the card, linked to this character, global, this chat, and your persona. Each book shows how many entries are on, such as "28 / 30 entries on". If the lorebook inside the card differs from the current one, you can replace the current one with the card's version or update the card.
+- **Preset and model**: the model list is the same as in API Connections. When this character has no model of its own, the preset's model is used, then the global model.
+- **Persona** uses SillyTavern's own persona links. You can also lock a persona to this chat only.
+- **Regex**, **Scripts** and **Extensions** show what the card brings and whether it is allowed to run.
+- **Theme and Background**: pick a theme for this character, and a background for this chat only. **Use avatar** sets the character's avatar as the background.
+- **Creator notes and links** keeps source links, release posts and your own notes next to the character.
+
+## Collapse reasoning at the start of replies
+
+Many presets make the AI write its reasoning first, for example `<thinking>…</thinking>`. The toolbox folds it into a collapsed **Reasoning** box, even while the reply is streaming, and stops sending old reasoning back to the AI. The message itself is not changed. Turn it off, or edit the **Reasoning tags**, in **Extensions › RedBird Toolbox › Chat**.
+
+## Costs
+
+Open **Chat Toolbox › Costs**. Click a message's time or cost in the chat to jump to that turn.
+
+- **This turn**: the cost, split into input and reply; how much of the context was used; how long the reply took; and **View input details**, which lists everything sent in order (preset, card, lorebook entries, chat messages, persona) with tokens for each. Lorebook entries show whether they are constant or triggered, and by which keywords. A line shows where caching stopped.
+- When something needs attention, a notice at the top explains it, such as a reply cut off by Max Response Length, or input that missed the cache.
+- **Preview next turn** builds what the next turn will send without sending anything. It costs nothing.
+- **Chat History overview**: total cost for this chat, average reply time, and your OpenRouter balance. **View stats by message** shows a bar per message.
+- **Chat display**: choose what shows under each message (message number, reply time, tokens, cost) and the status line under the latest message.
+
+## Variables
+
+Open **Chat Toolbox › Variables** to see MVU variables. Pick a message to see the values as of that message, see which message changed each variable, and which prompts use it.
+
+## Global Toolbox
+
+Tabs for **Characters**, **Presets**, **Models**, **Personas**, **Lorebooks**, **Regex**, **Scripts**, **Extensions**, **Themes** and **Backup**.
+
+- **Characters** is one table of every character and its character-only settings. Sort by **Custom settings first** to see which characters have their own settings.
+- Each preset, lorebook and theme has a detail page with where it is used and your notes.
+- Deleting makes a backup first, and you can undo from the notice.
+
+## Themes
+
+The **RedBird theme** is made for the Three-column layout and phones: nothing out of place, no background blur, smoother typing and scrolling. In **Global Toolbox › Themes** you can choose dark, light or eye-care and change the accent color. Themes made by others still work. They are designed for the Classic layout, so some parts may look off in the Three-column layout.
+
+## Three-column layout
+
+- **Left column**: **Import**, **Global Toolbox**, shortcuts to SillyTavern's panels, and **Recent**, one list of your recent chats. Use the sort button next to the search box to sort by recent chats or recent imports.
+- **Middle**: the chat, with the Chat History name and status in the top bar.
+- **Right**: Chat Toolbox.
+- **Home**: browse your characters, with filters, sort and bulk actions.
+- On phones, the columns become full-screen pages, and menus open from the bottom.
+
+To go back to SillyTavern's own layout, turn off **Three-column layout** in the extension settings. To come back, click the magic wand next to the message box, then **Open RedBird three-column layout**.
+
+## Data and backups
+
+The toolbox saves its data in two places: `extension_settings.redbird_tools` in SillyTavern's `settings.json`, and `data/<user>/user/files/redbird-tools.json`. To export a copy, use **Global Toolbox › Backup**.
+
+Before deleting a preset, lorebook, theme or global regex, the toolbox backs it up to `data/<user>/user/files`. You can undo for 15 seconds from the notice.
+
+If SillyTavern fails to load a chat (for example, a dropped connection on a phone), it can save the chat back with only the greeting. The toolbox blocks that save and asks you to reload the page, so the chat history stays as it was.
+
+To report a problem, click ⤓ in the Chat Toolbox title bar to export a diagnostics file. It is saved to `data/<user>/user/files`.
+
+## License
+
+[GNU AGPL-3.0](LICENSE), the same as SillyTavern. Issues and pull requests are welcome.

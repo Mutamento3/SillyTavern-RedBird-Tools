@@ -2,6 +2,7 @@
  * 信息流 › 额度：这一轮之前有哪些楼层没发出去，分成「隐藏的」和「没隐藏的」。
  * 隐藏的楼层（楼层上有幽灵图标）酒馆本来就不发；没隐藏却没发的，才需要找原因。
  */
+import { t } from '../i18n/i18n';
 
 /**
  * sent：这一轮发出去的楼层；hidden：发的时候隐藏着的楼层；
@@ -26,5 +27,6 @@ export function floorsText(floors: number[]): string {
     parts.push(i === j ? `${floors[i]}` : `${floors[i]}–${floors[j]}`);
     i = j + 1;
   }
-  return `第 ${parts.slice(0, 3).join('、')} 楼${parts.length > 3 ? '等' : ''}`;
+  const list = parts.slice(0, 3).join(t('、'));
+  return parts.length > 3 ? t('第 {list} 楼等', { list, n: floors.length }) : t('第 {list} 楼', { list, n: floors.length });
 }

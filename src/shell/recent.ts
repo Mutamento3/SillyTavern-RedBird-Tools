@@ -4,6 +4,7 @@
  * 酒馆首页在页面加载时把它缓存一次，所以在这里改了置顶、不刷新就去酒馆首页再改，会盖掉这里的改动。
  */
 import { signal } from '@preact/signals';
+import { t } from '../i18n/i18n';
 import { canSwitchChat, confirmText, ctx, currentCharacter, openGroup, stModule, toast, type Any } from '../st/st';
 
 export interface RecentChat {
@@ -164,7 +165,7 @@ export async function openRecentChat(r: RecentChat): Promise<void> {
     if (String(ctx().getCurrentChatId?.() ?? '') !== r.chatId) await ctx().openCharacterChat(r.chatId);
   } catch (e) {
     console.error('[RedBird] open chat failed', e);
-    toast('error', `没能打开「${r.name}」的这段聊天。请刷新页面再试一次。`);
+    toast('error', t('没能打开「{name}」的这段聊天。请刷新页面再试一次。', { name: r.name }));
   }
 }
 
@@ -174,7 +175,7 @@ export async function openRecentChat(r: RecentChat): Promise<void> {
  */
 export async function deleteRecentChat(r: RecentChat): Promise<void> {
   const save = prettyChatName(r.chatId, r.name);
-  const ok = await confirmText(`删除「${r.name}」的存档「${save}」？`, '这个存档里的聊天记录会被删掉，不能恢复。', '删除');
+  const ok = await confirmText(t('删除「{name}」的存档「{save}」？', { name: r.name, save }), t('这个存档里的聊天记录会被删掉，不能恢复。'), t('删除'));
   if (!ok) return;
   const c = ctx();
   const wasCurrent = isCurrentChat(r);
@@ -188,30 +189,30 @@ export async function deleteRecentChat(r: RecentChat): Promise<void> {
     } else {
       const idx = (c.characters ?? []).findIndex((x: Any) => x.avatar === r.avatar);
       const script = await stModule('/script.js');
-      if (idx < 0 || !script?.deleteCharacterChatByName) throw new Error('找不到这张卡');
+      if (idx < 0 || !script?.deleteCharacterChatByName) throw new Error(t('找不到这张卡'));
       await script.deleteCharacterChatByName(idx, r.chatId);
     }
     // 删的是正在聊的这个：载入酒馆换好的那个存档（不然屏幕上还是旧内容，下次自动保存会写进别的存档）
     if (wasCurrent) await ctx().reloadCurrentChat?.();
     recentChats.value = recentChats.value.filter((x) => x.key !== r.key);
     refreshRecentSoon(600);
-    toast('success', `已删除存档「${save}」。`);
+    toast('success', t('已删除存档「{save}」。', { save }));
   } catch (e) {
-    toast('error', `没能删除存档「${save}」。请刷新页面再试一次。（${String((e as Error)?.message ?? e)}）`);
+    toast('error', t('没能删除存档「{save}」。请刷新页面再试一次。（{err}）', { save, err: String((e as Error)?.message ?? e) }));
   }
 }
 
 /** Group label for the list: 置顶 / 今天 / 昨天 / 7 天内 / 30 天内 / 更早 */
 export function timeGroup(r: RecentChat, now = Date.now()): string {
-  if (r.pinned) return '置顶';
+  if (r.pinned) return t('置顶@@状态');
   const startOfToday = new Date(now);
   startOfToday.setHours(0, 0, 0, 0);
   const t0 = startOfToday.getTime();
-  if (r.time >= t0) return '今天';
-  if (r.time >= t0 - 86400000) return '昨天';
-  if (r.time >= t0 - 6 * 86400000) return '7 天内';
-  if (r.time >= t0 - 29 * 86400000) return '30 天内';
-  return '更早';
+  if (r.time >= t0) return t('今天');
+  if (r.time >= t0 - 86400000) return t('昨天');
+  if (r.time >= t0 - 6 * 86400000) return t('7 天内');
+  if (r.time >= t0 - 29 * 86400000) return t('30 天内');
+  return t('更早');
 }
 
 export function shortTime(t: number, now = Date.now()): string {

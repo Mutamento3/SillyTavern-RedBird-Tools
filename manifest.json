@@ -7,8 +7,9 @@
   "css": "dist/style.css",
   "generate_interceptor": "rbtThinkInterceptor",
   "author": "RedBird",
-  "version": "0.6.56",
+  "version": "0.6.57",
   "auto_update": true,
   "homePage": "https://github.com/RebBirdTD/SillyTavern-RedBird-Tools",
-  "rbt_whats_new": "角色档案的世界书里，每本书名下面写启用了几条，比如「28 / 30 条启用」。"
+  "rbt_whats_new": "工具箱有英文界面了，默认跟着酒馆的语言，也可以在「扩展 › 红鸟工具箱 › 界面 › 语言」里选。左栏的两个列表合成了「最近」。",
+  "rbt_whats_new_en": "RedBird Toolbox is now in English. It follows SillyTavern's language. To choose one, go to Extensions › RedBird Toolbox › Interface › Language."
 }

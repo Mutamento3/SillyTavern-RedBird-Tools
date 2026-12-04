@@ -2,18 +2,19 @@
  * 对白（引号里的话）的颜色，只用在红鸟自带美化上。玩家选的是一种颜色，
  * 每种在深色、浅色、护眼三套里各调一个值，在那套聊天底色上对比度至少 4.5:1（quote.test.ts 检查）。
  */
+import { t } from '../i18n/i18n';
 export type LookKind = 'dark' | 'light' | 'warm';
 
 /** 三套美化的聊天区底色（和 look.css 的 --rbd-canvas 一致）。 */
 export const CANVAS: Record<LookKind, string> = { dark: '#161618', light: '#faf9f6', warm: '#f4ecd8' };
 
 export const QUOTE_COLORS: ({ id: string; label: string } & Record<LookKind, string>)[] = [
-  { id: 'khaki', label: '卡其', dark: '#cfc79a', light: '#6f6530', warm: '#655a28' },
-  { id: 'orange', label: '柔橙', dark: '#f2a65a', light: '#a8570e', warm: '#97490b' },
-  { id: 'pink', label: '雾粉', dark: '#efa7b9', light: '#b4486a', warm: '#a03f58' },
-  { id: 'teal', label: '青绿', dark: '#7fd1c2', light: '#1f7f72', warm: '#22685c' },
-  { id: 'violet', label: '淡紫', dark: '#b9a7ff', light: '#6a54c8', warm: '#6b4fa8' },
-  { id: 'blue', label: '天蓝', dark: '#8ec5ff', light: '#2a6fb5', warm: '#2f6596' },
+  { id: 'khaki', label: t('卡其'), dark: '#cfc79a', light: '#6f6530', warm: '#655a28' },
+  { id: 'orange', label: t('柔橙'), dark: '#f2a65a', light: '#a8570e', warm: '#97490b' },
+  { id: 'pink', label: t('雾粉'), dark: '#efa7b9', light: '#b4486a', warm: '#a03f58' },
+  { id: 'teal', label: t('青绿'), dark: '#7fd1c2', light: '#1f7f72', warm: '#22685c' },
+  { id: 'violet', label: t('淡紫'), dark: '#b9a7ff', light: '#6a54c8', warm: '#6b4fa8' },
+  { id: 'blue', label: t('天蓝'), dark: '#8ec5ff', light: '#2a6fb5', warm: '#2f6596' },
 ];
 
 /** 这种颜色在这套美化上的值；没选（null）或不认识的 id 返回 null。 */

@@ -5,6 +5,7 @@
  * 新聊天在存档列表和输入框左边的 ☰ 菜单里。
  */
 import { signal } from '@preact/signals';
+import { t } from '../i18n/i18n';
 import { matchSearch } from '../core/text';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Menu } from '../ui/Menu';
@@ -19,7 +20,7 @@ import { lookApplying } from '../look/cardLook';
 import { openPersonaPicker, personaStatus, StatusBar, worldStatus } from './StatusBar';
 import { personaThumb } from '../st/personas';
 import { DropHint, ImportButton, installWindowDrop, windowDrag } from '../ui/pages/GlobalToolbox';
-import { HomeGallery } from './Home';
+import { HomeGallery, IconPicker } from './Home';
 import { charsTick, isCurrent as isCurrentChar, listCharacters, openCharacter, sortCharacters, type CharItem } from './characters';
 import { openFloatMenu } from '../ui/floatMenu';
 import {
@@ -135,7 +136,7 @@ function PersonaButton() {
   const p = personaStatus();
   if (!p.avatar) return null;
   return (
-    <button type="button" class="rbt-icon-btn rbt-nav-persona" title={`人设：${p.name}`} aria-label={`人设：${p.name}`} onClick={openPersonaPicker}>
+    <button type="button" class="rbt-icon-btn rbt-nav-persona" title={t('人设：{name}', { name: p.name })} aria-label={t('人设：{name}', { name: p.name })} onClick={openPersonaPicker}>
       <img src={personaThumb(p.avatar)} alt="" />
     </button>
   );
@@ -184,7 +185,7 @@ function setGridOpen(v: boolean): void {
 }
 
 function GlobalsGrid() {
-  const st = (k: DrawerKey) => <DrawerButton key={k} k={k} title={k === 'api' && !apiOnline.value ? 'API 没连上' : undefined} dot={k === 'api' && !apiOnline.value ? 'API 没连上' : undefined} />;
+  const st = (k: DrawerKey) => <DrawerButton key={k} k={k} title={k === 'api' && !apiOnline.value ? t('API 没连上') : undefined} dot={k === 'api' && !apiOnline.value ? t('API 没连上') : undefined} />;
   const items = [
     ...ST_KEYS.slice(0, 4).map(st),
     // 世界书也放进这一格（手机上没有状态栏，原来只能从「当前角色」那块进）
@@ -198,12 +199,12 @@ function GlobalsGrid() {
   const shown = overflow && !open ? items.slice(0, GRID_SLOTS - 1) : items;
   const hidden = items.length - shown.length;
   return (
-    <nav class="rbt-globals" aria-label="酒馆设定">
+    <nav class="rbt-globals" aria-label={t('酒馆设定')}>
       {shown}
       {overflow && (
-        <button type="button" class="rbt-gbtn rbt-grid-more" aria-expanded={open} title={open ? '收起' : `还有 ${hidden} 个`} onClick={() => setGridOpen(!open)}>
+        <button type="button" class="rbt-gbtn rbt-grid-more" aria-expanded={open} title={open ? t('收起') : t('还有 {n} 个', { n: hidden })} onClick={() => setGridOpen(!open)}>
           <i class={`fa-solid ${open ? 'fa-chevron-up' : 'fa-ellipsis'} fa-fw`} />
-          <span>{open ? '收起' : '更多'}</span>
+          <span>{open ? t('收起') : t('更多')}</span>
         </button>
       )}
     </nav>
@@ -213,9 +214,9 @@ function GlobalsGrid() {
 /** Left-column button for the toolbox's own 「全局」 overlay. */
 function GlobalButton() {
   return (
-    <button type="button" class={`rbt-gtool ${sheetOpen.value ? 'active' : ''}`} title="全局工具箱：预设、世界书、正则、插件和备份" onClick={() => openGlobal()}>
+    <button type="button" class={`rbt-gtool ${sheetOpen.value ? 'active' : ''}`} title={t('全局工具箱：预设、世界书、正则、插件和备份')} onClick={() => openGlobal()}>
       <i class="fa-solid fa-globe fa-fw" />
-      <span>全局工具箱</span>
+      <span>{t('全局工具箱')}</span>
     </button>
   );
 }
@@ -223,15 +224,15 @@ function GlobalButton() {
 /** 每一行右下角一个「⋯」：置顶、这张卡的所有存档、删除这个存档。 */
 function recentMenu(r: RecentChat, anchor: HTMLElement): void {
   openFloatMenu(anchor, `${r.name} · ${prettyChatName(r.chatId, r.name)}`, [
-    { label: r.pinned ? '取消置顶' : '置顶', icon: 'fa-thumbtack', run: () => togglePinnedChat(r) },
-    { label: '所有存档', icon: 'fa-clock-rotate-left', run: async () => {
+    { label: r.pinned ? t('取消置顶') : t('置顶'), icon: 'fa-thumbtack', run: () => togglePinnedChat(r) },
+    { label: t('所有存档'), icon: 'fa-clock-rotate-left', run: async () => {
       await openRecentChat(r);
       // 等真的换到这个聊天再打开存档页（大聊天载入慢，不等的话会列出上一张卡的存档）
       for (let i = 0; i < 50 && String(ctx().getCurrentChatId?.() ?? '') !== r.chatId; i++) await new Promise((ok) => setTimeout(ok, 100));
       await new Promise((ok) => setTimeout(ok, 300));
       trigger('#option_select_chat');
     } },
-    { label: '删除…', icon: 'fa-trash-can', danger: true, run: () => deleteRecentChat(r) },
+    { label: t('删除…'), icon: 'fa-trash-can', danger: true, run: () => deleteRecentChat(r) },
   ]);
 }
 
@@ -248,7 +249,7 @@ function RecentRow({ r, current }: { r: RecentChat; current: boolean }) {
         <span class="rbt-recent-preview">{r.preview || prettyChatName(r.chatId, r.name)}</span>
       </span>
     </button>
-    <button type="button" class="rbt-recent-more" title="置顶、所有存档、删除" aria-label="更多" aria-haspopup="menu" onClick={(e) => { e.stopPropagation(); recentMenu(r, e.currentTarget as HTMLElement); }}>
+    <button type="button" class="rbt-recent-more" title={t('置顶、所有存档、删除')} aria-label={t('更多')} aria-haspopup="menu" onClick={(e) => { e.stopPropagation(); recentMenu(r, e.currentTarget as HTMLElement); }}>
       <i class="fa-solid fa-ellipsis" />
     </button>
     </div>
@@ -285,14 +286,15 @@ function ChatList({ q }: { q: string }) {
           {g.items.map((r) => <RecentRow key={r.key} r={r} current={isCurrentChat(r, cur)} />)}
         </section>
       ))}
-      {more > 0 && <button type="button" class="rbt-recent-showmore" onClick={() => setLimit((n) => n + RECENT_PAGE * 2)}>显示更多（还有 {more} 个）</button>}
-      {!groups.length && <div class="rbt-recent-empty">{recentLoading.value ? '读取中…' : q ? '没有符合的聊天' : '还没有聊天'}</div>}
+      {more > 0 && <button type="button" class="rbt-recent-showmore" onClick={() => setLimit((n) => n + RECENT_PAGE * 2)}>{t('显示更多（还有 {n} 个）', { n: more })}</button>}
+      {!groups.length && <div class="rbt-recent-empty">{recentLoading.value ? t('读取中…') : q ? t('没有符合的聊天') : t('还没有聊天')}</div>}
     </div>
   );
 }
 
-// 左栏列表：最近聊过的聊天，或者最近导入的角色卡（刚导入、还没聊过的卡在「最近聊过」里看不到）
+// 左栏「最近」：按最近聊过排（一行一个存档），或按最近导入排（一行一个角色；刚导入、还没聊过的卡在前一种里看不到）
 type LeftMode = 'chats' | 'added';
+const LEFT_MODE_TEXT: Record<LeftMode, string> = { chats: t('最近聊过'), added: t('最近导入') };
 const LEFT_MODE_KEY = 'rbt-left-mode';
 const leftMode = signal<LeftMode>((() => { try { return localStorage.getItem(LEFT_MODE_KEY) === 'added' ? 'added' : 'chats'; } catch { return 'chats'; } })());
 function setLeftMode(m: LeftMode): void {
@@ -310,7 +312,7 @@ function AddedRow({ it }: { it: CharItem }) {
           <span class="rbt-recent-name">{it.name}</span>
           <span class="rbt-recent-time">{shortTime(it.added)}</span>
         </span>
-        <span class="rbt-recent-preview">{it.lastChat ? `上次聊过 ${shortTime(it.lastChat)}` : '还没聊过'}</span>
+        <span class="rbt-recent-preview">{it.lastChat ? t('上次聊过 {time}', { time: shortTime(it.lastChat) }) : t('还没聊过')}</span>
       </span>
     </button>
   );
@@ -326,7 +328,7 @@ function AddedList({ q }: { q: string }) {
       .filter((i) => matchSearch(query, i.name, i.note));
     const out: { label: string; items: CharItem[] }[] = [];
     for (const it of items) {
-      const label = it.added ? timeGroup({ time: it.added } as RecentChat) : '更早';
+      const label = it.added ? timeGroup({ time: it.added } as RecentChat) : t('更早');
       const last = out[out.length - 1];
       if (last?.label === label) last.items.push(it);
       else out.push({ label, items: [it] });
@@ -337,11 +339,11 @@ function AddedList({ q }: { q: string }) {
     <div class="rbt-recent">
       {groups.map((g) => (
         <section key={g.label} class="rbt-recent-group">
-          <h4>{g.label}导入</h4>
+          <h4>{t('{when}导入', { when: g.label })}</h4>
           {g.items.map((it) => <AddedRow key={it.key} it={it} />)}
         </section>
       ))}
-      {!groups.length && <div class="rbt-recent-empty">{q ? '没有符合的角色' : '还没有角色卡'}</div>}
+      {!groups.length && <div class="rbt-recent-empty">{q ? t('没有符合的角色') : t('还没有角色卡')}</div>}
     </div>
   );
 }
@@ -365,7 +367,7 @@ function openTemporaryChat(): void {
 
 /** Leaving the shell is easy to click by accident, so confirm and say how to come back. */
 export async function leaveShell(): Promise<void> {
-  const ok = await confirmText('切回原版界面？', '想回来时，点输入框旁边的魔法棒 › 打开红鸟三栏界面。', '切回原版');
+  const ok = await confirmText(t('切回原版界面？'), t('想回来时，点输入框旁边的魔法棒 › 打开红鸟三栏界面。'), t('切回原版'));
   if (ok) setShellEnabled(false);
 }
 
@@ -395,12 +397,12 @@ function FootMore({ version }: { version: string }) {
   );
   return (
     <div class="rbt-foot-more" ref={ref}>
-      <button type="button" class={'rbt-foot-btn' + (open ? ' active' : '')} title="更多：酒馆的文档、GitHub、Discord" aria-label="更多" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" class={'rbt-foot-btn' + (open ? ' active' : '')} title={t('更多：酒馆的文档、GitHub、Discord')} aria-label={t('更多')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         <i class="fa-solid fa-ellipsis fa-fw" />
       </button>
       {open && (
         <Menu title="SillyTavern" cls="rbt-foot-menu" menuRef={menuRef} onClose={() => setOpen(false)}>
-          {link('https://docs.sillytavern.app/', 'fa-solid fa-circle-question', '酒馆文档')}
+          {link('https://docs.sillytavern.app/', 'fa-solid fa-circle-question', t('酒馆文档'))}
           {link('https://github.com/SillyTavern/SillyTavern', 'fa-brands fa-github', 'GitHub')}
           {link('https://discord.gg/sillytavern', 'fa-brands fa-discord', 'Discord')}
           {version && <div class="rbt-menu-caption">SillyTavern {version}</div>}
@@ -419,26 +421,26 @@ function LeftColumn() {
     if (!phone) return;
     const el = (e.target as HTMLElement).closest('button, a');
     // 「更多 / 收起」只是展开图标格，不算选了东西
-    if (!el || el.closest('.rbt-left-head, .rbt-segctl, .rbt-grid-more, .rbt-recent-more')) return;
+    if (!el || el.closest('.rbt-left-head, .rbt-left-search, .rbt-grid-more, .rbt-recent-more')) return;
     setTimeout(() => setNavOpen(false), 0);
   };
 
   return (
-    <aside class="rbt-left" aria-label="RedBird 左栏" onClickCapture={autoClose}>
+    <aside class="rbt-left" aria-label={t('RedBird 左栏')} onClickCapture={autoClose}>
       <div class="rbt-left-head">
         <div class="rbt-left-brand">
-          <button type="button" class="rbt-brand" title="回到首页" onClick={() => { goHome(); if (phone) setNavOpen(false); }}>
+          <button type="button" class="rbt-brand" title={t('回到首页')} onClick={() => { goHome(); if (phone) setNavOpen(false); }}>
             <i class="rbt-brand-mark fa-solid fa-crow" aria-hidden="true" />
-            <span>首页</span>
+            <span>{t('首页')}</span>
           </button>
           <Version />
         </div>
         {phone ? (
-          <button type="button" class="rbt-icon-btn" title="关闭" aria-label="关闭" onClick={() => setNavOpen(false)}>
+          <button type="button" class="rbt-icon-btn" title={t('关闭')} aria-label={t('关闭')} onClick={() => setNavOpen(false)}>
             <i class="fa-solid fa-xmark" />
           </button>
         ) : (
-          <button type="button" class="rbt-icon-btn" title="收起左栏" onClick={() => setCollapsed(true)}>
+          <button type="button" class="rbt-icon-btn" title={t('收起左栏')} onClick={() => setCollapsed(true)}>
             <i class="fa-solid fa-angles-left" />
           </button>
         )}
@@ -448,25 +450,27 @@ function LeftColumn() {
       <GlobalsGrid />
 
       <div class="rbt-left-actions">
-        <div class="rbt-segctl" role="tablist" aria-label="左栏列表">
-          <button type="button" role="tab" class={leftMode.value === 'chats' ? 'active' : ''} aria-selected={leftMode.value === 'chats'} onClick={() => setLeftMode('chats')}>最近聊过</button>
-          <button type="button" role="tab" class={leftMode.value === 'added' ? 'active' : ''} aria-selected={leftMode.value === 'added'} onClick={() => setLeftMode('added')}>最近导入</button>
+        <h3 class="rbt-left-title">{t('最近')}</h3>
+        <div class="rbt-left-search">
+          <label class="rbt-search">
+            <i class="fa-solid fa-magnifying-glass" />
+            <input type="search" placeholder={leftMode.value === 'chats' ? t('搜索聊天') : t('搜索角色')} value={q} onInput={(e) => setQ((e.currentTarget as HTMLInputElement).value)} />
+          </label>
+          {/* 只显示图标；按「最近导入」排时亮起来，下面的分组标题也写着「…导入」 */}
+          <IconPicker icon="fa-arrow-down-wide-short" name={t('排序')} label={LEFT_MODE_TEXT[leftMode.value]} title={t('排序方式')} value={leftMode.value} active={leftMode.value === 'added'}
+            options={(Object.keys(LEFT_MODE_TEXT) as LeftMode[]).map((k) => ({ value: k, text: LEFT_MODE_TEXT[k] }))} onChange={(v) => setLeftMode(v as LeftMode)} />
         </div>
-        <label class="rbt-search">
-          <i class="fa-solid fa-magnifying-glass" />
-          <input type="search" placeholder={leftMode.value === 'chats' ? '搜索聊天' : '搜索角色'} value={q} onInput={(e) => setQ((e.currentTarget as HTMLInputElement).value)} />
-        </label>
       </div>
 
       {leftMode.value === 'chats' ? <ChatList q={q} /> : <AddedList q={q} />}
 
       {/* 底部一行：临时聊天、原版界面（离开三栏界面的出口，要一眼看到），其余收进 ⋯ */}
       <div class="rbt-left-foot">
-        <button type="button" class="rbt-foot-btn" title="和酒馆助手临时聊几句，不会保存" onClick={openTemporaryChat}>
-          <i class="fa-solid fa-comment-dots fa-fw" /> 临时聊天
+        <button type="button" class="rbt-foot-btn" title={t('和酒馆助手临时聊几句，不会保存')} onClick={openTemporaryChat}>
+          <i class="fa-solid fa-comment-dots fa-fw" /> {t('临时聊天')}
         </button>
-        <button type="button" class="rbt-foot-btn" title="关掉三栏界面，回到酒馆原来的界面" onClick={() => { void leaveShell(); }}>
-          <i class="fa-solid fa-table-columns fa-fw" /> 原版界面
+        <button type="button" class="rbt-foot-btn" title={t('关掉三栏界面，回到酒馆原来的界面')} onClick={() => { void leaveShell(); }}>
+          <i class="fa-solid fa-table-columns fa-fw" /> {t('原版界面')}
         </button>
         <FootMore version={version} />
       </div>
@@ -479,7 +483,7 @@ function LeftColumn() {
 /** 「世界书（N）」: N = how many books are loaded in this chat (card, extra, chat, persona, global); a dot when another card's book is on globally. */
 function WorldButton({ grid }: { grid?: boolean }) {
   const w = worldStatus();
-  return <DrawerButton k="worldinfo" compact={!grid} label={grid ? '世界书' : `世界书（${w.count}）`} count={grid ? w.count : undefined} title={w.warn ? `${w.title}
+  return <DrawerButton k="worldinfo" compact={!grid} label={grid ? t('世界书') : t('世界书（{n}）', { n: w.count })} count={grid ? w.count : undefined} title={w.warn ? `${w.title}
 ${w.warn}` : w.title} dot={w.warn} />;
 }
 
@@ -492,7 +496,7 @@ function SwitchProgress() {
   const card = applyingCard.value;
   const look = lookApplying.value;
   if (p === null && card === null && look === null) return null;
-  const label = p !== null ? `正在换成预设「${p}」` : card !== null ? `正在换成「${card}」的配套` : look ? `正在换上美化「${look}」` : '正在换回全局美化';
+  const label = p !== null ? t('正在换成预设「{name}」', { name: p }) : card !== null ? t('正在换成「{name}」的配套', { name: card }) : look ? t('正在换上美化「{name}」', { name: look }) : t('正在换回全局美化');
   return <div class="rbt-nav-progress" role="progressbar" aria-label={label} title={label} />;
 }
 
@@ -509,15 +513,15 @@ function NavBar() {
   if (compact.value) {
     return (
       <header class="rbt-nav rbt-nav-phone">
-        <button type="button" class="rbt-icon-btn rbt-nav-menu" title="菜单" aria-label="菜单" onClick={() => setNavOpen(true)}>
+        <button type="button" class="rbt-icon-btn rbt-nav-menu" title={t('菜单')} aria-label={t('菜单')} onClick={() => setNavOpen(true)}>
           <i class="fa-solid fa-bars" />
         </button>
         <div class="rbt-nav-title">
           {home ? (
-            <span class="rbt-nav-name">{inTempChat ? '临时聊天' : '首页'}</span>
+            <span class="rbt-nav-name">{inTempChat ? t('临时聊天') : t('首页')}</span>
           ) : (
             /* 点头像和名字：和多数聊天软件一样，打开这个角色（编辑角色）。名字下面一行灰字是现在的存档 */
-            <button type="button" class="rbt-nav-who" title={`编辑角色「${name}」`} {...drawerButtonHandlers('characters')}>
+            <button type="button" class="rbt-nav-who" title={t('编辑角色「{name}」', { name })} {...drawerButtonHandlers('characters')}>
               {char && <img class="rbt-nav-avatar" src={c.getThumbnailUrl('avatar', char.avatar)} alt="" />}
               <span class="rbt-nav-who-text">
                 <span class="rbt-nav-name">{name}</span>
@@ -530,7 +534,7 @@ function NavBar() {
             和电脑状态栏里的人设是同一个入口（打开人设面板） */}
         <div class="rbt-nav-actions">
           {chatId && (
-            <button type="button" class="rbt-icon-btn" title={`「${name}」的所有存档：换一个、改名、删除`} aria-label="存档" onClick={() => trigger('#option_select_chat')}>
+            <button type="button" class="rbt-icon-btn" title={t('「{name}」的所有存档：换一个、改名、删除', { name })} aria-label={t('存档')} onClick={() => trigger('#option_select_chat')}>
               <i class="fa-solid fa-clock-rotate-left" />
             </button>
           )}
@@ -545,31 +549,31 @@ function NavBar() {
   return (
     <header class="rbt-nav">
       {leftCollapsed.value && (
-        <button type="button" class="rbt-icon-btn" title="展开左栏" onClick={() => setCollapsed(false)}>
+        <button type="button" class="rbt-icon-btn" title={t('展开左栏')} onClick={() => setCollapsed(false)}>
           <i class="fa-solid fa-angles-right" />
         </button>
       )}
       <div class="rbt-nav-title">
         {home ? (
-          <span class="rbt-nav-name">{inTempChat ? '临时聊天' : '首页'}</span>
+          <span class="rbt-nav-name">{inTempChat ? t('临时聊天') : t('首页')}</span>
         ) : (
           <>
             {/* 点头像和名字：打开编辑角色（和手机一样） */}
-            <button type="button" class="rbt-nav-who" title={`编辑角色「${name}」`} {...drawerButtonHandlers('characters')}>
+            <button type="button" class="rbt-nav-who" title={t('编辑角色「{name}」', { name })} {...drawerButtonHandlers('characters')}>
               {char && <img class="rbt-nav-avatar" src={c.getThumbnailUrl('avatar', char.avatar)} alt="" />}
               <span class="rbt-nav-name">{name}</span>
             </button>
             {/* 顺序（电脑、手机一样）：名字（点了编辑角色）→ 存档 → 新聊天 */}
             {chatId && (
-              <button type="button" class="rbt-gbtn compact rbt-nav-save" title={`「${name}」的所有存档：换一个、改名、删除`} onClick={() => trigger('#option_select_chat')}>
+              <button type="button" class="rbt-gbtn compact rbt-nav-save" title={t('「{name}」的所有存档：换一个、改名、删除', { name })} onClick={() => trigger('#option_select_chat')}>
                 <i class="fa-solid fa-clock-rotate-left fa-fw" />
-                <span>存档 · {shortSaveName(chatId, name)}</span>
+                <span>{t('存档 · {name}', { name: shortSaveName(chatId, name) })}</span>
                 <i class="fa-solid fa-chevron-down rbt-nav-save-chev" />
               </button>
             )}
-            <button type="button" class="rbt-gbtn compact rbt-nav-new" title={`给「${name}」开一个新存档`} onClick={newChat}>
+            <button type="button" class="rbt-gbtn compact rbt-nav-new" title={t('给「{name}」开一个新存档', { name })} onClick={newChat}>
               <i class="fa-solid fa-pen-to-square fa-fw" />
-              <span>新聊天</span>
+              <span>{t('新聊天')}</span>
             </button>
           </>
         )}
@@ -676,7 +680,7 @@ function Version() {
   if (latest) {
     return (
       <button type="button" class="rbt-ver new" onClick={() => { void askUpdate(latest); }}>
-        更新<span class="rbt-ver-dot" aria-hidden="true" />
+        {t('更新')}<span class="rbt-ver-dot" aria-hidden="true" />
       </button>
     );
   }

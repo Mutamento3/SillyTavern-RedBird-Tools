@@ -3,6 +3,7 @@
  * 每一项只露一点点字——够看出「不是空的」「是不是那个」就行，完整的在鼠标悬停的提示里。
  * 和这张卡专用的（或它专用预设的预设专用模型）不一样时，前面亮一个琥珀色小点；点一下打开酒馆对应的面板。
  */
+import { t } from '../i18n/i18n';
 import { ctx, currentCharacter, loaded, settings } from '../st/st';
 import { currentPresetName, cardInfo } from '../tools/cards/cards';
 import { currentBookScopes } from '../tools/flow/capture';
@@ -42,7 +43,7 @@ function Item({ kind, icon, img, text, title, warn, badge, drawer, busy, onOpen 
       aria-busy={busy || undefined}
       onClick={onOpen ?? (() => openDrawer(drawer))}
     >
-      {busy ? <span class="rbt-spin rbt-stat-spin" role="status" aria-label="正在换" />
+      {busy ? <span class="rbt-spin rbt-stat-spin" role="status" aria-label={t('正在换')} />
         : img ? <img class="rbt-stat-img" src={img} alt="" /> : <i class={`fa-solid ${icon} fa-fw`} />}
       <span class="rbt-stat-text">{text}</span>
       {badge && <i class={`fa-solid ${badge} rbt-stat-badge`} />}
@@ -52,10 +53,10 @@ function Item({ kind, icon, img, text, title, warn, badge, drawer, busy, onOpen 
 }
 
 const PERSONA_SOURCE: Record<string, { icon: string; label: string }> = {
-  chat: { icon: 'fa-lock', label: '锁定在这个聊天' },
-  character: { icon: 'fa-link', label: '绑定了这张卡' },
-  group: { icon: 'fa-link', label: '绑定了这个群聊' },
-  default: { icon: 'fa-star', label: '默认人设' },
+  chat: { icon: 'fa-lock', label: t('锁定在这个聊天') },
+  character: { icon: 'fa-link', label: t('绑定了这张卡') },
+  group: { icon: 'fa-link', label: t('绑定了这个群聊') },
+  default: { icon: 'fa-star', label: t('默认人设') },
 };
 
 /**
@@ -100,15 +101,15 @@ export function StatusBar() {
   // 预设
   const preset = currentPresetName();
   const recPreset = info?.preset?.name;
-  const presetWarn = recPreset && recPreset !== preset ? `这张卡专用「${recPreset}」` : undefined;
+  const presetWarn = recPreset && recPreset !== preset ? t('这张卡专用「{name}」', { name: recPreset }) : undefined;
 
   // 模型
   const model = modelsApply() ? currentModel() : null;
   const cardModel = char ? s.profiles[char.avatar]?.model : undefined;
   const wantModel = cardModel ?? (char && recPreset ? presetModel(recPreset) ?? undefined : undefined);
   const conn = activeConnection();
-  const modelWarn = !apiOnline.value ? 'API 没连上' : wantModel && !sameModel(wantModel, model) ? `${cardModel ? '这张卡专用' : '预设专用'} ${modelLabel(wantModel)}` : undefined;
-  const shortModel = conn.model ? conn.model.split('/').pop()! : '没选模型';
+  const modelWarn = !apiOnline.value ? t('API 没连上') : wantModel && !sameModel(wantModel, model) ? (cardModel ? t('这张卡专用 {model}', { model: modelLabel(wantModel) }) : t('预设专用 {model}', { model: modelLabel(wantModel) })) : undefined;
+  const shortModel = conn.model ? conn.model.split('/').pop()! : t('没选模型');
 
   // 世界书
   const w = worldStatus();
@@ -118,18 +119,18 @@ export function StatusBar() {
   const src = PERSONA_SOURCE[p.source];
 
   return (
-    <div class="rbt-statusbar" aria-label="现在用的预设、模型、世界书和人设">
-      <Item kind="preset" drawer="preset" icon="fa-sliders" text={preset || '无'} title={`预设：${preset || '（没有）'}`} warn={presetWarn} busy={working.value.has('preset')} />
-      <Item kind="model" drawer="api" icon="fa-plug" text={shortModel} title={`API：${conn.api}\n模型：${conn.model || '（没选）'}`} warn={modelWarn} busy={working.value.has('model')} />
-      <Item kind="world" drawer="worldinfo" icon="fa-book-atlas" text={w.count ? String(w.count) : '无'} title={w.title} warn={w.warn} />
+    <div class="rbt-statusbar" aria-label={t('现在用的预设、模型、世界书和人设')}>
+      <Item kind="preset" drawer="preset" icon="fa-sliders" text={preset || t('无')} title={t('预设：{name}', { name: preset || t('（没有）') })} warn={presetWarn} busy={working.value.has('preset')} />
+      <Item kind="model" drawer="api" icon="fa-plug" text={shortModel} title={t('API：{api}\n模型：{model}', { api: conn.api, model: conn.model || t('（没选）') })} warn={modelWarn} busy={working.value.has('model')} />
+      <Item kind="world" drawer="worldinfo" icon="fa-book-atlas" text={w.count ? String(w.count) : t('无')} title={w.title} warn={w.warn} />
       {p.avatar && (
         <Item
           kind="persona" drawer="persona"
           onOpen={openPersonaPicker}
           img={personaThumb(p.avatar)}
-          text={p.name || '人设'}
+          text={p.name || t('人设')}
           badge={src?.icon}
-          title={`人设：${p.name}\n${src ? src.label : '手动选的，没有绑定'}`}
+          title={`${t('人设：{name}', { name: p.name })}\n${src ? src.label : t('手动选的，没有绑定')}`}
         />
       )}
     </div>
@@ -144,13 +145,13 @@ export function worldStatus(): { count: number; title: string; warn?: string } {
   const scopes = currentBookScopes();
   const books = [...new Set([...scopes.character, ...scopes.chat, ...scopes.persona, ...scopes.global])];
   const stray = char ? planForView(char).worldsOff : [];
-  const worldWarn = stray.length ? `全局开着别的卡的世界书：${stray.join('、')}` : undefined;
+  const worldWarn = stray.length ? t('全局开着别的卡的世界书：{list}', { list: stray.join(t('、')) }) : undefined;
   const worldTitle = books.length
-    ? ['这张卡', '这个聊天', '用户人设', '全局'].map((label, i) => {
+    ? [t('这张卡'), t('这个聊天'), t('用户人设'), t('全局')].map((label, i) => {
       const list = [...[scopes.character, scopes.chat, scopes.persona, scopes.global][i]];
-      return list.length ? `${label}：${list.join('、')}` : '';
+      return list.length ? t('{label}：{list}', { label, list: list.join(t('、')) }) : '';
     }).filter(Boolean).join('\n')
-    : '现在没有加载世界书';
+    : t('现在没有加载世界书');
 
-  return { count: books.length, title: `世界书（${books.length} 本）\n${worldTitle}`, warn: worldWarn };
+  return { count: books.length, title: `${t('世界书（{n} 本）', { n: books.length })}\n${worldTitle}`, warn: worldWarn };
 }

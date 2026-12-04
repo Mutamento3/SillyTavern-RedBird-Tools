@@ -29,8 +29,9 @@ import { GLOBAL_TAB_LABELS, openDetail } from '../views';
 import { bindPersona, boundPersonas, personaTick, unbindPersona, watchPersonas } from './parts';
 import { MenuHead, ModelForm, Popup, type Opt } from './setupParts';
 import { IconPicker } from '../../shell/Home';
+import { t } from '../../i18n/i18n';
 
-const COL = { preset: '预设', model: '模型', persona: '用户人设', theme: '美化', worlds: '全局世界书', regex: '全局正则' } as const;
+const COL = { preset: t('预设'), model: t('模型'), persona: t('用户人设'), theme: t('美化'), worlds: t('全局世界书'), regex: t('全局正则') };
 const SHOW = 3;
 
 interface Row {
@@ -102,7 +103,7 @@ function unbindTheme(r: Row): void {
 
 /** 美化的灰字：删掉了就不会换。 */
 function themeNote(r: Row): string | undefined {
-  return r.themeMissing ? '美化不可用，保留当前美化。' : undefined;
+  return r.themeMissing ? t('美化不可用，保留当前美化。') : undefined;
 }
 
 function unbindPersonaUndo(r: Row, id: string, name: string): void {
@@ -114,7 +115,7 @@ type ListKey = 'worlds' | 'regex';
 /** 这张卡专用的全局世界书 / 全局正则开关：[键, 显示的字]。 */
 function listOf(r: Row, k: ListKey): [string, string][] {
   const m = r.profile?.[k] ?? {};
-  return Object.entries(m).map(([key, on]) => [key, `${on ? '启用' : '停用'} ${k === 'regex' ? regexName(key) : key}`]);
+  return Object.entries(m).map(([key, on]) => { const name = k === 'regex' ? regexName(key) : key; return [key, on ? t('启用 {name}', { name }) : t('停用 {name}', { name })]; });
 }
 
 function unbindItem(r: Row, k: ListKey, key: string, text: string): void {
@@ -129,7 +130,7 @@ async function unbindAll(r: Row): Promise<void> {
   const personas = r.personas.map((p) => p.id);
   const undo = await revertCard(r.avatar);
   for (const id of personas) unbindPersona(id, r.avatar);
-  toast('success', `已清除「${r.name}」的专用设置（含人设关联）。点这里撤销。`, APP_NAME, {
+  toast('success', t('已清除「{name}」的专用设置（含人设关联）。点这里撤销。', { name: r.name }), APP_NAME, {
     timeOut: 8000,
     onclick: async () => { await undo(); for (const id of personas) bindPersona(id, r.avatar); },
   });
@@ -138,7 +139,17 @@ async function unbindAll(r: Row): Promise<void> {
 // ------------------------------------------------------------ 直接设专用预设 / 模型 ---
 
 type PickKey = 'preset' | 'model' | 'persona' | 'theme';
-const PICK_LABEL: Record<PickKey, string> = { preset: '选预设', model: '选模型', persona: '选人设', theme: '选美化' };
+const PICK_LABEL: Record<PickKey, string> = { preset: t('选预设'), model: t('选模型'), persona: t('选人设'), theme: t('选美化') };
+/** 选择框标题「「卡名」的专用预设」、设好后的通知，每项一句完整的话。 */
+type Vars = Record<string, string>;
+const PICK_TITLE: Record<PickKey, (v: Vars) => string> = {
+  preset: (v) => t('「{name}」的专用预设', v), model: (v) => t('「{name}」的专用模型', v),
+  persona: (v) => t('「{name}」的用户人设', v), theme: (v) => t('「{name}」的专用美化', v),
+};
+const PICK_DONE: Record<PickKey, (v: Vars) => string> = {
+  preset: (v) => t('已把「{name}」的专用预设设为「{label}」。{next}', v), model: (v) => t('已把「{name}」的专用模型设为「{label}」。{next}', v),
+  persona: (v) => t('已把「{name}」的用户人设设为「{label}」。{next}', v), theme: (v) => t('已把「{name}」的专用美化设为「{label}」。{next}', v),
+};
 
 /** 设好了说一声：不在聊的卡只是记下来，下次进这张卡才换。 */
 async function bindItem(r: Row, k: PickKey, value: string | ModelChoice, label: string): Promise<void> {
@@ -150,8 +161,7 @@ async function bindItem(r: Row, k: PickKey, value: string | ModelChoice, label: 
     else now = false;
   } else if (k === 'theme') setCardTheme(r.avatar, r.name, String(value));
   else await setCardItem(r.avatar, r.name, k, value);
-  const what = k === 'persona' ? COL.persona : `专用${COL[k]}`;
-  toast('success', `已把「${r.name}」的${what}设为「${label}」。${now ? '现在已经换上。' : '下次进这张卡时换上。'}`, APP_NAME);
+  toast('success', PICK_DONE[k]({ name: r.name, label, next: now ? t('现在已经换上。') : t('下次进这张卡时换上。') }), APP_NAME);
 }
 
 function pickOptions(k: PickKey, source: string, pick: (v: string | ModelChoice, label: string) => void): Opt[] {
@@ -171,8 +181,8 @@ function AddPick({ r, k }: { r: Row; k: PickKey }) {
   const pick = (value: string | ModelChoice, label: string) => { close(); void bindItem(r, k, value, label); };
   const source = currentModel()?.source ?? String(ctx().chatCompletionSettings?.chat_completion_source ?? '');
   return (
-    <Popup title={`「${r.name}」的${k === 'persona' ? COL.persona : `专用${COL[k]}`}`} open={open} onClose={close} options={open ? pickOptions(k, source, pick) : []} fixed cls="rbt-ct-addpick"
-      bottom={k === 'model' ? <><MenuHead>列表里没有，手动填写</MenuHead><ModelForm initial={{ source, model: '' }} onUse={(m) => pick(m, m.model)} /></> : undefined}>
+    <Popup title={PICK_TITLE[k]({ name: r.name })} open={open} onClose={close} options={open ? pickOptions(k, source, pick) : []} fixed cls="rbt-ct-addpick"
+      bottom={k === 'model' ? <><MenuHead>{t('列表里没有，手动填写')}</MenuHead><ModelForm initial={{ source, model: '' }} onUse={(m) => pick(m, m.model)} /></> : undefined}>
       <button type="button" class="rbt-ct-add" aria-expanded={open} aria-haspopup="listbox" onClick={() => setOpen(!open)}>
         <i class="fa-solid fa-plus" aria-hidden="true" /> {PICK_LABEL[k]}
       </button>
@@ -187,7 +197,7 @@ function Pill({ text, onRemove, tone, sub, full }: { text: string; onRemove?: ()
     <span class="rbt-ct-cellitem">
       <span class={`rbt-ct-pill ${tone ? `tone-${tone}` : ''}`}>
         <span class="rbt-ct-pill-text" title={full ?? text}>{text}</span>
-        {onRemove && <button type="button" class="rbt-ct-x" title={`取消专用「${text}」`} aria-label={`取消专用「${text}」`} onClick={onRemove}><i class="fa-solid fa-xmark" /></button>}
+        {onRemove && <button type="button" class="rbt-ct-x" title={t('取消专用「{name}」', { name: text })} aria-label={t('取消专用「{name}」', { name: text })} onClick={onRemove}><i class="fa-solid fa-xmark" /></button>}
       </span>
       {sub && <small class={`rbt-ct-sub ${tone ? `tone-${tone}` : ''}`}>{sub}</small>}
     </span>
@@ -205,7 +215,7 @@ function ListCell({ r, k }: { r: Row; k: ListKey }) {
   return (
     <span class="rbt-ct-pills">
       {shown.map(([key, text]) => <Pill key={key} text={text} onRemove={() => unbindItem(r, k, key, text)} />)}
-      {list.length > SHOW && <button type="button" class="rbt-ct-more" onClick={() => setAll(!all)}>{all ? '收起' : `+${list.length - SHOW}`}</button>}
+      {list.length > SHOW && <button type="button" class="rbt-ct-more" onClick={() => setAll(!all)}>{all ? t('收起') : `+${list.length - SHOW}`}</button>}
     </span>
   );
 }
@@ -213,8 +223,8 @@ function ListCell({ r, k }: { r: Row; k: ListKey }) {
 function PresetCell({ r }: { r: Row }) {
   const p = r.profile?.preset;
   if (!p) return <AddPick r={r} k="preset" />;
-  if (r.presetMissing) return <Pill text={p.name} tone="warn" sub="预设不可用，保留当前预设。" onRemove={() => unbindPreset(r)} />;
-  if (r.presetOtherApi) return <Pill text={p.name} sub={`预设适用于「${apiLabel(p.api)}」，当前接口不匹配。`} onRemove={() => unbindPreset(r)} />;
+  if (r.presetMissing) return <Pill text={p.name} tone="warn" sub={t('预设不可用，保留当前预设。')} onRemove={() => unbindPreset(r)} />;
+  if (r.presetOtherApi) return <Pill text={p.name} sub={t('预设适用于「{api}」，当前接口不匹配。', { api: apiLabel(p.api) })} onRemove={() => unbindPreset(r)} />;
   return <Pill text={p.name} onRemove={() => unbindPreset(r)} />;
 }
 
@@ -223,7 +233,7 @@ function ModelCell({ r }: { r: Row }) {
   if (r.profile?.model) return <Pill text={r.profile.model.model} full={modelLabel(r.profile.model)} onRemove={() => unbindModel(r)} />;
   const add = modelsApply() ? <AddPick r={r} k="model" /> : null;
   // 继承来的模型在上，「＋ 选模型」固定在下一行（并排时有的放得下、有的被挤下去，参差不齐）
-  if (r.inherited) return <span class="rbt-ct-stack"><Soft text={r.inherited.model} sub="预设专用模型" />{add}</span>;
+  if (r.inherited) return <span class="rbt-ct-stack"><Soft text={r.inherited.model} sub={t('预设专用模型')} />{add}</span>;
   return add ?? <Dash />;
 }
 
@@ -244,8 +254,8 @@ function ThemeCell({ r }: { r: Row }) {
 function RowMenu({ r, children }: { r: Row; children?: preact.ComponentChildren }) {
   return (
     <MoreMenu title={r.name} img={thumbnailUrl(r.avatar)} items={[
-      { icon: 'fa-id-card', text: '打开角色档案', onClick: () => openDetail({ kind: 'card', avatar: r.avatar }, GLOBAL_TAB_LABELS.cards) },
-      ...(r.has ? [{ icon: 'fa-rotate-left', text: '清除专用设置', danger: true, onClick: () => { void unbindAll(r); } }] : []),
+      { icon: 'fa-id-card', text: t('打开角色档案'), onClick: () => openDetail({ kind: 'card', avatar: r.avatar }, GLOBAL_TAB_LABELS.cards) },
+      ...(r.has ? [{ icon: 'fa-rotate-left', text: t('清除专用设置'), danger: true, onClick: () => { void unbindAll(r); } }] : []),
     ]}>{children}</MoreMenu>
   );
 }
@@ -266,7 +276,7 @@ function useRows(): Row[] {
 }
 
 type Sort = 'custom' | 'recent' | 'name';
-const SORT_TEXT: Record<Sort, string> = { custom: '有专用设置的在前', recent: '最近聊过', name: '名称' };
+const SORT_TEXT: Record<Sort, string> = { custom: t('有专用设置的在前'), recent: t('最近聊过'), name: t('名称') };
 const SORT_KEY = 'rbt-ct-sort';
 
 /** 正在聊的卡一直排第一；其余按选的方式排。 */
@@ -279,10 +289,10 @@ function sortRows(rows: Row[], sort: Sort): Row[] {
 function Toolbar({ q, setQ, sort, setSort, count }: { q: string; setQ: (v: string) => void; sort: Sort; setSort: (v: Sort) => void; count: number }) {
   return (
     <div class="rbt-ct-bar">
-      <input class="text_pole rbt-ct-search" type="search" placeholder="搜索角色" value={q} onInput={(e) => setQ((e.currentTarget as HTMLInputElement).value)} />
-      <IconPicker icon="fa-arrow-down-wide-short" name="排序" label={`排序：${SORT_TEXT[sort]}`} title="排序方式" value={sort} onChange={(v) => setSort(v as Sort)}
+      <input class="text_pole rbt-ct-search" type="search" placeholder={t('搜索角色')} value={q} onInput={(e) => setQ((e.currentTarget as HTMLInputElement).value)} />
+      <IconPicker icon="fa-arrow-down-wide-short" name={t('排序')} label={t('排序：{v}', { v: SORT_TEXT[sort] })} title={t('排序方式')} value={sort} onChange={(v) => setSort(v as Sort)}
         options={(Object.keys(SORT_TEXT) as Sort[]).map((k) => ({ value: k, text: SORT_TEXT[k] }))} />
-      <small class="rbt-muted rbt-ct-count">{count} 张卡</small>
+      <small class="rbt-muted rbt-ct-count">{t('{n} 张卡', { n: count })}</small>
     </div>
   );
 }
@@ -298,7 +308,7 @@ export function CardsTablePage() {
   return (
     <div class="rbt-page rbt-ct">
       <Toolbar q={q} setQ={setQ} sort={sort} setSort={setSort} count={shown.length} />
-      {!shown.length && <Empty>没有符合的角色。</Empty>}
+      {!shown.length && <Empty>{t('没有符合的角色。')}</Empty>}
       {shown.length > 0 && <Table rows={shown} />}
     </div>
   );
@@ -310,7 +320,7 @@ function Who({ r }: { r: Row }) {
     <RowMenu r={r}>
       <span class="rbt-ct-who">
         <img class="rbt-ct-avatar" src={thumbnailUrl(r.avatar)} alt="" loading="lazy" />
-        <span class="rbt-ct-who-t"><span class="rbt-ct-name">{r.name}</span>{r.isCurrent && <Tag tone="accent">正在聊</Tag>}</span>
+        <span class="rbt-ct-who-t"><span class="rbt-ct-name">{r.name}</span>{r.isCurrent && <Tag tone="accent">{t('正在聊')}</Tag>}</span>
       </span>
     </RowMenu>
   );
@@ -340,7 +350,7 @@ function useEdges(): [preact.RefObject<HTMLDivElement>, string, () => void] {
 
 /** 表头：列名，下面一行小字写全局用的是什么（没设专用的卡就用它），不在每一行重复。 */
 function Head({ k, g }: { k: PickKey; g: string }) {
-  return <th>{COL[k]}{g && <small class="rbt-ct-th-g" title={`全局：${g}`}>全局：{g}</small>}</th>;
+  return <th>{COL[k]}{g && <small class="rbt-ct-th-g" title={t('全局：{v}', { v: g })}>{t('全局：{v}', { v: g })}</small>}</th>;
 }
 
 function globals(): Record<PickKey, string> {
@@ -361,7 +371,7 @@ function Table({ rows }: { rows: Row[] }) {
     <div ref={ref} class={`rbt-ct-scroll${edge}`} onScroll={measure}>
       <table class="rbt-ct-table">
         <thead>
-          <tr><th>角色</th><Head k="preset" g={g.preset} /><Head k="model" g={g.model} /><Head k="persona" g={g.persona} /><Head k="theme" g={g.theme} /><th>{COL.worlds}</th><th>{COL.regex}</th><th /></tr>
+          <tr><th>{t('角色@@列')}</th><Head k="preset" g={g.preset} /><Head k="model" g={g.model} /><Head k="persona" g={g.persona} /><Head k="theme" g={g.theme} /><th>{COL.worlds}</th><th>{COL.regex}</th><th /></tr>
         </thead>
         <tbody>
           {rows.map((r) => (

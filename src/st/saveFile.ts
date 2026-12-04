@@ -5,6 +5,7 @@
  * 那一页没有返回键，退不回酒馆。所以那里弹系统的分享菜单（存储到文件、存储图像），用完自动回来；
  * 其他地方照常下载。
  */
+import { t } from '../i18n/i18n';
 import { toast } from './st';
 
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -31,7 +32,7 @@ export async function saveFiles(files: File[]): Promise<void> {
       if (why === 'AbortError') return;
       // 准备文件（比如从酒馆取卡）花的时间长了，系统不让直接弹菜单：等玩家点一下再弹
       if (why === 'NotAllowedError') {
-        toast('info', '文件准备好了。点这里保存。', undefined, { onclick: () => { void navigator.share({ files }).catch(() => {}); }, timeOut: 15000 });
+        toast('info', t('文件准备好了。点这里保存。'), undefined, { onclick: () => { void navigator.share({ files }).catch(() => {}); }, timeOut: 15000 });
         return;
       }
     }

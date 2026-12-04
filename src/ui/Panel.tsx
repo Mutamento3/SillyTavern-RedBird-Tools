@@ -1,4 +1,5 @@
 import { signal } from '@preact/signals';
+import { t } from '../i18n/i18n';
 import { TitleBar } from './TitleBar';
 import { APP_NAME } from '../core/name';
 import { useEffect } from 'preact/hooks';
@@ -65,7 +66,7 @@ function ToolboxTitle() {
   const char = currentCharacter();
   return (
     <>
-      聊天工具箱
+      {t('聊天工具箱')}
       {char && <img class="rbt-title-who" src={c.getThumbnailUrl('avatar', char.avatar)} alt={char.name} title={char.name} />}
     </>
   );
@@ -110,15 +111,15 @@ export function Panel() {
 
   return (
     <aside class="rbt-panel rbt-dock">
-      <div class="rbt-resize-handle" title="拖动调整宽度" onPointerDown={onResizeStart} />
+      <div class="rbt-resize-handle" title={t('拖动调整宽度')} onPointerDown={onResizeStart} />
       {/* 第一行：这是哪里（标题）和怎么离开（✕）；第二行：标签 */}
       <TitleBar class="rbt-dock-titlebar" icon={shellActive.value ? 'fa-toolbox' : 'fa-feather-pointed'} title={shellActive.value ? <ToolboxTitle /> : APP_NAME} onClose={() => { panelOpen.value = false; }}>
-        <button type="button" class="rbt-titlebar-btn" title="导出诊断文件，用来排查问题" aria-label="导出诊断文件" onClick={() => { void exportDiagnostics(); }}><i class="fa-solid fa-file-arrow-down" /></button>
+        <button type="button" class="rbt-titlebar-btn" title={t('导出诊断文件，用来排查问题')} aria-label={t('导出诊断文件')} onClick={() => { void exportDiagnostics(); }}><i class="fa-solid fa-file-arrow-down" /></button>
       </TitleBar>
       <div class="rbt-header-tabs">
         <div class="rbt-tabs" role="tablist">
           {tabsNow().map((id) => (
-            <button key={id} role="tab" aria-selected={activeTab.value === id} class={activeTab.value === id ? 'active' : ''} onClick={() => { activeTab.value = id; }}>{id === 'global' ? '全局' : VIEW_LABELS[id]}</button>
+            <button key={id} role="tab" aria-selected={activeTab.value === id} class={activeTab.value === id ? 'active' : ''} onClick={() => { activeTab.value = id; }}>{id === 'global' ? t('全局') : VIEW_LABELS[id]}</button>
           ))}
         </div>
       </div>

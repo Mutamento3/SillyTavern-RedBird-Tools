@@ -3,6 +3,7 @@
  * 插件自己的 manifest.json 里有 author 和 homePage，会自动带出来；你手填的作者会盖过它，链接是叠加的。
  * 预设里没有可靠的作者信息（文字里的网址多是图片和字体），只能手填。
  */
+import { t } from '../i18n/i18n';
 import { signal } from '@preact/signals';
 import type { CardLink, SourceRecord } from '../core/cards';
 import { loaded, saveSettings, settings } from '../st/st';
@@ -52,7 +53,7 @@ export function sourceFor(kind: SourceKind, key: string): SourceView {
   const rec = store(kind)[key];
   const auto = kind === 'plugin' ? pluginManifest(key) : { author: '', homePage: '' };
   const links = rec?.links ?? [];
-  const autoLinks = auto.homePage && !links.some((l) => l.url === auto.homePage) ? [{ label: '主页', url: auto.homePage }] : [];
+  const autoLinks = auto.homePage && !links.some((l) => l.url === auto.homePage) ? [{ label: t('主页'), url: auto.homePage }] : [];
   const autoVer = kind === 'plugin' ? '' : versionFromName(key);
   return {
     author: rec?.author?.trim() || auto.author, autoAuthor: auto.author, autoLinks, links,

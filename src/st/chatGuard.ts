@@ -3,6 +3,7 @@
  * 留意「读聊天」「读角色卡」这几个请求成没成功；正在打开的存档没读出来时，在重新读成功之前拦下它的保存，告诉玩家刷新。
  * 只看这几个地址，其他请求原样放行；检查本身出错也原样放行，不挡正常使用。
  */
+import { t } from '../i18n/i18n';
 import { messagesIn, readOk, sameChat, shouldBlockGroupSave, shouldBlockSave, worthChecking, describeSave } from '../core/chatGuard';
 import { ctx, toast } from './st';
 
@@ -125,8 +126,8 @@ function blocked(name: string, who: string, onDisk: number | null, saving: numbe
   const now = Date.now();
   if (now - (lastWarned.get(name) ?? 0) > 15000) {
     lastWarned.set(name, now);
-    toast('error', '原来的聊天记录还在。现在发的消息不会保存，请先刷新页面，再打开这个聊天。',
-      who ? `「${who}」的聊天没有读出来` : '有一个聊天没有读出来', { timeOut: 0, extendedTimeOut: 0 });
+    toast('error', t('原来的聊天记录还在。现在发的消息不会保存，请先刷新页面，再打开这个聊天。'),
+      who ? t('「{who}」的聊天没有读出来', { who }) : t('有一个聊天没有读出来'), { timeOut: 0, extendedTimeOut: 0 });
   }
   return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 }

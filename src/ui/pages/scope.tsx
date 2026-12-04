@@ -4,6 +4,7 @@
  */
 import type { ComponentChildren } from 'preact';
 import { signal } from '@preact/signals';
+import { t } from '../../i18n/i18n';
 
 export type Seg = 'now' | 'presets' | 'cards';
 
@@ -29,7 +30,7 @@ export function ScopePage({ id, lead, nowCount, presetCount, cardCount, labels, 
   focus?: boolean;
 }) {
   const seg = focus ? 'now' : remembered.value[id] ?? 'now';
-  const [l0, l1, l2] = labels ?? ['全局', '预设自带', '角色卡自带'];
+  const [l0, l1, l2] = labels ?? [t('全局'), t('预设自带'), t('角色卡自带')];
   const all: { id: Seg; label: string }[] = [
     { id: 'now', label: nowCount === undefined ? l0 : `${l0} ${nowCount}` },
     { id: 'presets', label: `${l1} ${presetCount}` },

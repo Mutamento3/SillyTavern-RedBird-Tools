@@ -1,6 +1,7 @@
 /**
  * 信息流：capture every real chat-completion request and attribute its pieces to sources.
  */
+import { t } from '../../i18n/i18n';
 import { signal } from '@preact/signals';
 import { alignIdentifiers, type StructuredMessage } from '../../core/align';
 import {
@@ -111,13 +112,13 @@ export let mainPromptAt = 0;
 export const flowFocus = signal<number | null>(null);
 
 const GEN_LABELS: Record<string, string> = {
-  normal: '正常发送',
-  swipe: '重新生成（滑动）',
-  regenerate: '重新生成',
-  continue: '继续',
-  impersonate: '扮演用户',
-  quiet: '插件后台调用',
-  preview: '预览',
+  normal: t('正常发送'),
+  swipe: t('重新生成（滑动）'),
+  regenerate: t('重新生成'),
+  continue: t('继续'),
+  impersonate: t('扮演用户'),
+  quiet: t('插件后台调用'),
+  preview: t('预览'),
   ask_command: '/ask',
 };
 
@@ -296,7 +297,7 @@ function buildCapture(chatOut: Any[], structured: StructuredMessage[], wiRaw: An
     genTypeLabel: GEN_LABELS[type] ?? type,
     targetFloor,
     presetName: presetName(),
-    cardName: char?.name ?? (c.groupId ? '群聊' : ''),
+    cardName: char?.name ?? (c.groupId ? t('群聊') : ''),
     result,
     wi,
     rawChat: chatOut.map((m: Any) => ({ role: String(m.role), content: contentToText(m.content) })),

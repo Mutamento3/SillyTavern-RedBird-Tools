@@ -7,6 +7,7 @@
  * 2. 换卡或开新聊天后第一次打开面板时，如果编辑器是空的、或者还停在一本这次没加载的书上，就自动打开这张卡的书。
  *    同一个聊天里，你自己选了别的书就不再动它。
  */
+import { t } from '../i18n/i18n';
 import { ctx } from '../st/st';
 import { currentBookScopes } from '../tools/flow/capture';
 import { isPhone } from '../ui/Menu';
@@ -35,10 +36,10 @@ export function openBookInEditor(name: string): void {
 function loadedGroups(): { label: string; books: string[] }[] {
   const s = currentBookScopes();
   return [
-    { label: '这张卡', books: [...s.character] },
-    { label: '这个聊天', books: [...s.chat] },
-    { label: '用户人设', books: [...s.persona] },
-    { label: '全局', books: [...s.global] },
+    { label: t('这张卡'), books: [...s.character] },
+    { label: t('这个聊天'), books: [...s.chat] },
+    { label: t('用户人设'), books: [...s.persona] },
+    { label: t('全局'), books: [...s.global] },
   ].filter((g) => g.books.length);
 }
 
@@ -63,26 +64,26 @@ function render(): void {
   slot.textContent = slot.title = '';
   const groups = loadedGroups();
   if (!groups.length) {
-    note.textContent = '现在没有加载任何世界书';
+    note.textContent = t('现在没有加载任何世界书');
     return;
   }
   const current = selectedBook();
-  note.append('已加载 — ');
+  note.append(t('已加载 — '));
   groups.forEach((g, gi) => {
-    if (gi) note.append('；');
-    note.append(`${g.label}：`);
+    if (gi) note.append(t('；'));
+    note.append(`${g.label}${t('：')}`);
     g.books.forEach((b, bi) => {
-      if (bi) note.append('、');
+      if (bi) note.append(t('、'));
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `rbt-note-book${b === current ? ' active' : ''}`;
       btn.textContent = b;
-      btn.title = b === current ? '编辑器里正在显示这本' : '在编辑器里打开这本';
+      btn.title = b === current ? t('编辑器里正在显示这本') : t('在编辑器里打开这本');
       btn.addEventListener('click', () => { openBookInEditor(b); render(); });
       note.append(btn);
     });
   });
-  note.title = groups.map((g) => `${g.label}：${g.books.join('、')}`).join('；');
+  note.title = groups.map((g) => `${g.label}${t('：')}${g.books.join(t('、'))}`).join(t('；'));
 }
 
 let autoDoneFor = '';
@@ -93,7 +94,8 @@ function autoSelect(): void {
   autoDoneFor = chatId;
   const groups = loadedGroups();
   const loaded = groups.flatMap((g) => g.books);
-  const preferred = groups.find((g) => g.label === '这张卡')?.books[0] ?? groups.find((g) => g.label === '这个聊天')?.books[0];
+  const s = currentBookScopes();
+  const preferred = [...s.character][0] ?? [...s.chat][0];
   if (!preferred) return;
   const current = selectedBook();
   if (!current || !loaded.includes(current)) openBookInEditor(preferred);

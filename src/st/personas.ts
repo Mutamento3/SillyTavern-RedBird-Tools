@@ -4,6 +4,7 @@
  * - 描述等：power_user.persona_descriptions[头像文件名]（正在用的那个人设，酒馆另外把描述抄在 power_user.persona_description）
  * - 头像：User Avatars/ 下的图片，文件名就是人设的 id
  */
+import { t } from '../i18n/i18n';
 import { APP_NAME, confirmText, ctx, currentCharacter, loaded, stModule, toast, type Any } from './st';
 
 const pu = (): Any => ctx().powerUserSettings ?? {};
@@ -196,8 +197,8 @@ export async function deletePersona(id: string, onUndo: () => void): Promise<boo
   const p = pu();
   const name = personaName(id);
   const n = personaCards(id).length;
-  const note = n ? `有 ${n} 张卡专用这个人设，删除后这些卡改用全局人设。` : '';
-  if (!(await confirmText(`删除人设「${name}」？`, `头像、名字和描述都会删掉。${note}`, '删除'))) return false;
+  const note = n ? t('有 {n} 张卡专用这个人设，删除后这些卡改用全局人设。', { n }) : '';
+  if (!(await confirmText(t('删除人设「{name}」？', { name }), t('头像、名字和描述都会删掉。{note}', { note }), t('删除')))) return false;
   const image = await imageOf(`User Avatars/${encodeURIComponent(id)}`).catch(() => null);
   const desc = p.persona_descriptions?.[id] ? structuredClone(p.persona_descriptions[id]) : null;
   const wasDefault = p.default_persona === id;
@@ -206,7 +207,7 @@ export async function deletePersona(id: string, onUndo: () => void): Promise<boo
   const wasCurrent = id === currentPersona();
   const wasLocked = c.chatMetadata?.persona === id;
   const r = await fetch('/api/avatars/delete', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ avatar: id }) });
-  if (!r.ok) { toast('error', `没能删除人设「${name}」。请再试一次。（错误 ${r.status}）`); return false; }
+  if (!r.ok) { toast('error', t('没能删除人设「{name}」。请再试一次。（错误 {status}）', { name, status: r.status })); return false; }
   delete p.personas[id];
   delete p.persona_descriptions?.[id];
   if (wasDefault) p.default_persona = null;
@@ -219,7 +220,7 @@ export async function deletePersona(id: string, onUndo: () => void): Promise<boo
     if (next) await loaded.personas?.setUserAvatar?.(next);
   }
   await refreshPanel();
-  toast('success', `已删除人设「${name}」。点这里撤销。`, APP_NAME, {
+  toast('success', t('已删除人设「{name}」。点这里撤销。', { name }), APP_NAME, {
     timeOut: 8000,
     onclick: async () => {
       try {
@@ -236,7 +237,7 @@ export async function deletePersona(id: string, onUndo: () => void): Promise<boo
         }
         await refreshPanel(id);
         onUndo();
-      } catch (e) { toast('error', `没能恢复人设「${name}」。（${(e as Error).message}）`); }
+      } catch (e) { toast('error', t('没能恢复人设「{name}」。（{msg}）', { name, msg: (e as Error).message })); }
     },
   });
   return true;

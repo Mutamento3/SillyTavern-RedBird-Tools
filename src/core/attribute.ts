@@ -6,6 +6,7 @@
  * Pure function: all ST state is passed in through AttributionInput, so it can be unit-tested.
  */
 import { contentToText, estimateTokens, looseNormalize, nonSpaceLength } from './text';
+import { t } from '../i18n/i18n';
 
 export type Category =
   | 'preset'
@@ -22,18 +23,18 @@ export type Category =
   | 'unknown';
 
 export const CATEGORY_META: Record<Category, { label: string; color: string }> = {
-  preset: { label: '预设', color: '#8b7cf6' },
-  character: { label: '角色卡', color: '#f0a43a' },
-  persona: { label: '用户人设', color: '#38b6e8' },
-  wi_character: { label: '世界书·角色', color: '#2fbf8f' },
-  wi_chat: { label: '世界书·聊天', color: '#7fd16b' },
-  wi_persona: { label: '世界书·用户', color: '#5fc9c0' },
-  wi_global: { label: '世界书·全局', color: '#e5484d' },
-  wi_other: { label: '世界书·其他', color: '#4a9c7a' },
-  chat_user: { label: '聊天·用户', color: '#9aa7b8' },
-  chat_char: { label: '聊天·角色', color: '#c3ccd8' },
-  extension: { label: '扩展注入', color: '#e86ab0' },
-  unknown: { label: '未识别', color: '#666d78' },
+  preset: { label: t('预设'), color: '#8b7cf6' },
+  character: { label: t('角色卡'), color: '#f0a43a' },
+  persona: { label: t('用户人设'), color: '#38b6e8' },
+  wi_character: { label: t('世界书·角色'), color: '#2fbf8f' },
+  wi_chat: { label: t('世界书·聊天'), color: '#7fd16b' },
+  wi_persona: { label: t('世界书·用户'), color: '#5fc9c0' },
+  wi_global: { label: t('世界书·全局'), color: '#e5484d' },
+  wi_other: { label: t('世界书·其他'), color: '#4a9c7a' },
+  chat_user: { label: t('聊天·用户'), color: '#9aa7b8' },
+  chat_char: { label: t('聊天·角色'), color: '#c3ccd8' },
+  extension: { label: t('扩展注入'), color: '#e86ab0' },
+  unknown: { label: t('未识别'), color: '#666d78' },
 };
 
 export const CATEGORY_ORDER: Category[] = [
@@ -124,36 +125,36 @@ export interface AttributionResult {
 // --------------------------------------------------------------- labels ---
 
 const ID_INFO: Record<string, { category: Category; label: string; kind: MessageKind }> = {
-  worldInfoBefore: { category: 'wi_other', label: '世界书（角色定义前）', kind: 'marker' },
-  worldInfoAfter: { category: 'wi_other', label: '世界书（角色定义后）', kind: 'marker' },
-  charDescription: { category: 'character', label: '角色描述', kind: 'marker' },
-  charPersonality: { category: 'character', label: '角色性格', kind: 'marker' },
-  scenario: { category: 'character', label: '场景', kind: 'marker' },
-  personaDescription: { category: 'persona', label: '用户人设', kind: 'marker' },
-  newMainChat: { category: 'preset', label: '新聊天提示', kind: 'utility' },
-  newChat: { category: 'preset', label: '新示例对话提示', kind: 'utility' },
-  groupNudge: { category: 'preset', label: '群聊提示', kind: 'utility' },
-  continueNudge: { category: 'preset', label: '继续提示', kind: 'utility' },
-  impersonate: { category: 'preset', label: '扮演用户提示', kind: 'utility' },
-  quietPrompt: { category: 'extension', label: '后台生成提示（quiet）', kind: 'utility' },
-  bias: { category: 'preset', label: '回复开头（bias）', kind: 'utility' },
-  continuePrefill: { category: 'chat_char', label: '继续生成的前文', kind: 'utility' },
-  emptyUserMessageReplacement: { category: 'preset', label: '空消息替代', kind: 'utility' },
-  authorsNote: { category: 'extension', label: '作者注释', kind: 'extension' },
-  summary: { category: 'extension', label: '总结（Summarize）', kind: 'extension' },
-  vectorsMemory: { category: 'extension', label: '向量记忆', kind: 'extension' },
-  vectorsDataBank: { category: 'extension', label: '向量资料库', kind: 'extension' },
+  worldInfoBefore: { category: 'wi_other', label: t('世界书（角色定义前）'), kind: 'marker' },
+  worldInfoAfter: { category: 'wi_other', label: t('世界书（角色定义后）'), kind: 'marker' },
+  charDescription: { category: 'character', label: t('角色描述'), kind: 'marker' },
+  charPersonality: { category: 'character', label: t('角色性格'), kind: 'marker' },
+  scenario: { category: 'character', label: t('场景'), kind: 'marker' },
+  personaDescription: { category: 'persona', label: t('用户人设'), kind: 'marker' },
+  newMainChat: { category: 'preset', label: t('新聊天提示'), kind: 'utility' },
+  newChat: { category: 'preset', label: t('新示例对话提示'), kind: 'utility' },
+  groupNudge: { category: 'preset', label: t('群聊提示'), kind: 'utility' },
+  continueNudge: { category: 'preset', label: t('继续提示'), kind: 'utility' },
+  impersonate: { category: 'preset', label: t('扮演用户提示'), kind: 'utility' },
+  quietPrompt: { category: 'extension', label: t('后台生成提示（quiet）'), kind: 'utility' },
+  bias: { category: 'preset', label: t('回复开头（bias）'), kind: 'utility' },
+  continuePrefill: { category: 'chat_char', label: t('继续生成的前文'), kind: 'utility' },
+  emptyUserMessageReplacement: { category: 'preset', label: t('空消息替代'), kind: 'utility' },
+  authorsNote: { category: 'extension', label: t('作者注释'), kind: 'extension' },
+  summary: { category: 'extension', label: t('总结（Summarize）'), kind: 'extension' },
+  vectorsMemory: { category: 'extension', label: t('向量记忆'), kind: 'extension' },
+  vectorsDataBank: { category: 'extension', label: t('向量资料库'), kind: 'extension' },
   smartContext: { category: 'extension', label: 'Smart Context', kind: 'extension' },
 };
 
 export function extensionPromptLabel(key: string): { category: Category; label: string } {
-  if (key === '2_floating_prompt') return { category: 'extension', label: '作者注释' };
-  if (key === '1_memory') return { category: 'extension', label: '总结（Summarize）' };
-  if (key === 'DEPTH_PROMPT') return { category: 'character', label: '角色卡深度提示词' };
-  if (key === 'PERSONA_DESCRIPTION') return { category: 'persona', label: '用户人设（按深度）' };
-  if (key.startsWith('customDepthWI')) return { category: 'wi_other', label: '世界书 @深度' };
-  if (/vector/i.test(key)) return { category: 'extension', label: `向量 · ${key}` };
-  return { category: 'extension', label: `扩展 · ${key}` };
+  if (key === '2_floating_prompt') return { category: 'extension', label: t('作者注释') };
+  if (key === '1_memory') return { category: 'extension', label: t('总结（Summarize）') };
+  if (key === 'DEPTH_PROMPT') return { category: 'character', label: t('角色卡深度提示词') };
+  if (key === 'PERSONA_DESCRIPTION') return { category: 'persona', label: t('用户人设（按深度）') };
+  if (key.startsWith('customDepthWI')) return { category: 'wi_other', label: t('世界书 @深度') };
+  if (/vector/i.test(key)) return { category: 'extension', label: t('向量 · {key}', { key }) };
+  return { category: 'extension', label: t('扩展 · {key}', { key }) };
 }
 
 // ------------------------------------------------------------ painting ---
@@ -266,7 +267,7 @@ export function attribute(input: AttributionInput): AttributionResult {
     if (ep.key.startsWith('customDepthWI')) {
       // Combined text of all @depth lorebook entries at one depth. Individual entries (priority 3)
       // win where known; this fills in when entry details are missing (e.g. dry-run previews).
-      knowns.push({ text: ep.value, category: 'wi_other', label: `世界书 @深度 ${ep.depth}`, priority: 1, injection: true });
+      knowns.push({ text: ep.value, category: 'wi_other', label: t('世界书 @深度 {n}', { n: ep.depth }), priority: 1, injection: true });
       continue;
     }
     const { category, label } = extensionPromptLabel(ep.key);
@@ -274,11 +275,11 @@ export function attribute(input: AttributionInput): AttributionResult {
   }
   for (const p of input.presetPrompts) {
     if (p.absolute && !p.marker && p.content.trim()) {
-      knowns.push({ text: p.content, category: 'preset', label: `${p.name}（@深度 ${p.depth}）`, refKey: p.identifier, priority: 2, injection: true });
+      knowns.push({ text: p.content, category: 'preset', label: t('{name}（@深度 {n}）', { name: p.name, n: p.depth }), refKey: p.identifier, priority: 2, injection: true });
     }
   }
   if (input.card?.depthPrompt?.trim()) {
-    knowns.push({ text: input.card.depthPrompt, category: 'character', label: '角色卡深度提示词', priority: 2, injection: true });
+    knowns.push({ text: input.card.depthPrompt, category: 'character', label: t('角色卡深度提示词'), priority: 2, injection: true });
   }
   if (!input.identifiers) {
     // Without structural info, also try to recognise top-level prompts by their text.
@@ -287,7 +288,7 @@ export function attribute(input: AttributionInput): AttributionResult {
         knowns.push({ text: p.content, category: 'preset', label: p.name, refKey: p.identifier, priority: 1, injection: false });
       }
     }
-    if (input.persona.trim()) knowns.push({ text: input.persona, category: 'persona', label: '用户人设', priority: 1, injection: false });
+    if (input.persona.trim()) knowns.push({ text: input.persona, category: 'persona', label: t('用户人设'), priority: 1, injection: false });
   }
 
   const draft = input.chat.map((m, index) => {
@@ -309,20 +310,20 @@ export function attribute(input: AttributionInput): AttributionResult {
     const id = d.identifier;
     if (id === undefined) {
       if ((d.role === 'user' || d.role === 'assistant') && d.coverage < 0.5) return 'chat?';
-      if (d.coverage >= 0.5) return { kind: 'injection', category: 'unknown', label: '注入内容' };
-      return { kind: 'unknown', category: 'unknown', label: '未识别' };
+      if (d.coverage >= 0.5) return { kind: 'injection', category: 'unknown', label: t('注入内容') };
+      return { kind: 'unknown', category: 'unknown', label: t('未识别') };
     }
     if (id.startsWith('chatHistory')) {
       // Real chat floors are user/assistant; system-role slots in the history are always injections.
       const isChatRole = d.role === 'user' || d.role === 'assistant';
-      return d.coverage >= 0.5 || !isChatRole ? { kind: 'injection', category: 'unknown', label: '深度注入' } : 'chat?';
+      return d.coverage >= 0.5 || !isChatRole ? { kind: 'injection', category: 'unknown', label: t('深度注入') } : 'chat?';
     }
-    if (id.startsWith('dialogueExamples')) return { kind: 'marker', category: 'character', label: '示例对话' };
+    if (id.startsWith('dialogueExamples')) return { kind: 'marker', category: 'character', label: t('示例对话') };
     if (id === 'main' && input.overridden.includes('main')) {
-      return { kind: 'prompt', category: 'character', label: '角色卡系统提示词（覆盖了预设主提示词）' };
+      return { kind: 'prompt', category: 'character', label: t('角色卡系统提示词（覆盖了预设主提示词）') };
     }
     if (id === 'jailbreak' && input.overridden.includes('jailbreak')) {
-      return { kind: 'prompt', category: 'character', label: '角色卡后历史指令（覆盖了预设）' };
+      return { kind: 'prompt', category: 'character', label: t('角色卡后历史指令（覆盖了预设）') };
     }
     if (ID_INFO[id]) return { ...ID_INFO[id] };
     const p = presetById.get(id);
@@ -354,7 +355,7 @@ export function attribute(input: AttributionInput): AttributionResult {
     let base = bases[i];
     let chatIndex: number | undefined;
     if (base === 'chat?' && orphanSlots.has(i)) {
-      base = { kind: 'injection', category: 'unknown', label: '没对上楼层的消息' };
+      base = { kind: 'injection', category: 'unknown', label: t('没对上楼层的消息') };
     }
     if (base === 'chat?') {
       const floor = floorOf.get(i);
@@ -363,7 +364,7 @@ export function attribute(input: AttributionInput): AttributionResult {
       base = {
         kind: 'chat',
         category: isUser ? 'chat_user' : 'chat_char',
-        label: floor ? `#${floor.index} ${floor.name}` : (d.role === 'user' ? '用户消息' : '角色消息'),
+        label: floor ? `#${floor.index} ${floor.name}` : (d.role === 'user' ? t('用户消息') : t('角色消息')),
       };
     }
     const segments = segmentsFrom(d.content, d.owner, knowns, base);

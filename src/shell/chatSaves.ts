@@ -8,6 +8,7 @@
  * 酒馆原来那排小图标（铅笔、导出、骷髅）藏起来，菜单里的每一项就是去点酒馆自己的那个按钮，
  * 改名、导出、删除都还是酒馆来做（删除照样先问）。每条只加一个「⋯」和一行灰字，不挪酒馆的东西。
  */
+import { t } from '../i18n/i18n';
 import { openFloatMenu } from '../ui/floatMenu';
 
 const DONE = 'rbt-chat-enhanced';
@@ -31,7 +32,7 @@ function metaText(block: Element): string {
   const date = block.querySelector('.chat_messages_date')?.textContent?.trim() ?? '';
   const size = (block.querySelector('.chat_file_size')?.textContent ?? '').replace(/[(),\s]/g, '').replace(/([\d.]+)\s*([KMG]?B)/i, '$1 $2');
   const num = (block.querySelector('.chat_messages_num')?.textContent ?? '').replace(/[^\d]/g, '');
-  return [date && shortDate(date), size, num && `${num} 条消息`].filter(Boolean).join(' · ');
+  return [date && shortDate(date), size, num && t('{n} 条消息', { n: num })].filter(Boolean).join(' · ');
 }
 
 function press(el: Element | null): void {
@@ -44,12 +45,12 @@ function press(el: Element | null): void {
 // ---------------------------------------------------------------- 菜单 ---
 
 function openMenu(block: Element, anchor: HTMLElement): void {
-  const name = block.querySelector('.select_chat_block_filename')?.textContent?.trim() ?? '存档';
+  const name = block.querySelector('.select_chat_block_filename')?.textContent?.trim() ?? t('存档');
   openFloatMenu(anchor, name, [
-    { label: '改名', icon: 'fa-pen', run: () => press(block.querySelector('.renameChatButton')) },
-    { label: '导出 JSONL', icon: 'fa-file-export', run: () => press(block.querySelector('.exportRawChatButton')) },
-    { label: '导出 TXT', icon: 'fa-file-lines', run: () => press(block.querySelector('.exportChatButton')) },
-    { label: '删除…', icon: 'fa-trash-can', danger: true, run: () => press(block.querySelector('.PastChat_cross')) },
+    { label: t('改名'), icon: 'fa-pen', run: () => press(block.querySelector('.renameChatButton')) },
+    { label: t('导出 JSONL'), icon: 'fa-file-export', run: () => press(block.querySelector('.exportRawChatButton')) },
+    { label: t('导出 TXT'), icon: 'fa-file-lines', run: () => press(block.querySelector('.exportChatButton')) },
+    { label: t('删除…'), icon: 'fa-trash-can', danger: true, run: () => press(block.querySelector('.PastChat_cross')) },
   ]);
 }
 
@@ -61,8 +62,8 @@ function enhance(block: Element): void {
   const more = document.createElement('button');
   more.type = 'button';
   more.className = 'rbt-chat-more';
-  more.title = '改名、导出、删除';
-  more.setAttribute('aria-label', '更多');
+  more.title = t('改名、导出、删除');
+  more.setAttribute('aria-label', t('更多'));
   more.setAttribute('aria-haspopup', 'menu');
   more.innerHTML = '<i class="fa-solid fa-ellipsis"></i>';
   // 点「⋯」不要顺带打开这个存档（整条点一下是打开）

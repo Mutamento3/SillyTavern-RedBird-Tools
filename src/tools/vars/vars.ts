@@ -2,6 +2,7 @@
  * 变量：per-floor MVU stat_data snapshots, diffs against the previous floor, and a static
  * search for which lorebook entries / preset prompts read a variable.
  */
+import { t } from '../../i18n/i18n';
 import { signal } from '@preact/signals';
 import { diffVars, referenceTerms, type VarChange } from '../../core/vars';
 import { ctx, type Any } from '../../st/st';
@@ -101,7 +102,7 @@ export async function loadTextSources(force = false): Promise<TextSource[]> {
     }
   }
   for (const p of c.chatCompletionSettings?.prompts ?? []) {
-    if (p?.content) sources.push({ kind: 'preset', label: `预设 · ${p.name || p.identifier}`, content: String(p.content) });
+    if (p?.content) sources.push({ kind: 'preset', label: t('预设 · {name}', { name: p.name || p.identifier }), content: String(p.content) });
   }
   sourceCache = { chatId, sources };
   return sources;

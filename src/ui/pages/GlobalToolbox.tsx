@@ -58,6 +58,7 @@ import { compact, shellOn } from '../../shell/Shell';
 import { PresetScriptsSection, ScriptsPage } from './ScriptsPage';
 import { MenuHead, MenuOpt, ModelForm, PickRow, Popup, type Opt } from './setupParts';
 import { MoreMenu } from '../Menu';
+import { quoteNames, t } from '../../i18n/i18n';
 import {
   ACCENTS, accentId, BG_SHADES, bgShade, currentStTheme, loadThemes, LOOKS, lookId, lookOn, quoteId, READ_WIDTHS, readWidth, setAccent, setBgShade, setQuoteColor, setReadWidth, setStChatWidth, stChatWidth, stThemes, themeHasCss, themesLoading,
   useBuiltInLook, useStTheme, type StTheme,
@@ -87,9 +88,12 @@ function openItem(kind: SourceKind, name: string, back: string): void {
   else openDetail({ kind: 'world', name }, back);
 }
 
+/** 列名字用的分隔符（英文是逗号）。 */
+const SEP = t('、');
+
 function cardsOf(list: CardInfo[] | undefined): string {
   if (!list?.length) return '';
-  return list.length <= 2 ? list.map((c) => c.name).join('、') : `${list.slice(0, 2).map((c) => c.name).join('、')} 等 ${list.length} 张卡`;
+  return list.length <= 2 ? list.map((c) => c.name).join(SEP) : t('{names} 等 {n} 张卡@@列表', { names: list.slice(0, 2).map((c) => c.name).join(SEP), n: list.length, more: list.length - 2 });
 }
 
 function openWorldInST(name: string): void {
@@ -136,15 +140,15 @@ function SeriesSuggestions({ kind, names }: { kind: SourceKind; names: string[] 
   const dismissAll = () => {
     const before = no;
     setNo([...new Set([...no, ...list.map((g) => g.series)])]);
-    toast('success', `已忽略 ${list.length} 组名字相近的提醒。点这里撤销。`, APP_NAME, { timeOut: 8000, onclick: () => setNo(before) });
+    toast('success', t('已忽略 {n} 组名字相近的提醒。点这里撤销。', { n: list.length }), APP_NAME, { timeOut: 8000, onclick: () => setNo(before) });
   };
   if (!open) {
     return (
       <div class="rbt-series-tip-row">
         <button type="button" class="rbt-series-tip" onClick={() => setOpen(true)}>
-          <i class="fa-solid fa-lightbulb" /> 有 {list.length} 组名字相近，可以各放进一个文件夹 <span class="rbt-series-tip-go">查看 <i class="fa-solid fa-chevron-down" /></span>
+          <i class="fa-solid fa-lightbulb" /> {t('有 {n} 组名字相近，可以各放进一个文件夹', { n: list.length })} <span class="rbt-series-tip-go">{t('查看')} <i class="fa-solid fa-chevron-down" /></span>
         </button>
-        <button type="button" class="rbt-btn rbt-btn-small rbt-btn-quiet" onClick={dismissAll}>忽略</button>
+        <button type="button" class="rbt-btn rbt-btn-small rbt-btn-quiet" onClick={dismissAll}>{t('忽略')}</button>
       </div>
     );
   }
@@ -152,14 +156,14 @@ function SeriesSuggestions({ kind, names }: { kind: SourceKind; names: string[] 
     <div class="rbt-series-suggest">
       {list.map((g) => (
         <div key={g.series} class="rbt-hint rbt-row-between">
-          <span>{g.names.length} 个名字里都有「{g.series}」。</span>
+          <span>{t('{n} 个名字里都有「{name}」。', { n: g.names.length, name: g.series })}</span>
           <span class="rbt-row">
-            <button type="button" class="rbt-btn rbt-btn-small" onClick={() => dismiss(g.series)}>忽略</button>
-            <button type="button" class="rbt-btn rbt-btn-small rbt-btn-primary" onClick={() => setSeries(kind, g.names, g.series)}>移入「{g.series}」文件夹</button>
+            <button type="button" class="rbt-btn rbt-btn-small" onClick={() => dismiss(g.series)}>{t('忽略')}</button>
+            <button type="button" class="rbt-btn rbt-btn-small rbt-btn-primary" onClick={() => setSeries(kind, g.names, g.series)}>{t('移入「{name}」文件夹', { name: g.series })}</button>
           </span>
         </div>
       ))}
-      <button type="button" class="rbt-linkbtn rbt-self-start" onClick={() => setOpen(false)}>收起</button>
+      <button type="button" class="rbt-linkbtn rbt-self-start" onClick={() => setOpen(false)}>{t('收起')}</button>
     </div>
   );
 }
@@ -182,11 +186,11 @@ function Folder({ kind, name, count, managing, children }: { kind: SourceKind & 
     setCollapsed(!collapsed);
   };
   const rename = async () => {
-    const to = await askText('重命名文件夹', name, '保存');
+    const to = await askText(t('重命名文件夹'), name, t('保存'));
     if (to && to !== name) renameSeries(kind, name, to);
   };
   const remove = async () => {
-    if (await confirmText(`删除文件夹「${name}」？`, `里面的 ${count} 个${TRASH_LABEL[kind]}会保留在库中，不会被删除。`, '删除文件夹')) renameSeries(kind, name, '');
+    if (await confirmText(t('删除文件夹「{name}」？', { name }), t('里面的 {n} 个{label}会保留在库中，不会被删除。', { n: count, label: TRASH_LABEL[kind] }), t('删除文件夹'))) renameSeries(kind, name, '');
   };
   return (
     <div class={`rbt-folder ${collapsed ? 'collapsed' : ''}`}>
@@ -198,8 +202,8 @@ function Folder({ kind, name, count, managing, children }: { kind: SourceKind & 
           <span class="rbt-folder-count">{count}</span>
         </button>
         {!managing && <MoreMenu title={name} items={[
-          { icon: 'fa-pen', text: '重命名', onClick: () => { void rename(); } },
-          { icon: 'fa-trash-can', text: '删除文件夹', danger: true, onClick: () => { void remove(); } },
+          { icon: 'fa-pen', text: t('重命名'), onClick: () => { void rename(); } },
+          { icon: 'fa-trash-can', text: t('删除文件夹'), danger: true, onClick: () => { void remove(); } },
         ]} />}
       </div>
       {!collapsed && <div class="rbt-folder-items">{children}</div>}
@@ -251,7 +255,7 @@ function FolderList({ kind, names: allNames, title, hint, back, sub, trail, filt
   const done = () => { org.stop(); setPicked([]); setTarget(null); };
   const moveTo = (folder: string) => { setSeries(kind, picked, folder); setPicked([]); setMoving(false); };
   const newFolder = async () => {
-    const n = await askText('新建文件夹', '', '下一步');
+    const n = await askText(t('新建文件夹'), '', t('下一步'));
     if (!n) return;
     setPicked([]);
     setTarget(n);
@@ -259,22 +263,23 @@ function FolderList({ kind, names: allNames, title, hint, back, sub, trail, filt
   };
   const moveToNew = async () => {
     setMoving(false);
-    const n = await askText('新建文件夹', '', '移入');
+    const n = await askText(t('新建文件夹'), '', t('移入'));
     if (n) moveTo(n);
   };
   const del = async () => {
     if (!deletable.length) return;
-    const shown = deletable.length <= 6 ? deletable.map((n) => `「${n}」`).join('') : `${deletable.slice(0, 6).map((n) => `「${n}」`).join('')} 等 ${deletable.length} 个`;
+    const shown = deletable.length <= 6 ? quoteNames(deletable) : t('{names} 等 {n} 个@@列表', { names: quoteNames(deletable.slice(0, 6)), n: deletable.length, more: deletable.length - 6 });
     const kept = picked.filter((n) => locked?.(n));
     const note = deleteNote?.(deletable);
-    const ok = await confirmText(`删除 ${deletable.length} 个${label}？`, `${shown}\n\n${kept.length ? `${kept.map((n) => `「${n}」`).join('')}${locked?.(kept[0])}，不会删除。\n\n` : ''}${note ? `${note}\n\n` : ''}删除前自动备份。删除后 15 秒内可撤销。`, '删除');
+    const keptLine = kept.length ? `${t('{names}{why}，不会删除。', { names: quoteNames(kept), why: String(locked?.(kept[0])) })}\n\n` : '';
+    const ok = await confirmText(t('删除 {n} 个{label}？', { n: deletable.length, label }), `${shown}\n\n${keptLine}${note ? `${note}\n\n` : ''}${t('删除前自动备份。删除后 15 秒内可撤销。')}`, t('删除'));
     if (!ok) return;
     setBusy(true);
     try { if (await trash(kind, deletable)) { for (const n of deletable) updateSource(kind, n, { author: '', links: [], series: '', version: '', notes: '' }); setPicked([]); } } finally { setBusy(false); }
   };
   const row = (n: string) => {
     // 记了链接的，名字后面有个链接图标：一眼看出点进去有发布帖、教程
-    if (!managing) return <NavRow key={n} title={sourceFor(kind, n).links.length || /https?:\/\//.test(sourceFor(kind, n).notes) ? <>{n}<i class="fa-solid fa-link rbt-navrow-link" role="img" aria-label="有链接" /></> : n} sub={sub(n) || undefined} trailing={trail?.(n)} onClick={() => openItem(kind, n, back)} />;
+    if (!managing) return <NavRow key={n} title={sourceFor(kind, n).links.length || /https?:\/\//.test(sourceFor(kind, n).notes) ? <>{n}<i class="fa-solid fa-link rbt-navrow-link" role="img" aria-label={t('有链接')} /></> : n} sub={sub(n) || undefined} trailing={trail?.(n)} onClick={() => openItem(kind, n, back)} />;
     const why = locked?.(n);
     return (
       <label key={n} class={`rbt-pickrow ${picked.includes(n) ? 'on' : ''}`}>
@@ -284,20 +289,20 @@ function FolderList({ kind, names: allNames, title, hint, back, sub, trail, filt
     );
   };
   const folderOptions: Opt[] = [
-    { key: ' none', title: '移出文件夹', onPick: () => moveTo('') },
+    { key: ' none', title: t('移出文件夹'), onPick: () => moveTo('') },
     ...groupBySeries(kind, allNames).filter((g) => g.series).map((g) => ({ key: g.series, title: g.series, onPick: () => moveTo(g.series) })),
-    { key: ' new', title: '新建文件夹…', onPick: () => { void moveToNew(); } },
+    { key: ' new', title: t('新建文件夹…'), onPick: () => { void moveToNew(); } },
   ];
   return (
     <Section sub={embed} title={title} hint={managing ? undefined : hint} actions={managing ? (
       <>
-        <button type="button" class="rbt-linkbtn" disabled={!names.length} onClick={() => setPicked(allOn ? [] : names)}>{allOn ? '取消全选' : '全选'}</button>
-        <button type="button" class={`rbt-btn rbt-btn-small ${target ? '' : 'rbt-btn-primary'}`} onClick={done}>{target ? '取消' : '完成'}</button>
+        <button type="button" class="rbt-linkbtn" disabled={!names.length} onClick={() => setPicked(allOn ? [] : names)}>{allOn ? t('取消全选') : t('全选')}</button>
+        <button type="button" class={`rbt-btn rbt-btn-small ${target ? '' : 'rbt-btn-primary'}`} onClick={done}>{target ? t('取消') : t('完成')}</button>
       </>
     ) : (
       <>
-        <button type="button" class="rbt-btn rbt-btn-small" onClick={() => { void newFolder(); }}><i class="fa-solid fa-folder-plus" /> 新建文件夹</button>
-        <button type="button" class="rbt-btn rbt-btn-small" onClick={org.start}>管理</button>
+        <button type="button" class="rbt-btn rbt-btn-small" onClick={() => { void newFolder(); }}><i class="fa-solid fa-folder-plus" /> {t('新建文件夹')}</button>
+        <button type="button" class="rbt-btn rbt-btn-small" onClick={org.start}>{t('管理')}</button>
       </>
     )}>
       {!managing && <SeriesSuggestions kind={kind} names={allNames} />}
@@ -311,19 +316,19 @@ function FolderList({ kind, names: allNames, title, hint, back, sub, trail, filt
           <Folder key={g.series} kind={kind} name={g.series} count={g.names.length} managing={managing}>{g.names.map(row)}</Folder>
         ))}
         {loose.map(row)}
-        {!names.length && <small class="rbt-muted">暂无{label}。</small>}
+        {!names.length && <small class="rbt-muted">{t('暂无{label}。', { label })}</small>}
       </div>
       {managing && (
-        <div class="rbt-selbar" role="toolbar" aria-label={`对选中的${label}`}>
-          <span class="rbt-org-count">{target ? `选择要移入「${target}」的${label}` : `已选 ${picked.length} 个`}</span>
+        <div class="rbt-selbar" role="toolbar" aria-label={t('对选中的{label}', { label })}>
+          <span class="rbt-org-count">{target ? t('选择要移入「{name}」的{label}', { name: target, label }) : t('已选 {n} 个', { n: picked.length })}</span>
           {target ? (
-            <button type="button" class="rbt-btn rbt-btn-small rbt-btn-primary rbt-push" disabled={!picked.length} onClick={() => { setSeries(kind, picked, target); done(); }}>移入{picked.length ? ` ${picked.length} 个` : ''}</button>
+            <button type="button" class="rbt-btn rbt-btn-small rbt-btn-primary rbt-push" disabled={!picked.length} onClick={() => { setSeries(kind, picked, target); done(); }}>{picked.length ? t('移入 {n} 个', { n: picked.length }) : t('移入')}</button>
           ) : (
             <>
-              <Popup title="移到文件夹" open={moving} onClose={() => setMoving(false)} options={folderOptions} cls="rbt-move rbt-push">
-                <button type="button" class="rbt-btn rbt-btn-small" disabled={!picked.length} aria-haspopup="listbox" aria-expanded={moving} onClick={() => setMoving(!moving)}>移到文件夹…</button>
+              <Popup title={t('移到文件夹')} open={moving} onClose={() => setMoving(false)} options={folderOptions} cls="rbt-move rbt-push">
+                <button type="button" class="rbt-btn rbt-btn-small" disabled={!picked.length} aria-haspopup="listbox" aria-expanded={moving} onClick={() => setMoving(!moving)}>{t('移到文件夹…')}</button>
               </Popup>
-              <button type="button" class="rbt-btn rbt-btn-small rbt-btn-danger" disabled={!deletable.length || busy} onClick={del}>{busy ? '正在删除…' : `删除${deletable.length ? ` ${deletable.length} 个` : ''}`}</button>
+              <button type="button" class="rbt-btn rbt-btn-small rbt-btn-danger" disabled={!deletable.length || busy} onClick={del}>{busy ? t('正在删除…') : deletable.length ? t('删除 {n} 个', { n: deletable.length }) : t('删除')}</button>
             </>
           )}
         </div>
@@ -336,14 +341,14 @@ function FolderList({ kind, names: allNames, title, hint, back, sub, trail, filt
 function DeleteOne({ kind, name, locked, note }: { kind: TrashKind; name: string; locked?: string | null; note?: string }) {
   const [busy, setBusy] = useState(false);
   const label = TRASH_LABEL[kind];
-  if (locked) return <small class="rbt-muted rbt-delete-one">{locked}，不能删除。</small>;
+  if (locked) return <small class="rbt-muted rbt-delete-one">{t('{why}，不能删除。', { why: locked })}</small>;
   return (
     <button type="button" class="rbt-btn rbt-btn-small rbt-btn-danger rbt-delete-one" disabled={busy} onClick={async () => {
-      const ok = await confirmText(`删除${label}「${name}」？`, `${note ? `${note}\n\n` : ''}删除前自动备份。删除后 15 秒内可撤销。`, '删除');
+      const ok = await confirmText(t('删除{label}「{name}」？', { label, name }), `${note ? `${note}\n\n` : ''}${t('删除前自动备份。删除后 15 秒内可撤销。')}`, t('删除'));
       if (!ok) return;
       setBusy(true);
       try { if (await trash(kind, [name])) { if (kind !== 'regex') updateSource(kind as SourceKind, name, { author: '', links: [], series: '', version: '', notes: '' }); goBack(); } } finally { setBusy(false); }
-    }}>{busy ? '正在删除…' : `删除${label}`}</button>
+    }}>{busy ? t('正在删除…') : t('删除{label}', { label })}</button>
   );
 }
 
@@ -362,7 +367,7 @@ function DetailHead({ title, tags, note, actions }: { title: string; tags?: prea
  * 「专用它的卡」这类：列出卡，标题右边「添加角色卡」，每张卡的 ⋯ 里去掉。
  * `fixed` 返回原因的卡不能在这里去掉（比如角色卡自己绑的世界书），灰字写原因；`note` 是能去掉的卡的灰字。
  */
-function BoundCards({ title, hint, cards, back, empty, onAdd, onRemove, removeText = '取消专用', fixed, note }: {
+function BoundCards({ title, hint, cards, back, empty, onAdd, onRemove, removeText = t('取消专用'), fixed, note }: {
   title: string; hint?: string; cards: { avatar: string; name: string }[]; back: string; empty: string;
   onAdd: (c: { avatar: string; name: string }) => unknown; onRemove: (c: { avatar: string; name: string }) => unknown;
   removeText?: string; fixed?: (avatar: string) => string | null; note?: string;
@@ -374,8 +379,8 @@ function BoundCards({ title, hint, cards, back, empty, onAdd, onRemove, removeTe
   })) : [];
   return (
     <Section title={title} hint={hint} actions={
-      <Popup title="添加角色卡" placeholder="搜角色卡" open={open} onClose={() => setOpen(false)} options={options} cls="rbt-move">
-        <button type="button" class="rbt-btn rbt-btn-small" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}><i class="fa-solid fa-plus" /> 添加角色卡</button>
+      <Popup title={t('添加角色卡')} placeholder={t('搜角色卡')} open={open} onClose={() => setOpen(false)} options={options} cls="rbt-move">
+        <button type="button" class="rbt-btn rbt-btn-small" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}><i class="fa-solid fa-plus" /> {t('添加角色卡')}</button>
       </Popup>
     }>
       {cards.length > 0 && (
@@ -408,8 +413,8 @@ async function editOtherPreset(name: string, what: 'preset' | 'regex'): Promise<
   if (what === 'preset') openDrawer('preset');
   else openRegexManager('preset');
 }
-const POP_PRESET = ['换到这个预设再编辑？', '酒馆只能编辑正在用的预设。', '换好就编辑'];
-const POP_REGEX = ['换到这个预设再编辑正则？', '酒馆只能编辑正在用的预设里的正则。', '换好就编辑'];
+const POP_PRESET = [t('换到这个预设再编辑？'), t('酒馆只能编辑正在用的预设。'), t('换好就编辑')];
+const POP_REGEX = [t('换到这个预设再编辑正则？'), t('酒馆只能编辑正在用的预设里的正则。'), t('换好就编辑')];
 
 /**
  * 预设自带的正则。正在用的预设：「允许运行」和每一条都能开关（和全局工具箱 › 预设里的一样）。
@@ -424,13 +429,13 @@ function PresetRegexSection({ name, isCurrent }: { name: string; isCurrent: bool
   const live = isCurrent ? report?.items.find((i) => i.id === 'rx:p') : undefined;
   // 不是正在用的预设：按钮是灰的，但点得动，点了说明为什么不能编辑
   const edit = <button type="button" class="rbt-btn rbt-btn-small" aria-disabled={!isCurrent} onClick={() => isCurrent ? openRegexManager('preset')
-    : void editOtherPreset(name, 'regex')}>编辑正则 <i class="fa-solid fa-arrow-up-right-from-square" /></button>;
+    : void editOtherPreset(name, 'regex')}>{t('编辑正则')} <i class="fa-solid fa-arrow-up-right-from-square" /></button>;
   return (
-    <Section title="预设自带正则" hint={isCurrent ? `使用此预设时应用 · 已启用 ${on} / ${list.length} 条` : '这个预设没在用。酒馆只能开关、编辑正在用的预设里的正则。'} actions={edit}>
+    <Section title={t('预设自带正则')} hint={isCurrent ? t('使用此预设时应用 · 已启用 {on} / {n} 条', { on, n: list.length }) : t('这个预设没在用。酒馆只能开关、编辑正在用的预设里的正则。')} actions={edit}>
       {live?.toggle && (
         <div class="rbt-switch-row rbt-script-allow">
-          <div class="rbt-switch-text"><span>允许运行</span><small>{live.enabled ? '关闭后，下面的正则都不运行。' : '现在关着，下面的正则都不运行。'}</small></div>
-          <Toggle checked={live.enabled} onChange={(v) => { void Promise.resolve(live.toggle?.(v)).then(() => refreshEnv()); }} title="允许 / 不允许这个预设的正则运行" />
+          <div class="rbt-switch-text"><span>{t('允许运行')}</span><small>{live.enabled ? t('关闭后，下面的正则都不运行。') : t('现在关着，下面的正则都不运行。')}</small></div>
+          <Toggle checked={live.enabled} onChange={(v) => { void Promise.resolve(live.toggle?.(v)).then(() => refreshEnv()); }} title={t('允许 / 不允许这个预设的正则运行')} />
         </div>
       )}
       {live?.subItems ? <SubItemList items={live.subItems} groupOff={!live.enabled} /> : (
@@ -438,8 +443,8 @@ function PresetRegexSection({ name, isCurrent }: { name: string; isCurrent: bool
           {list.map((r, i) => (
             <div key={i} class={`rbt-rx-line ${r.disabled ? 'off' : ''}`}>
               <i class="fa-solid fa-circle rbt-rx-dot" aria-hidden="true" />
-              <span>{r.scriptName || '(未命名正则)'}</span>
-              {r.disabled && <small>已停用</small>}
+              <span>{r.scriptName || t('(未命名正则)')}</span>
+              {r.disabled && <small>{t('已停用')}</small>}
             </div>
           ))}
         </div>
@@ -452,7 +457,7 @@ function PresetRegexSection({ name, isCurrent }: { name: string; isCurrent: bool
 function AvatarStack({ cards }: { cards: { avatar: string; name: string }[] }) {
   if (!cards.length) return null;
   return (
-    <span class="rbt-avstack" title={cards.map((c) => c.name).join('、')}>
+    <span class="rbt-avstack" title={cards.map((c) => c.name).join(SEP)}>
       {cards.slice(0, 3).map((c) => <img key={c.avatar} src={thumbnailUrl(c.avatar)} alt="" loading="lazy" />)}
       {cards.length > 3 && <span class="rbt-avstack-more">+{cards.length - 3}</span>}
     </span>
@@ -479,11 +484,11 @@ function PresetsPage() {
       <div class={`rbt-page-cols ${org ? 'one' : ''}`}>
         {!org && (
           <div class="rbt-page-group">
-            <Section title="全局预设" hint="没设专用预设的卡都用它">
+            <Section title={t('全局预设')} hint={t('没设专用预设的卡都用它')}>
               <PresetPicker />
               {/* 自带的正则、脚本说的是正在用的预设；正在聊的卡用自己的预设时，那不是全局预设，不列 */}
               {cur === global && presetRx.map((i) => <ItemRow key={i.id} item={i} />)}
-              {cur === global && !presetRx.length && <small class="rbt-muted">这个预设没有自带正则或脚本。</small>}
+              {cur === global && !presetRx.length && <small class="rbt-muted">{t('这个预设没有自带正则或脚本。')}</small>}
             </Section>
           </div>
         )}
@@ -491,18 +496,18 @@ function PresetsPage() {
           <FolderList
             kind="preset"
             names={names}
-            title="预设库"
+            title={t('预设库')}
             back={back}
             sub={(n) => {
               const v = sourceFor('preset', n);
               const rec = ov.byPreset.get(n);
               const rx = presetRegexCount(n);
               const m = modelsApply() ? presetModel(n) : null;
-              return [v.author && `作者 ${v.author}`, v.version && `版本 ${v.version}`, m && `模型 ${m.model}`, rec?.length && `${rec.length} 张卡专用`, rx && `${rx} 条正则`].filter(Boolean).join(' · ');
+              return [v.author && t('作者 {name}', { name: v.author }), v.version && t('版本 {v}', { v: v.version }), m && t('模型 {name}', { name: m.model }), rec?.length && t('{n} 张卡专用', { n: rec.length }), rx && t('{n} 条正则', { n: rx })].filter(Boolean).join(' · ');
             }}
-            trail={(n) => (n === cur ? <Tag tone="accent">正在用</Tag> : n === global ? <Tag>全局</Tag> : null)}
-            locked={(n) => (n === cur ? '正在用' : n === global ? '全局预设' : null)}
-            deleteNote={(list) => { const used = list.filter((n) => ov.byPreset.get(n)?.length); return used.length ? `这些预设有卡专用：${used.map((n) => `「${n}」`).join('')}。删除后这些卡改用全局的预设。` : ''; }}
+            trail={(n) => (n === cur ? <Tag tone="accent">{t('正在用')}</Tag> : n === global ? <Tag>{t('全局')}</Tag> : null)}
+            locked={(n) => (n === cur ? t('正在用') : n === global ? t('全局预设') : null)}
+            deleteNote={(list) => { const used = list.filter((n) => ov.byPreset.get(n)?.length); return used.length ? t('这些预设有卡专用：{names}。删除后这些卡改用全局的预设。', { names: quoteNames(used) }) : ''; }}
           />
         </div>
       </div>
@@ -518,26 +523,26 @@ function PresetsPage() {
  */
 function ModelsPage() {
   void archiveVersion.value;
-  if (!modelsApply()) return <div class="rbt-page"><Empty>现在用的不是聊天补全 API，工具箱不换模型。</Empty></div>;
+  if (!modelsApply()) return <div class="rbt-page"><Empty>{t('现在用的不是聊天补全 API，工具箱不换模型。')}</Empty></div>;
   const back = GLOBAL_TAB_LABELS.models;
   // 只列现在还在的卡（删掉的卡，记录可能还留着）
   const profiles = settings().profiles;
   const cards: { avatar: string; name: string; model: ModelChoice }[] = (ctx().characters ?? []).filter((ch: Any) => profiles[ch.avatar]?.model).map((ch: Any) => ({ avatar: String(ch.avatar), name: String(ch.name), model: profiles[ch.avatar]!.model! }));
   const presets = presetNames().map((n) => ({ name: n, m: presetModel(n) })).filter((p) => p.m);
   return (
-    <ScopePage id="models" lead="进卡时用哪个模型：角色卡专用模型 → 预设专用模型 → 全局模型，排在前面的优先。"
-      labels={['全局', '预设专用', '角色卡专用']} presetCount={presets.length} cardCount={cards.length}
+    <ScopePage id="models" lead={t('进卡时用哪个模型：角色卡专用模型 → 预设专用模型 → 全局模型，排在前面的优先。')}
+      labels={[t('全局'), t('预设专用'), t('角色卡专用')]} presetCount={presets.length} cardCount={cards.length}
       now={<GlobalModelSection />}
       presets={
-        <Section title="预设专用模型" hint="换到这些预设时，换成这个模型。没设专用模型的卡也用它">
-          {!presetBindsConnection() ? <small class="rbt-muted">酒馆关着「将预设与 API 配置绑定」，换预设时不换模型。</small>
-            : !presets.length ? <small class="rbt-muted">没有预设设了专用模型。在预设详情里可以设。</small>
+        <Section title={t('预设专用模型')} hint={t('换到这些预设时，换成这个模型。没设专用模型的卡也用它')}>
+          {!presetBindsConnection() ? <small class="rbt-muted">{t('酒馆关着「将预设与 API 配置绑定」，换预设时不换模型。')}</small>
+            : !presets.length ? <small class="rbt-muted">{t('没有预设设了专用模型。在预设详情里可以设。')}</small>
             : presets.map((p) => <NavRow key={p.name} title={p.name} sub={modelLabel(p.m!)} onClick={() => openDetail({ kind: 'preset', name: p.name }, back)} />)}
         </Section>
       }
       cards={
-        <Section title="角色卡专用模型" hint="进这些卡时，换成卡自己的模型">
-          {!cards.length ? <small class="rbt-muted">没有角色卡设了专用模型。在角色档案或「角色」标签里可以设。</small>
+        <Section title={t('角色卡专用模型')} hint={t('进这些卡时，换成卡自己的模型')}>
+          {!cards.length ? <small class="rbt-muted">{t('没有角色卡设了专用模型。在角色档案或「角色」标签里可以设。')}</small>
             : cards.map((c) => <NavRow key={c.avatar} img={thumbnailUrl(c.avatar)} title={c.name} sub={modelLabel(c.model)} onClick={() => openDetail({ kind: 'card', avatar: c.avatar }, back)} />)}
         </Section>
       } />
@@ -570,23 +575,23 @@ function PersonasPage() {
     <div class="rbt-page">
       <div class="rbt-page-cols">
         <div class="rbt-page-group">
-          <Section title="全局人设" hint="没设专用人设的卡都用它">
+          <Section title={t('全局人设')} hint={t('没设专用人设的卡都用它')}>
             <select class="text_pole rbt-select" value={def} disabled={busy} onChange={(e) => { void pick((e.currentTarget as HTMLSelectElement).value); }}>
-              {!def && <option value="">还没设</option>}
+              {!def && <option value="">{t('还没设')}</option>}
               {all.map((id) => <option key={id} value={id}>{personaLabel(id)}</option>)}
             </select>
-            {held && now.avatar !== def && <small class="rbt-muted">「{currentCharacter()?.name}」用自己的「{now.name}」。在这里换的全局人设，离开这张卡后生效。</small>}
+            {held && now.avatar !== def && <small class="rbt-muted">{t('「{card}」用自己的「{persona}」。在这里换的全局人设，离开这张卡后生效。', { card: currentCharacter()?.name ?? '', persona: now.name })}</small>}
           </Section>
         </div>
         <div class="rbt-page-group">
-          <Section title="人设库" actions={<button type="button" class="rbt-btn rbt-btn-small" onClick={() => openDetail({ kind: 'persona-new' }, back)}><i class="fa-solid fa-plus" aria-hidden="true" /> 新建人设</button>}>
+          <Section title={t('人设库')} actions={<button type="button" class="rbt-btn rbt-btn-small" onClick={() => openDetail({ kind: 'persona-new' }, back)}><i class="fa-solid fa-plus" aria-hidden="true" /> {t('新建人设')}</button>}>
             {all.map((id) => (
               <NavRow key={id} img={personaThumb(id)} onClick={() => openDetail({ kind: 'persona', id }, back)}
-                title={<span class="rbt-persona-title">{personaName(id)}{id === now.avatar && <Tag tone="accent">正在用</Tag>}{id === def && <Tag>全局</Tag>}</span>}
+                title={<span class="rbt-persona-title">{personaName(id)}{id === now.avatar && <Tag tone="accent">{t('正在用')}</Tag>}{id === def && <Tag>{t('全局')}</Tag>}</span>}
                 sub={personaTitle(id) || personaDesc(id) ? <>{personaTitle(id) && <span class="rbt-persona-note">{personaTitle(id)}</span>}{personaDesc(id) && <span class="rbt-clamp2">{personaDesc(id)}</span>}</> : undefined}
                 trailing={<AvatarStack cards={personaCards(id)} />} />
             ))}
-            {!all.length && <small class="rbt-muted">还没有人设。</small>}
+            {!all.length && <small class="rbt-muted">{t('还没有人设。')}</small>}
           </Section>
         </div>
       </div>
@@ -608,11 +613,11 @@ async function setGlobalPersona(id: string): Promise<void> {
 /** 一个人设自己的页面：头像、名字、描述，改完自动保存；下面是专用它的卡。 */
 /** 正在用的人设是从哪来的（和酒馆选人设的顺序一样：存档锁定 > 卡 / 群专用 > 全局人设 > 手动换上）。 */
 function personaWhy(source: string): string {
-  if (source === 'chat') return '当前人设来源：存档锁定';
-  if (source === 'character') return `当前人设来源：角色卡「${currentCharacter()?.name ?? ''}」专用`;
-  if (source === 'group') return '当前人设来源：群聊专用';
-  if (source === 'default') return '当前人设来源：全局人设';
-  return '当前人设来源：手动选择';
+  if (source === 'chat') return t('当前人设来源：存档锁定');
+  if (source === 'character') return t('当前人设来源：角色卡「{name}」专用', { name: currentCharacter()?.name ?? '' });
+  if (source === 'group') return t('当前人设来源：群聊专用');
+  if (source === 'default') return t('当前人设来源：全局人设');
+  return t('当前人设来源：手动选择');
 }
 
 function PersonaDetail({ id }: { id: string }) {
@@ -624,25 +629,25 @@ function PersonaDetail({ id }: { id: string }) {
   const [title, setTitle] = useState(personaTitle(id));
   const [busy, setBusy] = useState(false);
   const tokens = useTokenCount(desc);
-  if (pu.personas?.[id] === undefined) return <div class="rbt-warn">找不到这个人设，可能被删除了。</div>;
+  if (pu.personas?.[id] === undefined) return <div class="rbt-warn">{t('找不到这个人设，可能被删除了。')}</div>;
   const cards = personaCards(id);
   const isDef = String(pu.default_persona ?? '') === id;
   const isNow = currentPersona() === id;
   const run = async (f: () => Promise<void>) => {
     setBusy(true);
-    try { await f(); } catch (e) { toast('error', `没能保存人设「${personaName(id)}」。请再试一次。（${(e as Error).message}）`); } finally { setBusy(false); personaTick.value++; }
+    try { await f(); } catch (e) { toast('error', t('没能保存人设「{name}」。请再试一次。（{error}）', { name: personaName(id), error: (e as Error).message })); } finally { setBusy(false); personaTick.value++; }
   };
   const copy = () => run(async () => {
-    const to = `${personaName(id)} 副本`;
+    const to = t('{name} 副本', { name: personaName(id) });
     const nid = await createPersona({ name: to, description: personaDesc(id), from: id });
-    toast('success', `已复制成「${to}」。`);
+    toast('success', t('已复制成「{name}」。', { name: to }));
     openDetail({ kind: 'persona', id: nid }, personaName(id));
   });
   // 不常用的设置（描述放在哪一段、人设世界书、改名后同步旧消息）留在酒馆的人设面板里。
   // 酒馆只能改正在用的人设：不是正在用的，先问要不要换过去
   const advanced = async () => {
     if (!isNow) {
-      if (!(await confirmText('切换人设并打开高级设置？', `酒馆只能编辑当前人设。继续会切换到「${personaName(id)}」。`, '切换并打开'))) return;
+      if (!(await confirmText(t('切换人设并打开高级设置？'), t('酒馆只能编辑当前人设。继续会切换到「{name}」。', { name: personaName(id) }), t('切换并打开')))) return;
       await loaded.personas?.setUserAvatar?.(id);
       personaTick.value++;
     }
@@ -651,38 +656,38 @@ function PersonaDetail({ id }: { id: string }) {
   return (
     <div class="rbt-page rbt-card-page">
       <DetailHead title={personaName(id)}
-        tags={<>{personaTitle(id) && <span class="rbt-muted">{personaTitle(id)}</span>}{isNow && <Tag tone="accent">正在用</Tag>}{isDef && <Tag>全局</Tag>}</>}
+        tags={<>{personaTitle(id) && <span class="rbt-muted">{personaTitle(id)}</span>}{isNow && <Tag tone="accent">{t('正在用')}</Tag>}{isDef && <Tag>{t('全局')}</Tag>}</>}
         note={isNow ? personaWhy(personaStatus().source) : undefined}
         actions={<>
-          {!isDef && <button type="button" class="rbt-btn rbt-btn-primary rbt-btn-small" disabled={busy} onClick={() => void run(() => setGlobalPersona(id))}>设为全局人设</button>}
-          <button type="button" class="rbt-btn rbt-btn-small" disabled={busy} onClick={() => void copy()}><i class="fa-regular fa-copy" aria-hidden="true" /> 复制一份</button>
-          <button type="button" class="rbt-btn rbt-btn-small" onClick={() => void advanced()}>高级设置 <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" /></button>
+          {!isDef && <button type="button" class="rbt-btn rbt-btn-primary rbt-btn-small" disabled={busy} onClick={() => void run(() => setGlobalPersona(id))}>{t('设为全局人设')}</button>}
+          <button type="button" class="rbt-btn rbt-btn-small" disabled={busy} onClick={() => void copy()}><i class="fa-regular fa-copy" aria-hidden="true" /> {t('复制一份')}</button>
+          <button type="button" class="rbt-btn rbt-btn-small" onClick={() => void advanced()}>{t('高级设置')} <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" /></button>
         </>} />
-      <Section title="头像和资料">
+      <Section title={t('头像和资料')}>
         <div class="rbt-persona-av">
           <img src={personaImage(id)} alt="" />
-          <button type="button" class="rbt-btn rbt-btn-small" disabled={busy} onClick={async () => { const p = await pickAvatar(); if (p) await run(() => setPersonaAvatar(id, p)); }}>换头像</button>
+          <button type="button" class="rbt-btn rbt-btn-small" disabled={busy} onClick={async () => { const p = await pickAvatar(); if (p) await run(() => setPersonaAvatar(id, p)); }}>{t('换头像')}</button>
         </div>
         <label class="rbt-field">
-          <span class="rbt-field-head"><span class="rbt-field-label">名字</span><small class="rbt-field-hint">发送给 AI，作为故事中的称呼。</small></span>
+          <span class="rbt-field-head"><span class="rbt-field-label">{t('名字')}</span><small class="rbt-field-hint">{t('发送给 AI，作为故事中的称呼。')}</small></span>
           <input class="text_pole" value={name} onInput={(e) => setName((e.currentTarget as HTMLInputElement).value)}
             onKeyDown={(e) => { if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur(); }}
             onBlur={(e) => { const v = (e.currentTarget as HTMLInputElement).value.trim(); if (v) void run(() => renamePersona(id, v)); else setName(personaName(id)); }} />
         </label>
         <label class="rbt-field">
-          <span class="rbt-field-head"><span class="rbt-field-label">备注名</span><small class="rbt-field-hint">不发送给 AI，用于区分同名人设。</small></span>
-          <input class="text_pole" value={title} placeholder="选填" onInput={(e) => setTitle((e.currentTarget as HTMLInputElement).value)}
+          <span class="rbt-field-head"><span class="rbt-field-label">{t('备注名')}</span><small class="rbt-field-hint">{t('不发送给 AI，用于区分同名人设。')}</small></span>
+          <input class="text_pole" value={title} placeholder={t('选填')} onInput={(e) => setTitle((e.currentTarget as HTMLInputElement).value)}
             onKeyDown={(e) => { if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur(); }}
             onBlur={(e) => { const v = (e.currentTarget as HTMLInputElement).value.trim(); setTitle(v); void run(() => setPersonaTitle(id, v)); }} />
         </label>
         <label class="rbt-field">
-          <span class="rbt-field-head"><span class="rbt-field-label">描述</span><small class="rbt-field-hint">{tokens === null ? '发给 AI。' : `发给 AI · 约 ${tokens} Token`}</small></span>
-          <textarea class="text_pole" rows={6} placeholder="简述人设的身份或背景。" value={desc} onInput={(e) => { const v = (e.currentTarget as HTMLTextAreaElement).value; setDesc(v); setPersonaDesc(id, v); }} />
+          <span class="rbt-field-head"><span class="rbt-field-label">{t('描述')}</span><small class="rbt-field-hint">{tokens === null ? t('发给 AI。') : t('发给 AI · 约 {n} Token', { n: tokens })}</small></span>
+          <textarea class="text_pole" rows={6} placeholder={t('简述人设的身份或背景。')} value={desc} onInput={(e) => { const v = (e.currentTarget as HTMLTextAreaElement).value; setDesc(v); setPersonaDesc(id, v); }} />
         </label>
       </Section>
-      <BoundCards title="专用角色卡" hint="与以下角色聊天时，自动切换至此人设。" cards={cards} back={personaName(id)} empty="暂无专用角色卡。"
+      <BoundCards title={t('专用角色卡')} hint={t('与以下角色聊天时，自动切换至此人设。')} cards={cards} back={personaName(id)} empty={t('暂无专用角色卡。')}
         onAdd={(c) => { bindPersona(id, c.avatar); personaTick.value++; }} onRemove={(c) => { unbindPersona(id, c.avatar); personaTick.value++; }} />
-      <button type="button" class="rbt-btn rbt-btn-small rbt-btn-danger rbt-delete-one" disabled={busy} onClick={async () => { if (await deletePersona(id, () => { personaTick.value++; })) { personaTick.value++; goBack(); } }}>删除人设</button>
+      <button type="button" class="rbt-btn rbt-btn-small rbt-btn-danger rbt-delete-one" disabled={busy} onClick={async () => { if (await deletePersona(id, () => { personaTick.value++; })) { personaTick.value++; goBack(); } }}>{t('删除人设')}</button>
     </div>
   );
 }
@@ -704,43 +709,43 @@ function PersonaNew({ forCard, forChat }: { forCard?: string; forChat?: string }
       // 还在那段聊天里才锁定（建的时候换了聊天，就只建不锁）
       if (forChat && ctx().getCurrentChatId?.() === forChat) {
         await lockChatPersona(id);
-        toast('success', `已创建「${n}」，这段聊天现在用它。`);
+        toast('success', t('已创建「{name}」，这段聊天现在用它。', { name: n }));
       } else if (card) {
         bindPersona(id, card.avatar);
         if (currentCharacter()?.avatar === card.avatar) await loaded.personas?.setUserAvatar?.(id);
-        toast('success', `已创建「${n}」，「${card.name}」现在用它。`);
-      } else toast('success', `已创建「${n}」。`);
+        toast('success', t('已创建「{name}」，「{card}」现在用它。', { name: n, card: card.name }));
+      } else toast('success', t('已创建「{name}」。', { name: n }));
       personaTick.value++;
       goBack();
       openDetail({ kind: 'persona', id }, GLOBAL_TAB_LABELS.personas);
     } catch (e) {
-      toast('error', `没能创建人设。请再试一次。（${(e as Error).message}）`);
+      toast('error', t('没能创建人设。请再试一次。（{error}）', { error: (e as Error).message }));
     } finally { setBusy(false); }
   };
   return (
     <div class="rbt-page">
-      <div class="rbt-detail-head"><h2>新建人设</h2></div>
-      {forChat ? <small class="rbt-muted">建好后只有这段聊天「{chatName}」用这个人设。</small>
-        : card && <small class="rbt-muted">建好后「{card.name}」就用这个人设。</small>}
+      <div class="rbt-detail-head"><h2>{t('新建人设')}</h2></div>
+      {forChat ? <small class="rbt-muted">{t('建好后只有这段聊天「{name}」用这个人设。', { name: chatName })}</small>
+        : card && <small class="rbt-muted">{t('建好后「{name}」就用这个人设。', { name: card.name })}</small>}
       <div class="rbt-page-cols">
         <div class="rbt-page-group">
           <section class="rbt-card-section">
             <div class="rbt-persona-av">
               <img src={avatar?.url ?? 'img/user-default.png'} alt="" />
-              <button type="button" class="rbt-btn rbt-btn-small" disabled={busy} onClick={async () => { const p = await pickAvatar(); if (p) { if (avatar) URL.revokeObjectURL(avatar.url); setAvatar(p); } }}>选图片</button>
+              <button type="button" class="rbt-btn rbt-btn-small" disabled={busy} onClick={async () => { const p = await pickAvatar(); if (p) { if (avatar) URL.revokeObjectURL(avatar.url); setAvatar(p); } }}>{t('选图片')}</button>
             </div>
             <label class="rbt-field">
-              <span class="rbt-field-label">名字</span>
-              <input class="text_pole" placeholder="比如：旅人" value={name} onInput={(e) => setName((e.currentTarget as HTMLInputElement).value)} />
+              <span class="rbt-field-label">{t('名字')}</span>
+              <input class="text_pole" placeholder={t('比如：旅人')} value={name} onInput={(e) => setName((e.currentTarget as HTMLInputElement).value)} />
             </label>
             <label class="rbt-field">
-              <span class="rbt-field-label">描述</span>
-              <textarea class="text_pole" rows={6} placeholder="简述人设的身份或背景。" value={desc} onInput={(e) => setDesc((e.currentTarget as HTMLTextAreaElement).value)} />
-              <small class="rbt-muted">这段会发给 AI。可以先空着，以后再写。</small>
+              <span class="rbt-field-label">{t('描述')}</span>
+              <textarea class="text_pole" rows={6} placeholder={t('简述人设的身份或背景。')} value={desc} onInput={(e) => setDesc((e.currentTarget as HTMLTextAreaElement).value)} />
+              <small class="rbt-muted">{t('这段会发给 AI。可以先空着，以后再写。')}</small>
             </label>
             <div class="rbt-form-row">
-              <button type="button" class="rbt-btn rbt-btn-primary" disabled={busy || !name.trim()} onClick={() => void create()}>创建</button>
-              <button type="button" class="rbt-btn" disabled={busy} onClick={goBack}>取消</button>
+              <button type="button" class="rbt-btn rbt-btn-primary" disabled={busy || !name.trim()} onClick={() => void create()}>{t('创建')}</button>
+              <button type="button" class="rbt-btn" disabled={busy} onClick={goBack}>{t('取消')}</button>
             </div>
           </section>
         </div>
@@ -762,21 +767,21 @@ function PresetDetail({ name }: { name: string }) {
   return (
     <div class="rbt-page rbt-card-page">
       <DetailHead title={name}
-        tags={<>{name === cur && <Tag tone="accent">正在用</Tag>}{name === global && <Tag>全局</Tag>}</>}
-        note={exists && name !== cur ? '这个预设没在用。酒馆只能编辑正在用的预设。' : undefined}
+        tags={<>{name === cur && <Tag tone="accent">{t('正在用')}</Tag>}{name === global && <Tag>{t('全局')}</Tag>}</>}
+        note={exists && name !== cur ? t('这个预设没在用。酒馆只能编辑正在用的预设。') : undefined}
         actions={exists ? <>
-          {toGlobal && <button type="button" class="rbt-btn rbt-btn-primary rbt-btn-small" disabled={busy} onClick={async () => { setBusy(true); try { await setGlobal('preset', name); } finally { setBusy(false); } }}>设为全局预设</button>}
+          {toGlobal && <button type="button" class="rbt-btn rbt-btn-primary rbt-btn-small" disabled={busy} onClick={async () => { setBusy(true); try { await setGlobal('preset', name); } finally { setBusy(false); } }}>{t('设为全局预设')}</button>}
           <button type="button" class="rbt-btn rbt-btn-small" aria-disabled={name !== cur} onClick={() => name === cur ? openDrawer('preset')
-            : void editOtherPreset(name, 'preset')}>编辑预设 <i class="fa-solid fa-arrow-up-right-from-square" /></button>
+            : void editOtherPreset(name, 'preset')}>{t('编辑预设')} <i class="fa-solid fa-arrow-up-right-from-square" /></button>
         </> : undefined} />
-      {!exists && <div class="rbt-warn">找不到这个预设，可能被删除或改名了。</div>}
+      {!exists && <div class="rbt-warn">{t('找不到这个预设，可能被删除或改名了。')}</div>}
       <NotesSection kind="preset" id={name} />
       <PresetModelSection name={name} />
       <PresetRegexSection name={name} isCurrent={name === cur} />
       <PresetScriptsSection name={name} />
-      <BoundCards title="专用角色卡" hint="与以下角色聊天时，自动切换至此预设。" cards={cards} back={name} empty="暂无专用角色卡。"
+      <BoundCards title={t('专用角色卡')} hint={t('与以下角色聊天时，自动切换至此预设。')} cards={cards} back={name} empty={t('暂无专用角色卡。')}
         onAdd={async (c) => { await setCardItem(c.avatar, c.name, 'preset', name); archiveVersion.value++; refreshEnv(); }} onRemove={async (c) => { await setCardItem(c.avatar, c.name, 'preset', null); archiveVersion.value++; refreshEnv(); }} />
-      {exists && <DeleteOne kind="preset" name={name} locked={name === cur ? '正在用这个预设' : null} note={cards.length ? `有 ${cards.length} 张卡专用这个预设，删除后这些卡改用全局的预设。` : undefined} />}
+      {exists && <DeleteOne kind="preset" name={name} locked={name === cur ? t('正在用这个预设') : null} note={cards.length ? t('有 {n} 张卡专用这个预设，删除后这些卡改用全局的预设。', { n: cards.length }) : undefined} />}
     </div>
   );
 }
@@ -803,20 +808,20 @@ function WorldsPage() {
     <div class="rbt-page">
       {!org && missing.length > 0 && (
         <div class="rbt-warn rbt-row-between">
-          <span>{missing.length} 张卡自带的世界书还没导入：{missing.map((m) => m.name).join('、')}</span>
-          <button type="button" class="rbt-btn rbt-btn-primary rbt-btn-small" disabled={busy} onClick={async () => { setBusy(true); try { await importAllMissingWorlds(); } finally { setBusy(false); } }}>全部导入</button>
+          <span>{t('{n} 张卡自带的世界书还没导入：{names}', { n: missing.length, names: missing.map((m) => m.name).join(SEP) })}</span>
+          <button type="button" class="rbt-btn rbt-btn-primary rbt-btn-small" disabled={busy} onClick={async () => { setBusy(true); try { await importAllMissingWorlds(); } finally { setBusy(false); } }}>{t('全部导入')}</button>
         </div>
       )}
       <div class={`rbt-page-cols ${org ? 'one' : ''}`}>
         {!org && (
           <div class="rbt-page-group">
-            <Section title="全局世界书" hint="所有角色的聊天均会加载全局世界书。只给某张卡用的，建议关联到那张卡。" actions={<AddGlobalWorld />}>
+            <Section title={t('全局世界书')} hint={t('所有角色的聊天均会加载全局世界书。只给某张卡用的，建议关联到那张卡。')} actions={<AddGlobalWorld />}>
               <GlobalWorldList />
               {personaOn.map((i) => <ItemRow key={i.id} item={i} />)}
-              {viaChat.length > 0 && <small class="rbt-muted">当前聊天通过角色卡或存档加载的世界书：{viaChat.join('、')}</small>}
+              {viaChat.length > 0 && <small class="rbt-muted">{t('当前聊天通过角色卡或存档加载的世界书：{names}', { names: viaChat.join(SEP) })}</small>}
             </Section>
-            <Section title="设置">
-              <CheckRow label="自动导入卡里的世界书" detail="打开一张卡时，如果它自带的世界书还没导入，就自动导入并绑定。不会覆盖已有的同名世界书。" checked={auto} onChange={(x) => { settings().autoImportWorld = x; saveSettings(); setAuto(x); }} />
+            <Section title={t('设置')}>
+              <CheckRow label={t('自动导入卡里的世界书')} detail={t('打开一张卡时，如果它自带的世界书还没导入，就自动导入并绑定。不会覆盖已有的同名世界书。')} checked={auto} onChange={(x) => { settings().autoImportWorld = x; saveSettings(); setAuto(x); }} />
             </Section>
           </div>
         )}
@@ -824,19 +829,19 @@ function WorldsPage() {
           <FolderList
             kind="world"
             names={names}
-            title="世界书库"
+            title={t('世界书库')}
             back={back}
-            sub={(n) => { const v = sourceFor('world', n); const cs = cardsOf(ov.byWorld.get(n)); return [v.author && `作者 ${v.author}`, cs ? `关联角色卡：${cs}` : '未关联角色卡', v.version && `版本 ${v.version}`].filter(Boolean).join(' · '); }}
+            sub={(n) => { const v = sourceFor('world', n); const cs = cardsOf(ov.byWorld.get(n)); return [v.author && t('作者 {name}', { name: v.author }), cs ? t('关联角色卡：{names}', { names: cs }) : t('未关联角色卡'), v.version && t('版本 {v}', { v: v.version })].filter(Boolean).join(' · '); }}
             filters={[
-              { label: '全部', test: () => true },
-              { label: '已关联', test: (n) => ov.byWorld.has(n) },
-              { label: '未关联', test: (n) => !ov.byWorld.has(n) },
+              { label: t('全部'), test: () => true },
+              { label: t('已关联'), test: (n) => ov.byWorld.has(n) },
+              { label: t('未关联'), test: (n) => !ov.byWorld.has(n) },
             ]}
             defaultFilter={2}
-            deleteNote={(list) => { const used = list.filter((n) => ov.byWorld.has(n)); return used.length ? `这些世界书有关联角色卡：${used.map((n) => `「${n}」（${cardsOf(ov.byWorld.get(n))}）`).join('、')}。删除后，这些角色的聊天将无法加载它们。` : ''; }}
+            deleteNote={(list) => { const used = list.filter((n) => ov.byWorld.has(n)); return used.length ? t('这些世界书有关联角色卡：{list}。删除后，这些角色的聊天将无法加载它们。', { list: used.map((n) => t('「{name}」（{cards}）', { name: n, cards: cardsOf(ov.byWorld.get(n)) })).join(SEP) }) : ''; }}
             trail={(n) => (
               <>
-                {scopes.global.has(n) && <Tag>全局</Tag>}
+                {scopes.global.has(n) && <Tag>{t('全局')}</Tag>}
                 <AvatarStack cards={ov.byWorld.get(n) ?? []} />
               </>
             )}
@@ -860,19 +865,19 @@ function WorldDetail({ name }: { name: string }) {
   };
   return (
     <div class="rbt-page rbt-card-page">
-      <DetailHead title={name} tags={on ? <Tag>全局</Tag> : undefined}
+      <DetailHead title={name} tags={on ? <Tag>{t('全局')}</Tag> : undefined}
         actions={<>
           {on
-            ? <button type="button" class="rbt-btn rbt-btn-small" disabled={busy} onClick={() => void toggle(false)}>取消全局</button>
-            : <button type="button" class="rbt-btn rbt-btn-primary rbt-btn-small" disabled={busy} onClick={() => void toggle(true)}>设为全局世界书</button>}
-          <button type="button" class="rbt-btn rbt-btn-small" onClick={() => openWorldInST(name)}>编辑世界书 <i class="fa-solid fa-arrow-up-right-from-square" /></button>
+            ? <button type="button" class="rbt-btn rbt-btn-small" disabled={busy} onClick={() => void toggle(false)}>{t('取消全局')}</button>
+            : <button type="button" class="rbt-btn rbt-btn-primary rbt-btn-small" disabled={busy} onClick={() => void toggle(true)}>{t('设为全局世界书')}</button>}
+          <button type="button" class="rbt-btn rbt-btn-small" onClick={() => openWorldInST(name)}>{t('编辑世界书')} <i class="fa-solid fa-arrow-up-right-from-square" /></button>
         </>}
-        note={on ? '全局世界书：所有角色的聊天均会加载它。' : undefined} />
+        note={on ? t('全局世界书：所有角色的聊天均会加载它。') : undefined} />
       <NotesSection kind="world" id={name} />
-      <BoundCards title="关联角色卡" hint="与以下角色聊天时，自动加载此世界书。" cards={cards} back={name} empty="还没有关联的角色卡。" removeText="解除关联" note="手动关联"
-        fixed={(avatar) => (cards.find((c) => c.avatar === avatar)?.world.name === name ? '角色卡绑定 · 在角色档案中管理' : null)}
+      <BoundCards title={t('关联角色卡')} hint={t('与以下角色聊天时，自动加载此世界书。')} cards={cards} back={name} empty={t('还没有关联的角色卡。')} removeText={t('解除关联')} note={t('手动关联')}
+        fixed={(avatar) => (cards.find((c) => c.avatar === avatar)?.world.name === name ? t('角色卡绑定 · 在角色档案中管理') : null)}
         onAdd={(c) => attachBook(c.avatar, name)} onRemove={(c) => detachBook(c.avatar, name)} />
-      <DeleteOne kind="world" name={name} note={cards.length ? `关联角色卡：${cardsOf(cards)}。删除后，这些角色的聊天将无法加载它。` : undefined} />
+      <DeleteOne kind="world" name={name} note={cards.length ? t('关联角色卡：{names}。删除后，这些角色的聊天将无法加载它。', { names: cardsOf(cards) }) : undefined} />
     </div>
   );
 }
@@ -898,22 +903,22 @@ function RegexPage() {
   return (
     <ScopePage id="regex" nowCount={regex.length} presetCount={presetRx.length} cardCount={cardRx.length} focus={org}
       now={
-        <GlobalRegexList items={regex} footer={<div class="rbt-row"><button type="button" class="rbt-btn" onClick={() => openRegexManager()}>新建、编辑或导入正则 <i class="fa-solid fa-arrow-up-right-from-square" /></button></div>} />
+        <GlobalRegexList items={regex} footer={<div class="rbt-row"><button type="button" class="rbt-btn" onClick={() => openRegexManager()}>{t('新建、编辑或导入正则')} <i class="fa-solid fa-arrow-up-right-from-square" /></button></div>} />
       }
       presets={
-        <Section title="含正则的预设" hint="使用这个预设时生效">
-          {presetRx.map(({ p, n }) => <NavRow key={p} title={p} sub={`${n} 条正则`} trailing={p === cur ? <Tag tone="accent">正在用</Tag> : undefined} onClick={() => openDetail({ kind: 'preset', name: p }, back, '预设自带正则')} />)}
-          {!presetRx.length && <small class="rbt-muted">暂无含正则的预设。</small>}
+        <Section title={t('含正则的预设')} hint={t('使用这个预设时生效')}>
+          {presetRx.map(({ p, n }) => <NavRow key={p} title={p} sub={t('{n} 条正则', { n })} trailing={p === cur ? <Tag tone="accent">{t('正在用')}</Tag> : undefined} onClick={() => openDetail({ kind: 'preset', name: p }, back, t('预设自带正则'))} />)}
+          {!presetRx.length && <small class="rbt-muted">{t('暂无含正则的预设。')}</small>}
         </Section>
       }
       cards={
-        <Section title="含正则的角色卡" hint="和对应的角色聊天时生效">
+        <Section title={t('含正则的角色卡')} hint={t('和对应的角色聊天时生效')}>
           {cardRx.map((c) => (
-            <NavRow key={c.avatar} img={thumbnailUrl(c.avatar)} title={c.name} sub={`${c.regex.total} 条正则`}
-              trailing={!c.regex.allowed ? <Tag tone="bad">未允许运行</Tag> : c.avatar === curAvatar ? <Tag tone="accent">正在聊</Tag> : undefined}
-              onClick={() => openDetail({ kind: 'card', avatar: c.avatar }, back, '正则')} />
+            <NavRow key={c.avatar} img={thumbnailUrl(c.avatar)} title={c.name} sub={t('{n} 条正则', { n: c.regex.total })}
+              trailing={!c.regex.allowed ? <Tag tone="bad">{t('未允许运行')}</Tag> : c.avatar === curAvatar ? <Tag tone="accent">{t('正在聊')}</Tag> : undefined}
+              onClick={() => openDetail({ kind: 'card', avatar: c.avatar }, back, t('正则'))} />
           ))}
-          {!cardRx.length && <small class="rbt-muted">暂无含正则的角色卡。</small>}
+          {!cardRx.length && <small class="rbt-muted">{t('暂无含正则的角色卡。')}</small>}
         </Section>
       }
     />
@@ -925,10 +930,10 @@ function RegexPage() {
 function PluginsPage() {
   return (
     <div class="rbt-page">
-      <Section title="安装插件" hint="粘贴插件仓库链接，由酒馆安装。">
+      <Section title={t('安装插件')} hint={t('粘贴插件仓库链接，由酒馆安装。')}>
         <InstallPlugin />
       </Section>
-      <Section title="已安装">
+      <Section title={t('已安装')}>
         <PluginList />
       </Section>
     </div>
@@ -950,38 +955,38 @@ function BackupPage() {
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
-    try { await importArchive(await file.text(), mode); } catch (err) { window.toastr?.error?.((err as Error).message, '导入失败'); }
+    try { await importArchive(await file.text(), mode); } catch (err) { window.toastr?.error?.((err as Error).message, t('导入失败')); }
   };
   return (
     <div class="rbt-page">
       <div class="rbt-page-cols">
         <div class="rbt-page-group">
-          <Section title="导出和导入">
-            <small class="rbt-muted">导出工具箱设置，用于备份或换电脑。文件包含角色卡来源、说明、专用设置，以及预设、世界书和插件的备注。</small>
+          <Section title={t('导出和导入')}>
+            <small class="rbt-muted">{t('导出工具箱设置，用于备份或换电脑。文件包含角色卡来源、说明、专用设置，以及预设、世界书和插件的备注。')}</small>
             <div class="rbt-row">
-              <button type="button" class="rbt-btn rbt-btn-primary" onClick={() => exportArchive()}>导出</button>
-              <button type="button" class="rbt-btn" onClick={() => pickFile('merge')}>导入并合并</button>
-              <button type="button" class="rbt-btn" onClick={() => pickFile('overwrite')}>导入并覆盖</button>
+              <button type="button" class="rbt-btn rbt-btn-primary" onClick={() => exportArchive()}>{t('导出')}</button>
+              <button type="button" class="rbt-btn" onClick={() => pickFile('merge')}>{t('导入并合并')}</button>
+              <button type="button" class="rbt-btn" onClick={() => pickFile('overwrite')}>{t('导入并覆盖')}</button>
               <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={onFile} />
             </div>
-            <small class="rbt-muted">合并：同一条记录保留较新的版本。覆盖：全部换成文件里的内容。</small>
+            <small class="rbt-muted">{t('合并：同一条记录保留较新的版本。覆盖：全部换成文件里的内容。')}</small>
           </Section>
           {ov.orphans.length > 0 && (
-            <Section title="未匹配角色卡的档案" hint="角色卡可能已删除，或重新导入后文件名变了。">
+            <Section title={t('未匹配角色卡的档案')} hint={t('角色卡可能已删除，或重新导入后文件名变了。')}>
               {ov.orphans.map((o) => (
                 <div key={o.avatar} class="rbt-link-row">
-                  <span>「{o.cardName}」</span>
-                  {o.candidates.map((c) => <button key={c} type="button" class="rbt-btn rbt-btn-small" onClick={() => relink(o.avatar, c)}>关联至「{c}」</button>)}
-                  <button type="button" class="rbt-btn rbt-btn-small rbt-push" onClick={async () => { if (await confirmText(`删除「${o.cardName}」的档案？`, '这张卡的来源、说明和本卡专用的设置都会删除。', '删除')) dropRecord(o.avatar); }}>删除</button>
+                  <span>{t('「{name}」', { name: o.cardName })}</span>
+                  {o.candidates.map((c) => <button key={c} type="button" class="rbt-btn rbt-btn-small" onClick={() => relink(o.avatar, c)}>{t('关联至「{name}」', { name: c })}</button>)}
+                  <button type="button" class="rbt-btn rbt-btn-small rbt-push" onClick={async () => { if (await confirmText(t('删除「{name}」的档案？', { name: o.cardName }), t('这张卡的来源、说明和本卡专用的设置都会删除。'), t('删除'))) dropRecord(o.avatar); }}>{t('删除')}</button>
                 </div>
               ))}
             </Section>
           )}
         </div>
         <div class="rbt-page-group">
-          <Section title="世界书备份" hint="替换世界书或更新角色卡前，都会自动备份原版本">
-            {backups.map((b) => <div key={b.file} class="rbt-link-row" title={`酒馆的 user/files 文件夹里：${b.file}`}><span>「{b.world}」</span><small class="rbt-muted rbt-push">{new Date(b.at).toLocaleString()}</small></div>)}
-            {!backups.length && <small class="rbt-muted">还没有备份。</small>}
+          <Section title={t('世界书备份')} hint={t('替换世界书或更新角色卡前，都会自动备份原版本')}>
+            {backups.map((b) => <div key={b.file} class="rbt-link-row" title={t('酒馆的 user/files 文件夹里：{file}', { file: b.file })}><span>{t('「{name}」', { name: b.world })}</span><small class="rbt-muted rbt-push">{new Date(b.at).toLocaleString()}</small></div>)}
+            {!backups.length && <small class="rbt-muted">{t('还没有备份。')}</small>}
           </Section>
         </div>
       </div>
@@ -1016,7 +1021,7 @@ function LookCard({ l }: { l: (typeof LOOKS)[number] }) {
           <b style={{ background: 'var(--rbd-accent)' }} />
         </span>
       </span>
-      <span class="rbt-lookcard-name">{l.label}{on && <i class="fa-solid fa-check" aria-label="正在用" />}</span>
+      <span class="rbt-lookcard-name">{l.label}{on && <i class="fa-solid fa-check" aria-label={t('正在用')} />}</span>
       <span class="rbt-lookcard-desc">{l.desc}</span>
     </button>
   );
@@ -1028,15 +1033,15 @@ function ChatWidthRow() {
   return (
     <>
       <div class="rbt-frow">
-        <span class="rbt-frow-k">阅读宽度</span>
+        <span class="rbt-frow-k">{t('阅读宽度')}</span>
         {/* 有的美化给滑条画填充色，长度看滑条身上写的 background-size（酒馆自己的滑条会写）：这里也写上，填充和圆点才对得上 */}
-        <input type="range" min={25} max={100} step={1} value={v} aria-label="阅读宽度（屏幕宽度的百分比）" style={{ backgroundSize: `${((v - 25) / 75) * 100}% 100%` }}
+        <input type="range" min={25} max={100} step={1} value={v} aria-label={t('阅读宽度（屏幕宽度的百分比）')} style={{ backgroundSize: `${((v - 25) / 75) * 100}% 100%` }}
           onInput={(e) => setV(Number((e.currentTarget as HTMLInputElement).value))}
           onChange={(e) => setStChatWidth(Number((e.currentTarget as HTMLInputElement).value))} />
         <span class="rbt-frow-k">{v}%</span>
         <span />
       </div>
-      <small class="rbt-width-note">和酒馆「用户设置」里的「聊天宽度」是同一个设置。</small>
+      <small class="rbt-width-note">{t('和酒馆「用户设置」里的「聊天宽度」是同一个设置。')}</small>
     </>
   );
 }
@@ -1047,8 +1052,8 @@ function QuoteColorRow() {
   const cur = quoteId.value;
   return (
     <div class="rbt-look-accents rbt-quote-row">
-      <small>对白颜色</small>
-      <button type="button" class={`rbt-accent-dot rbt-quote-none ${cur ? '' : 'on'}`} title="不上色" aria-label="不上色" aria-pressed={!cur} onClick={() => setQuoteColor(null)} />
+      <small>{t('对白颜色')}</small>
+      <button type="button" class={`rbt-accent-dot rbt-quote-none ${cur ? '' : 'on'}`} title={t('不上色')} aria-label={t('不上色')} aria-pressed={!cur} onClick={() => setQuoteColor(null)} />
       {QUOTE_COLORS.map((q) => (
         <button key={q.id} type="button" class={`rbt-accent-dot ${cur === q.id ? 'on' : ''}`} title={q.label} aria-label={q.label} aria-pressed={cur === q.id} style={{ '--c': q[look] }} onClick={() => setQuoteColor(q.id)} />
       ))}
@@ -1072,8 +1077,8 @@ function LooksPage() {
   const org = organizing.value === 'theme';
   // 所有美化都在这一个选择框里换：红鸟适配美化的三套在前（推荐），别人做的美化在后
   const options: Opt[] = [
-    ...LOOKS.map((l) => ({ key: `rbt:${l.id}`, title: l.label, sub: l.desc, group: `${LOOK_NAME}（推荐）`, selected: builtIn && lookId.value === l.id, onPick: () => { setOpen(false); void useBuiltInLook(l.id); } })),
-    ...list.map((t) => ({ key: t.name, title: t.name, sub: themeHasCss(t) ? '含自定义样式' : '仅配色', group: '其他美化', trail: <Swatches t={t} />, selected: !builtIn && cur === t.name, onPick: () => { setOpen(false); void useStTheme(t.name); } })),
+    ...LOOKS.map((l) => ({ key: `rbt:${l.id}`, title: l.label, sub: l.desc, group: t('{name}（推荐）', { name: LOOK_NAME }), selected: builtIn && lookId.value === l.id, onPick: () => { setOpen(false); void useBuiltInLook(l.id); } })),
+    ...list.map((th) => ({ key: th.name, title: th.name, sub: themeHasCss(th) ? t('含自定义样式') : t('仅配色'), group: t('其他美化'), trail: <Swatches t={th} />, selected: !builtIn && cur === th.name, onPick: () => { setOpen(false); void useStTheme(th.name); } })),
   ];
   return (
     <div class="rbt-page">
@@ -1081,14 +1086,14 @@ function LooksPage() {
         {!org && (
           <div class="rbt-page-group">
             {/* 左边是全局：现在用哪套（选择框）和这一套能调的。右边是美化库：红鸟适配美化一块、别人做的美化一块 */}
-            <Section title="全局美化" hint="没设美化的卡都用它">
-              <PickRow k="美化" value={builtIn ? curLook.label : (cur || '酒馆默认')} sub={builtIn ? LOOK_NAME : '其他美化'}
+            <Section title={t('全局美化')} hint={t('没设美化的卡都用它')}>
+              <PickRow k={t('美化')} value={builtIn ? curLook.label : (cur || t('酒馆默认'))} sub={builtIn ? LOOK_NAME : t('其他美化')}
                 pill={!builtIn && curTheme ? <Swatches t={curTheme} /> : undefined}
                 open={open} onToggle={() => setOpen(!open)} onClose={() => setOpen(false)} options={options} />
               {builtIn ? (
                 <>
                   <div class="rbt-look-accents">
-                    <small>强调色</small>
+                    <small>{t('强调色')}</small>
                     {ACCENTS.map((a) => (
                       <button key={a.id} type="button" class={`rbt-accent-dot ${accentId.value === a.id ? 'on' : ''}`} title={a.label} aria-label={a.label} style={{ '--c': a.color }} onClick={() => setAccent(a.id)} />
                     ))}
@@ -1096,7 +1101,7 @@ function LooksPage() {
                   <QuoteColorRow />
                   {/* 有背景图时聊天区盖多暗：自动按图的亮度调，看着花就往暗里调 */}
                   <div class="rbt-frow rbt-look-frow">
-                    <span class="rbt-frow-k">背景图调暗</span>
+                    <span class="rbt-frow-k">{t('背景图调暗')}</span>
                     <select class="text_pole rbt-select" value={bgShade.value} onChange={(e) => setBgShade((e.currentTarget as HTMLSelectElement).value as typeof bgShade.value)}>
                       {BG_SHADES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
                     </select>
@@ -1104,7 +1109,7 @@ function LooksPage() {
                   {/* 手机屏幕本来就窄，正文总是铺满，这一项只在电脑上有用 */}
                   {!compact.value && (
                     <div class="rbt-frow rbt-look-frow">
-                      <span class="rbt-frow-k">阅读宽度</span>
+                      <span class="rbt-frow-k">{t('阅读宽度')}</span>
                       <select class="text_pole rbt-select" value={readWidth.value} onChange={(e) => setReadWidth((e.currentTarget as HTMLSelectElement).value as 'normal' | 'wide' | 'full')}>
                         {READ_WIDTHS.map((w) => <option key={w.id} value={w.id}>{w.label}</option>)}
                       </select>
@@ -1124,31 +1129,31 @@ function LooksPage() {
         )}
         {/* 美化库：一张卡片。最上面红鸟适配美化（推荐，三张预览图），下面其他美化（文件夹、管理）。管理时只留其他美化 */}
         <div class="rbt-page-group">
-          <Section title="美化库" lintSpacing="ok">
+          <Section title={t('美化库')} lintSpacing="ok">
             {!org && (
-              <Section sub title={LOOK_NAME} tag={<span class="rbt-tag rbt-tag-rec">推荐</span>} hint={LOOK_COPY.libPitch}>
+              <Section sub title={LOOK_NAME} tag={<span class="rbt-tag rbt-tag-rec">{t('推荐')}</span>} hint={LOOK_COPY.libPitch}>
                 <div class="rbt-lookcards">{LOOKS.map((l) => <LookCard key={l.id} l={l} />)}</div>
               </Section>
             )}
-            {themesLoading.value && !list.length ? <Section sub title="其他美化"><small class="rbt-muted">读取中…</small></Section> : (
+            {themesLoading.value && !list.length ? <Section sub title={t('其他美化')}><small class="rbt-muted">{t('读取中…')}</small></Section> : (
             <FolderList
               embed
               kind="theme"
               names={list.map((t) => t.name)}
-              title="其他美化"
+              title={t('其他美化')}
               hint={LOOK_COPY.libOthers}
               back={back}
               sub={(n) => {
-                const t = list.find((x) => x.name === n);
+                const th = list.find((x) => x.name === n);
                 const v = sourceFor('theme', n);
                 const used = ov.byTheme.get(n)?.length;
-                return [v.author && `作者 ${v.author}`, themeHasCss(t) ? '含自定义样式' : '仅配色', v.version && `版本 ${v.version}`, used && `${used} 张角色卡专用`].filter(Boolean).join(' · ');
+                return [v.author && t('作者 {name}', { name: v.author }), themeHasCss(th) ? t('含自定义样式') : t('仅配色'), v.version && t('版本 {v}', { v: v.version }), used && t('{n} 张角色卡专用', { n: used })].filter(Boolean).join(' · ');
               }}
               trail={(n) => {
-                const t = list.find((x) => x.name === n);
-                return <>{!builtIn && n === cur && <Tag tone="accent">正在用</Tag>}{t && <Swatches t={t} />}</>;
+                const th = list.find((x) => x.name === n);
+                return <>{!builtIn && n === cur && <Tag tone="accent">{t('正在用')}</Tag>}{th && <Swatches t={th} />}</>;
               }}
-              locked={(n) => (n === cur ? '正在用这套美化' : null)}
+              locked={(n) => (n === cur ? t('正在用这套美化') : null)}
             />
             )}
           </Section>
@@ -1185,18 +1190,18 @@ function PreviewSection({ name }: { name: string }) {
       if (cur) void drop(cur);
       updateSource('theme', name, { preview: String(path) });
     } catch (e) {
-      toast('error', `没能上传「${name}」的预览图。请换一张图片再试。（${(e as Error).message}）`);
+      toast('error', t('没能上传「{name}」的预览图。请换一张图片再试。（{error}）', { name, error: (e as Error).message }));
     } finally {
       setBusy(false);
     }
   };
   const remove = () => { void drop(cur); updateSource('theme', name, { preview: '' }); };
   return (
-    <Section title="预览图" actions={<>
-      <button type="button" class="rbt-btn rbt-btn-small" disabled={busy} onClick={() => void upload()}>{busy ? '正在上传…' : cur ? '更换预览图' : '上传预览图'}</button>
-      {cur && <button type="button" class="rbt-btn rbt-btn-small" disabled={busy} onClick={remove}>移除</button>}
+    <Section title={t('预览图')} actions={<>
+      <button type="button" class="rbt-btn rbt-btn-small" disabled={busy} onClick={() => void upload()}>{busy ? t('正在上传…') : cur ? t('更换预览图') : t('上传预览图')}</button>
+      {cur && <button type="button" class="rbt-btn rbt-btn-small" disabled={busy} onClick={remove}>{t('移除')}</button>}
     </>}>
-      {cur ? <img class="rbt-look-preview" src={cur} alt={`「${name}」的预览图`} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} /> : <small class="rbt-muted">暂无预览图。可上传这套美化的截图，方便记住它的样子。</small>}
+      {cur ? <img class="rbt-look-preview" src={cur} alt={t('「{name}」的预览图', { name })} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} /> : <small class="rbt-muted">{t('暂无预览图。可上传这套美化的截图，方便记住它的样子。')}</small>}
     </Section>
   );
 }
@@ -1205,26 +1210,26 @@ function ThemeDetail({ name }: { name: string }) {
   useThemes();
   void archiveVersion.value;
   const users = overview().byTheme.get(name) ?? [];
-  const t = stThemes.value.find((x) => x.name === name);
+  const th = stThemes.value.find((x) => x.name === name);
   const cur = currentStTheme();
   const inUse = !lookOn.value && name === cur;
   const [busy, setBusy] = useState(false);
-  const css = t?.custom_css?.trim() ?? '';
-  const colors: [string, string | undefined][] = t ? [
-    ['面板底色', t.blur_tint_color], ['聊天底色', t.chat_tint_color], ['正文', t.main_text_color], ['斜体（动作、旁白）', t.italics_text_color], ['对白', t.quote_text_color],
+  const css = th?.custom_css?.trim() ?? '';
+  const colors: [string, string | undefined][] = th ? [
+    [t('面板底色'), th.blur_tint_color], [t('聊天底色'), th.chat_tint_color], [t('正文'), th.main_text_color], [t('斜体（动作、旁白）'), th.italics_text_color], [t('对白'), th.quote_text_color],
   ] : [];
   return (
     <div class="rbt-page rbt-card-page">
-      <DetailHead title={name} tags={inUse ? <Tag tone="accent">正在用</Tag> : undefined}
-        note={lookOn.value && t ? LOOK_COPY.willTurnOff : undefined}
-        actions={t ? <>
-          {!inUse && <button type="button" class="rbt-btn rbt-btn-primary rbt-btn-small" disabled={busy} onClick={async () => { setBusy(true); try { await useStTheme(name); } finally { setBusy(false); } }}>设为全局美化</button>}
-          <button type="button" class="rbt-btn rbt-btn-small" title="在酒馆的「用户设置」里改颜色和自定义样式" onClick={() => openDrawer('settings')}>编辑美化 <i class="fa-solid fa-arrow-up-right-from-square" /></button>
+      <DetailHead title={name} tags={inUse ? <Tag tone="accent">{t('正在用')}</Tag> : undefined}
+        note={lookOn.value && th ? LOOK_COPY.willTurnOff : undefined}
+        actions={th ? <>
+          {!inUse && <button type="button" class="rbt-btn rbt-btn-primary rbt-btn-small" disabled={busy} onClick={async () => { setBusy(true); try { await useStTheme(name); } finally { setBusy(false); } }}>{t('设为全局美化')}</button>}
+          <button type="button" class="rbt-btn rbt-btn-small" title={t('在酒馆的「用户设置」里改颜色和自定义样式')} onClick={() => openDrawer('settings')}>{t('编辑美化')} <i class="fa-solid fa-arrow-up-right-from-square" /></button>
         </> : undefined} />
-      {!t && !themesLoading.value && <div class="rbt-warn">找不到这个美化，可能被删除了。</div>}
+      {!th && !themesLoading.value && <div class="rbt-warn">{t('找不到这个美化，可能被删除了。')}</div>}
       <NotesSection kind="theme" id={name} />
-      {t && (
-        <Section title="颜色" hint={css ? '含自定义样式，可能影响排版。' : '仅配色，不影响排版。'}>
+      {th && (
+        <Section title={t('颜色')} hint={css ? t('含自定义样式，可能影响排版。') : t('仅配色，不影响排版。')}>
           <div class="rbt-theme-colors">
             {colors.filter(([, c]) => !!c).map(([label, c]) => (
               <div key={label} class="rbt-theme-color"><i style={{ background: c }} /><span>{label}</span></div>
@@ -1233,9 +1238,9 @@ function ThemeDetail({ name }: { name: string }) {
         </Section>
       )}
       <PreviewSection name={name} />
-      <BoundCards title="专用角色卡" hint="与以下角色聊天时，自动切换至此美化。" cards={users} back={name} empty="暂无专用角色卡。"
+      <BoundCards title={t('专用角色卡')} hint={t('与以下角色聊天时，自动切换至此美化。')} cards={users} back={name} empty={t('暂无专用角色卡。')}
         onAdd={(c) => setCardTheme(c.avatar, c.name, name)} onRemove={(c) => setCardTheme(c.avatar, c.name, null)} />
-      {t && <DeleteOne kind="theme" name={name} locked={name === cur ? '正在用这套美化' : null} note={users.length ? `有 ${users.length} 张卡用这个美化，删除后和它们聊天时会用全局美化。` : undefined} />}
+      {th && <DeleteOne kind="theme" name={name} locked={name === cur ? t('正在用这套美化') : null} note={users.length ? t('有 {n} 张卡用这个美化，删除后和它们聊天时会用全局美化。', { n: users.length }) : undefined} />}
     </div>
   );
 }
@@ -1295,19 +1300,19 @@ export function GlobalTabs({ vertical }: { vertical?: boolean } = {}) {
 /** The body of 全局工具箱 (tabs are drawn by the host: the overlay header, or the dock). */
 export function GlobalToolbox() {
   void detailStack.value;
-  const t: GlobalTab = globalTab.value;
+  const tab: GlobalTab = globalTab.value;
   if (currentDetail()) return <DetailBody />;
-  if (t === 'cards') return <CardsTablePage />;
-  if (t === 'presets') return <PresetsPage />;
-  if (t === 'models') return <ModelsPage />;
-  if (t === 'personas') return <PersonasPage />;
-  if (t === 'worlds') return <WorldsPage />;
-  if (t === 'regex') return <RegexPage />;
-  if (t === 'scripts') return <ScriptsPage />;
-  if (t === 'plugins') return <PluginsPage />;
-  if (t === 'looks') return <LooksPage />;
-  if (t === 'backup') return <BackupPage />;
-  return <Empty>没有这个标签。</Empty>;
+  if (tab === 'cards') return <CardsTablePage />;
+  if (tab === 'presets') return <PresetsPage />;
+  if (tab === 'models') return <ModelsPage />;
+  if (tab === 'personas') return <PersonasPage />;
+  if (tab === 'worlds') return <WorldsPage />;
+  if (tab === 'regex') return <RegexPage />;
+  if (tab === 'scripts') return <ScriptsPage />;
+  if (tab === 'plugins') return <PluginsPage />;
+  if (tab === 'looks') return <LooksPage />;
+  if (tab === 'backup') return <BackupPage />;
+  return <Empty>{t('没有这个标签。')}</Empty>;
 }
 
 // ------------------------------------------------------- quick import ---
@@ -1315,8 +1320,8 @@ export function GlobalToolbox() {
 /** 「导入文件」: opens the import window on its first step (drop area + file picker). */
 export function ImportButton({ big }: { big?: boolean } = {}) {
   return (
-    <button type="button" class={big ? 'rbt-gtool rbt-gtool-import' : 'rbt-btn rbt-btn-small rbt-import-btn'} title="导入角色卡、预设、世界书、正则、美化或酒馆助手脚本。可以多选，也可以把文件拖进窗口。" onClick={() => { void openImport(); }}>
-      <i class="fa-solid fa-file-import fa-fw" /> <span>导入文件</span>
+    <button type="button" class={big ? 'rbt-gtool rbt-gtool-import' : 'rbt-btn rbt-btn-small rbt-import-btn'} title={t('导入角色卡、预设、世界书、正则、美化或酒馆助手脚本。可以多选，也可以把文件拖进窗口。')} onClick={() => { void openImport(); }}>
+      <i class="fa-solid fa-file-import fa-fw" /> <span>{t('导入文件')}</span>
     </button>
   );
 }
@@ -1394,8 +1399,8 @@ export function DropHint({ count = 0, full }: { count?: number; full?: boolean }
   return (
     <div class={`rbt-drop-hint ${full ? 'full' : ''}`}>
       <i class="fa-solid fa-arrow-up-from-bracket" />
-      <b>{count > 0 ? `松开鼠标，导入 ${count} 个文件` : '松开鼠标，开始导入'}</b>
-      <span>工具箱会识别每个文件是角色卡、预设、世界书、正则、美化还是酒馆助手脚本。</span>
+      <b>{count > 0 ? t('松开鼠标，导入 {n} 个文件', { n: count }) : t('松开鼠标，开始导入')}</b>
+      <span>{t('工具箱会识别每个文件是角色卡、预设、世界书、正则、美化还是酒馆助手脚本。')}</span>
     </div>
   );
 }
@@ -1412,8 +1417,8 @@ function InstallPlugin() {
   };
   return (
     <div class="rbt-form-row">
-      <input class="text_pole rbt-input" placeholder="插件的 Git 链接，比如 https://github.com/作者/插件名" value={url} onInput={(e) => setUrl((e.currentTarget as HTMLInputElement).value)} onKeyDown={(e) => { if (e.key === 'Enter') void go(); }} />
-      <button type="button" class="rbt-btn rbt-btn-primary" disabled={!ok || busy} onClick={go}>{busy ? '正在安装…' : '安装'}</button>
+      <input class="text_pole rbt-input" placeholder={t('插件的 Git 链接，比如 https://github.com/作者/插件名')} value={url} onInput={(e) => setUrl((e.currentTarget as HTMLInputElement).value)} onKeyDown={(e) => { if (e.key === 'Enter') void go(); }} />
+      <button type="button" class="rbt-btn rbt-btn-primary" disabled={!ok || busy} onClick={go}>{busy ? t('正在安装…') : t('安装')}</button>
     </div>
   );
 }
@@ -1437,14 +1442,14 @@ function GlobalModelSection() {
   const src = value?.source ?? cur?.source;
   const set = async (m: ModelChoice) => { setOpen(false); setBusy(true); try { await setGlobalModel(m); } finally { setBusy(false); } };
   return (
-    <Section title="全局模型" hint="就是「API 设置」里选的模型，没设专用模型时用它">
-      <PickRow k="模型" value={value?.model || '没选模型'} sub={value?.model ? SOURCE_LABEL[value.source] ?? value.source : undefined}
+    <Section title={t('全局模型')} hint={t('就是「API 设置」里选的模型，没设专用模型时用它')}>
+      <PickRow k={t('模型')} value={value?.model || t('没选模型')} sub={value?.model ? SOURCE_LABEL[value.source] ?? value.source : undefined}
         disabled={busy} busy={busy} open={open} onToggle={() => setOpen(!open)} onClose={() => setOpen(false)}
-        head={src ? `${SOURCE_LABEL[src] ?? src} 的模型` : undefined}
+        head={src ? t('{api} 的模型', { api: SOURCE_LABEL[src] ?? src }) : undefined}
         options={src ? stModelList(src).map((o) => ({ key: o.id, title: o.label, selected: !!value && value.source === src && value.model === o.id, onPick: () => { void set({ source: src, model: o.id }); } })) : []}
-        bottom={<><MenuHead>列表里没有，手动填写</MenuHead><ModelForm initial={value ?? cur ?? undefined} onUse={(m) => { void set(m); }} /></>} />
-      {held !== null && cur && <small class="rbt-muted">{modelHolder() === 'card' ? `「${held}」用自己的「${cur.model}」。` : `「${held}」用预设专用模型「${cur.model}」。`}在这里换的全局模型，离开这张卡后生效。</small>}
-      {kept !== null && cur && value && !sameModel(cur, value) && <small class="rbt-muted">「API 设置」里现在是「{cur.model}」，是上次聊「{kept}」时换上的。打开别的角色卡时，换回上面这个模型。</small>}
+        bottom={<><MenuHead>{t('列表里没有，手动填写')}</MenuHead><ModelForm initial={value ?? cur ?? undefined} onUse={(m) => { void set(m); }} /></>} />
+      {held !== null && cur && <small class="rbt-muted">{modelHolder() === 'card' ? t('「{held}」用自己的「{model}」。在这里换的全局模型，离开这张卡后生效。', { held, model: cur.model }) : t('「{held}」用预设专用模型「{model}」。在这里换的全局模型，离开这张卡后生效。', { held, model: cur.model })}</small>}
+      {kept !== null && cur && value && !sameModel(cur, value) && <small class="rbt-muted">{t('「API 设置」里现在是「{model}」，是上次聊「{kept}」时换上的。打开别的角色卡时，换回上面这个模型。', { model: cur.model, kept })}</small>}
     </Section>
   );
 }
@@ -1463,15 +1468,15 @@ function PresetModelSection({ name }: { name: string }) {
   const cur = currentModel();
   const set = async (m: ModelChoice | null) => { setOpen(false); setBusy(true); try { await setPresetModel(name, m); } finally { setBusy(false); } };
   return (
-    <Section title="预设专用模型" hint="换到这个预设时换成这个模型。没设专用模型的卡也用它">
-      <PickRow k="模型" value={value ? value.model : '不指定'} sub={value ? SOURCE_LABEL[value.source] ?? value.source : undefined}
+    <Section title={t('预设专用模型')} hint={t('换到这个预设时换成这个模型。没设专用模型的卡也用它')}>
+      <PickRow k={t('模型')} value={value ? value.model : t('不指定')} sub={value ? SOURCE_LABEL[value.source] ?? value.source : undefined}
         disabled={busy} busy={busy} open={open} onToggle={() => setOpen(!open)} onClose={() => setOpen(false)}
-        top={<MenuOpt title="不指定" sub="换到这个预设时不换模型" selected={!value} onPick={() => { void set(null); }} />}
-        head={cur ? `${SOURCE_LABEL[cur.source] ?? cur.source} 的模型` : undefined}
+        top={<MenuOpt title={t('不指定')} sub={t('换到这个预设时不换模型')} selected={!value} onPick={() => { void set(null); }} />}
+        head={cur ? t('{api} 的模型', { api: SOURCE_LABEL[cur.source] ?? cur.source }) : undefined}
         options={cur ? stModelList(cur.source).map((o) => ({ key: o.id, title: o.label, selected: !!value && value.source === cur.source && value.model === o.id, onPick: () => { void set({ source: cur.source, model: o.id }); } })) : []}
-        bottom={<><MenuHead>列表里没有，手动填写</MenuHead><ModelForm initial={value ?? cur ?? undefined} onUse={(m) => { void set(m); }} /></>} />
-      {!presetBindsConnection() && <small class="rbt-muted">酒馆关着「将预设与 API 配置绑定」，换预设时不换模型，这里的模型不生效。</small>}
-      <small class="rbt-muted">在酒馆里保存这个预设时，会换成当时用的模型。</small>
+        bottom={<><MenuHead>{t('列表里没有，手动填写')}</MenuHead><ModelForm initial={value ?? cur ?? undefined} onUse={(m) => { void set(m); }} /></>} />
+      {!presetBindsConnection() && <small class="rbt-muted">{t('酒馆关着「将预设与 API 配置绑定」，换预设时不换模型，这里的模型不生效。')}</small>}
+      <small class="rbt-muted">{t('在酒馆里保存这个预设时，会换成当时用的模型。')}</small>
     </Section>
   );
 }

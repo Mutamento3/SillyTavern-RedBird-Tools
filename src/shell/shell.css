@@ -467,20 +467,12 @@ body.rbt-shell.rbt-shell-ready .rbt-nav { transition: left 0.18s ease, width 0.1
 /* ============================================ 左栏：聊天 / 角色 === */
 .rbt-left-actions .rbt-newchat-main { width: 100%; }
 
-/* 「最近聊过 / 最近导入」：像小标题一样的文字切换，不做成一条按钮 */
-.rbt-segctl { display: flex; align-items: baseline; gap: var(--rbd-s-4); padding: 0 var(--rbd-s-1); }
-.rbt-segctl button {
-  padding: 2px 0;
-  border: 0;
-  background: transparent;
-  color: var(--rbd-text3, #6b707a);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.rbt-segctl button:hover { color: var(--rbd-text2, #9ca1aa); }
-.rbt-segctl button.active { color: var(--SmartThemeBodyColor); }
+/* 左栏「最近」：小标题，下面搜索框 + 右边一个只有图标的排序按钮（点开选最近聊过 / 最近导入） */
+.rbt-left-title { margin: 0; padding: 2px var(--rbd-s-1); font-size: 13px; font-weight: 600; color: var(--SmartThemeBodyColor); }
+.rbt-left-search { display: flex; align-items: center; gap: 4px; }
+.rbt-left-search .rbt-search { flex: 1; min-width: 0; }
+.rbt-left-search .rbt-home-picker { flex: none; justify-content: center; width: 32px !important; height: 32px; padding: 0 !important; border-radius: var(--rbd-r-s) !important; }
+.rbt-left-search :is(.rbt-home-picker-text, .rbt-home-picker-chev) { display: none; }
 
 .rbt-char-tools { display: grid; grid-template-columns: 1fr auto; gap: 6px; padding: 0 12px 6px; flex-shrink: 0; }
 .rbt-mini-select {
@@ -659,6 +651,10 @@ body.rbt-shell.rbt-shell-ready .rbt-nav { transition: left 0.18s ease, width 0.1
   color: #e0a040;
 }
 .rbt-globals .rbt-gbtn span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* 英文的名字比中文长：左栏格子里的字小一号、少留点边，「Background」才放得下 */
+html.rbt-en .rbt-globals { padding-inline: 8px; }
+html.rbt-en .rbt-globals .rbt-gbtn { padding-inline: 0; }
+html.rbt-en .rbt-globals .rbt-gbtn span { font-size: 10px; }
 
 /* ============================ 输入框上方的快捷按钮：收成一行 ===
    酒馆的快速回复组和酒馆助手脚本按钮，每一组默认各占一整行，输入框会被顶得很高。
@@ -1412,7 +1408,7 @@ body.rbt-shell #WorldInfo > .flex-container.gap10px:has(> #WI_panel_pin_div) { d
 @media (max-width: 1000px) {
   .rbt-home-btn { min-height: 36px; }
   .rbt-home-select { min-height: 32px !important; }
-  .rbt-segctl button { min-height: 32px; }
+  .rbt-left-search .rbt-home-picker { width: 38px !important; height: 38px; min-height: 38px !important; }
   .rbt-brand { min-height: 36px; }
   .rbt-foot-btn { min-height: 36px; }
   .rbt-foot-more .rbt-foot-btn { min-width: 36px; justify-content: center; }
@@ -1760,6 +1756,8 @@ body.rbt-shell.rbt-compact.rbt-mes-layout #chat .mes .ch_name .name_text { line-
 .rbt-nav .rbt-nav-who > .rbt-nav-name { flex-shrink: 1; min-width: 0; max-width: 240px; }
 /* 电脑上名字在 .rbt-nav-who-text 里面，上面那条管不到：整块限一个上限 */
 .rbt-nav:not(.rbt-nav-phone) .rbt-nav-who-text { max-width: 240px; }
+/* 名字有上限，所以不用缩：地方不够时缩右边的存档名（英文的「Chat History」更长） */
+.rbt-nav:not(.rbt-nav-phone) .rbt-nav-who { flex-shrink: 0; }
 .rbt-nav .rbt-nav-who:hover { background: var(--rbd-bg2, color-mix(in srgb, var(--rbd-text1) 5%, transparent)); }
 
 /* ============================================================ 存档页：每一条 ===
@@ -1875,6 +1873,7 @@ body.rbt-shell #create_button_label {
   background: var(--rbd-accent, #0a84ff) !important; color: #fff !important; opacity: 1;
 }
 body.rbt-shell #create_button_label::after { content: '创建角色'; font-family: var(--rbd-font, var(--mainFontFamily, sans-serif)); font-weight: 600; font-size: 14px; }
+html.rbt-en body.rbt-shell #create_button_label::after { content: 'Create character'; }
 
 /* 设置里开了「每条消息都能切换回复」时，手机上其他消息的箭头（酒馆放在两边、盖在正文上）藏掉；只有最后一条在下面那一行切换 */
 body.rbt-shell.rbt-compact.rbt-mes-layout .mes:not(.last_mes) > :is(.swipe_left, .swipeRightBlock) { display: none; }

@@ -3,6 +3,7 @@
  * 开着时 <html> 上有 rbt-look 这个 class；强调色写在 <html> 的 --rbd-accent 上，
  * 工具箱、三栏界面和美化后的酒馆界面都用它。
  */
+import { t } from '../i18n/i18n';
 import { signal } from '@preact/signals';
 import { ctx, saveSettings, settings, toast, escHtml } from '../st/st';
 import { LOOK_COPY, LOOK_NAME } from '../ui/copy';
@@ -11,19 +12,19 @@ import { refreshShade, type BgShade } from './bgShade';
 export { BG_SHADES } from './bgShade';
 
 export const ACCENTS: { id: string; label: string; color: string }[] = [
-  { id: 'blue', label: '蓝', color: '#0a84ff' },
-  { id: 'coral', label: '珊瑚', color: '#e2725b' },
-  { id: 'pink', label: '粉', color: '#ff375f' },
-  { id: 'purple', label: '紫', color: '#bf5af2' },
-  { id: 'green', label: '绿', color: '#30d158' },
-  { id: 'graphite', label: '石墨', color: '#8e8e93' },
+  { id: 'blue', label: t('蓝'), color: '#0a84ff' },
+  { id: 'coral', label: t('珊瑚'), color: '#e2725b' },
+  { id: 'pink', label: t('粉'), color: '#ff375f' },
+  { id: 'purple', label: t('紫'), color: '#bf5af2' },
+  { id: 'green', label: t('绿'), color: '#30d158' },
+  { id: 'graphite', label: t('石墨'), color: '#8e8e93' },
 ];
 
 /** 工具箱自带的三套美化。preview 只用来在「美化」标签里画小样。 */
 export const LOOKS: { id: string; label: string; desc: string; preview: { canvas: string; panel: string; text: string; sub: string } }[] = [
-  { id: 'dark', label: '深色', desc: '苹果风深色，晚上玩不刺眼', preview: { canvas: '#161618', panel: '#2a2a2e', text: '#ececf1', sub: '#8e8e93' } },
-  { id: 'light', label: '浅色', desc: '米白书页，白天读长文舒服', preview: { canvas: '#faf9f6', panel: '#ffffff', text: '#1d1d1f', sub: '#8e8e93' } },
-  { id: 'warm', label: '护眼', desc: '暖黄纸色，久看不累', preview: { canvas: '#f4ecd8', panel: '#faf4e4', text: '#3b2f22', sub: '#9a8a72' } },
+  { id: 'dark', label: t('深色'), desc: t('苹果风深色，晚上玩不刺眼'), preview: { canvas: '#161618', panel: '#2a2a2e', text: '#ececf1', sub: '#8e8e93' } },
+  { id: 'light', label: t('浅色'), desc: t('米白书页，白天读长文舒服'), preview: { canvas: '#faf9f6', panel: '#ffffff', text: '#1d1d1f', sub: '#8e8e93' } },
+  { id: 'warm', label: t('护眼'), desc: t('暖黄纸色，久看不累'), preview: { canvas: '#f4ecd8', panel: '#faf4e4', text: '#3b2f22', sub: '#9a8a72' } },
 ];
 export const lookId = signal('dark');
 
@@ -78,9 +79,9 @@ export function applyLook(): void {
 
 /** 正文宽度的三档。只给三档、不给滑块：随手拖到很宽或很窄都不好读。 */
 export const READ_WIDTHS = [
-  { id: 'normal', label: '适中（推荐）· 一行约 44 字' },
-  { id: 'wide', label: '宽 · 一行约 60 字' },
-  { id: 'full', label: '铺满' },
+  { id: 'normal', label: t('适中（推荐）· 一行约 44 字') },
+  { id: 'wide', label: t('宽 · 一行约 60 字') },
+  { id: 'full', label: t('铺满') },
 ] as const;
 export const readWidth = signal<'normal' | 'wide' | 'full'>('normal');
 
@@ -281,12 +282,12 @@ const WARN = LOOK_COPY.othersRisk;
 /** Before switching to a theme with its own CSS: say what to expect, with 「以后不再提醒」. */
 async function warnThirdParty(name: string): Promise<boolean> {
   if (settings().themeWarnOff) return true;
-  const t = stThemes.value.find((x) => x.name === name);
-  if (t && !themeHasCss(t)) return true; // 只换颜色的主题不会和布局打架
+  const th = stThemes.value.find((x) => x.name === name);
+  if (th && !themeHasCss(th)) return true; // 只换颜色的主题不会和布局打架
   const c = ctx();
   if (!c.Popup || !c.POPUP_TYPE) return true;
-  const popup = new c.Popup(`<h3>换成「${escHtml(name)}」？</h3><p>${WARN}</p><p>${LOOK_COPY.recommend}随时可以在「全局工具箱 › 美化」里换回来。</p>`, c.POPUP_TYPE.CONFIRM, '', {
-    okButton: '换过去', cancelButton: '取消', customInputs: [{ id: 'rbt_theme_warn_off', label: '以后不再提醒' }],
+  const popup = new c.Popup(`<h3>${t('换成「{name}」？', { name: escHtml(name) })}</h3><p>${WARN}</p><p>${t('{recommend}随时可以在「全局工具箱 › 美化」里换回来。', { recommend: LOOK_COPY.recommend })}</p>`, c.POPUP_TYPE.CONFIRM, '', {
+    okButton: t('换过去'), cancelButton: t('取消'), customInputs: [{ id: 'rbt_theme_warn_off', label: t('以后不再提醒') }],
   });
   const res = await popup.show();
   if (!res) return false;
@@ -394,6 +395,6 @@ export function watchStThemeSwitch(): void {
       if (!seen.includes(name)) settings()[key] = [...seen, name];
     }
     saveSettings();
-    toast('info', LOOK_COPY.switched(name, css && !settings().themeWarnOff), '美化', { onclick: () => { void useBuiltInLook(); }, timeOut: 10000 });
+    toast('info', LOOK_COPY.switched(name, css && !settings().themeWarnOff), t('美化'), { onclick: () => { void useBuiltInLook(); }, timeOut: 10000 });
   });
 }

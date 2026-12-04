@@ -8,6 +8,7 @@
  *    - 别的卡绑定的世界书被开成了全局 → 关掉。
  * 换之前记下原值（baseline），离卡时换回去。插件（酒馆不能在运行中开关）提示一键启用并刷新。
  */
+import { t } from '../../i18n/i18n';
 import { signal } from '@preact/signals';
 import { presetScriptLine } from '../scripts/notice';
 import { ctx, currentCharacter, loaded, settings, toast, type Any } from '../../st/st';
@@ -133,15 +134,15 @@ export async function applyPlan(plan: ApplyPlan, opts: { deferModel?: boolean; o
   settleBaseline(plan.avatar, mine, doneList);
   const done = new Set(doneList);
   if (done.has('preset')) {
-    changes.push(`预设换成「${plan.preset}」`);
+    changes.push(t('预设换成「{name}」', { name: plan.preset! }));
     const sl = presetScriptLine(plan.preset!);
     if (sl) changes.push(sl);
   }
-  if (done.has('model')) changes.push(`模型换成 ${modelLabel(plan.model!)}`);
-  for (const w of plan.worldsOff) if (done.has(`w:${w}`)) changes.push(`关掉全局世界书「${w}」`);
-  for (const w of plan.worldsOn) if (done.has(`w:${w}`)) changes.push(`打开全局世界书「${w}」`);
-  for (const r of plan.regexOff) if (done.has(`r:${r.id}`)) changes.push(`关掉全局正则「${r.name}」`);
-  for (const r of plan.regexOn) if (done.has(`r:${r.id}`)) changes.push(`打开全局正则「${r.name}」`);
+  if (done.has('model')) changes.push(t('模型换成 {model}', { model: modelLabel(plan.model!) }));
+  for (const w of plan.worldsOff) if (done.has(`w:${w}`)) changes.push(t('关掉全局世界书「{name}」', { name: w }));
+  for (const w of plan.worldsOn) if (done.has(`w:${w}`)) changes.push(t('打开全局世界书「{name}」', { name: w }));
+  for (const r of plan.regexOff) if (done.has(`r:${r.id}`)) changes.push(t('关掉全局正则「{name}」', { name: r.name }));
+  for (const r of plan.regexOn) if (done.has(`r:${r.id}`)) changes.push(t('打开全局正则「{name}」', { name: r.name }));
   refreshEnv();
   if (opts.deferModel) {
     // 不等它：让酒馆先把聊天显示出来
@@ -153,7 +154,7 @@ export async function applyPlan(plan: ApplyPlan, opts: { deferModel?: boolean; o
           recordBaseline(plan.avatar, { model: m });
           const ok = (await applyLive({ model: m })).length > 0;
           settleBaseline(plan.avatar, ['model'], ok ? ['model'] : []);
-          more = ok ? [`模型换成 ${modelLabel(m)}`] : [`没能换成模型 ${modelLabel(m)}（这个 API 可能还没填密钥）`];
+          more = ok ? [t('模型换成 {model}', { model: modelLabel(m) })] : [t('没能换成模型 {model}（这个 API 可能还没填密钥）', { model: modelLabel(m) })];
         } else if (!moved() && (m || own.includes('model'))) recordBaseline(plan.avatar, { model: currentModel() });
       } catch (e) { console.error('[RedBird] model switch failed', e); }
       if (more.length && !moved()) refreshEnv();
@@ -211,7 +212,7 @@ async function applyForCard(char: Any, openStatus: () => void): Promise<void> {
   const imported: string[] = [];
   const w = cardInfo(char).world;
   if (settings().autoImportWorld && w.embedded && (w.state === 'missing' || w.state === 'unbound')) {
-    if ((await importCardWorld(char.avatar, { quiet: true })) === 'imported') imported.push(`从卡里导入并绑定了世界书「${w.importName}」`);
+    if ((await importCardWorld(char.avatar, { quiet: true })) === 'imported') imported.push(t('从卡里导入并绑定了世界书「{name}」', { name: w.importName }));
   }
   if (String(currentCharacter()?.avatar ?? '') !== char.avatar) return;
   const plan = planFor(char);
@@ -226,7 +227,7 @@ async function applyForCard(char: Any, openStatus: () => void): Promise<void> {
   if (planHasChanges(plan) || imported.length) {
     const tell = (changes: string[]) => {
       if (String(currentCharacter()?.avatar ?? '') !== char.avatar) return;
-      if (changes.length) toast('success', `进「${char.name}」时换了：${changes.join('；')}。点这里查看。`, '换卡', { onclick: openStatus, timeOut: 9000 });
+      if (changes.length) toast('success', t('进「{name}」时换了：{changes}。点这里查看。', { name: char.name, changes: changes.join(t('；')) }), t('换卡'), { onclick: openStatus, timeOut: 9000 });
     };
     if (!planHasChanges(plan)) tell(imported);
     else {
@@ -247,9 +248,9 @@ async function applyForCard(char: Any, openStatus: () => void): Promise<void> {
   const missing = plan.plugins.filter((p) => p.status === 'missing');
   if (disabled.length || missing.length) {
     const parts = [
-      disabled.length && `未启用：${disabled.map((p) => p.name).join('、')}`,
-      missing.length && `未安装：${missing.map((p) => p.name).join('、')}`,
+      disabled.length && t('未启用：{list}', { list: disabled.map((p) => p.name).join(t('、')) }),
+      missing.length && t('未安装：{list}', { list: missing.map((p) => p.name).join(t('、')) }),
     ].filter(Boolean);
-    toast('warning', `「${char.name}」需要的插件${parts.join('；')}。点这里处理。`, '换卡', { onclick: openStatus, timeOut: 9000 });
+    toast('warning', t('「{name}」需要的插件{parts}。点这里处理。', { name: char.name, parts: parts.join(t('；')) }), t('换卡'), { onclick: openStatus, timeOut: 9000 });
   }
 }
