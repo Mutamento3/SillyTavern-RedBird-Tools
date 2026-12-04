@@ -141,7 +141,7 @@ The **RedBird theme** is made for the Three-column layout and phones: nothing ou
 - **Left column**: **Import**, **Global Toolbox**, shortcuts to SillyTavern's panels, and **Recent**, one list of your recent chats. Use the sort button next to the search box to sort by recent chats or recent imports.
 - **Middle**: the chat, with the Chat History name and status in the top bar.
 - **Right**: Chat Toolbox.
-- **Home**: browse your characters, with filters, sort and bulk actions.
+- **Home**: browse your characters, with filters, sort and bulk actions. In the list view, tap a card's tags to show all of them. When you come back from a chat, Home keeps your filter and scroll position.
 - On phones, the columns become full-screen pages, and menus open from the bottom.
 
 To go back to SillyTavern's own layout, turn off **Three-column layout** in the extension settings. To come back, click the magic wand next to the message box, then **Open RedBird three-column layout**.

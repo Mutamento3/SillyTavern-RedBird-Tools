@@ -5,7 +5,7 @@
 import { sharpImage, sharpNow } from './sharpImg';
 import { t } from '../i18n/i18n';
 import { matchSearch } from '../core/text';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { openImport } from '../ui/ImportDialog';
 import { Menu } from '../ui/Menu';
 import { ctx } from '../st/st';
@@ -176,11 +176,15 @@ function CardMenu({ it, onClose }: { it: CharItem; onClose: () => void }) {
   );
 }
 
-function Card({ it, managing, selected, onSelect }: { it: CharItem; managing?: boolean; selected?: boolean; onSelect?: (it: CharItem) => void }) {
+function Card({ it, list, managing, selected, onSelect }: { it: CharItem; list?: boolean; managing?: boolean; selected?: boolean; onSelect?: (it: CharItem) => void }) {
   const { src, ref: imgRef } = useCardImage(it);
   const [tint, setTint] = useState(tints.get(it.key) ?? '');
   const [broken, setBroken] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [allTags, setAllTags] = useState(false);
+  // 列表里标签只显示 3 个；点这一行（「+N」）展开全部，换行显示，不打开聊天。整张卡是一个按钮，所以这一行用 role=button 的 span
+  const hiddenTags = !list || allTags ? 0 : Math.max(0, it.tags.length - 3);
+  const showAllTags = (e: Event) => { e.stopPropagation(); e.preventDefault(); setAllTags(true); };
   const onLoad = (e: Event) => {
     if (tints.has(it.key)) return;
     const t = sampleTint(e.currentTarget as HTMLImageElement);
@@ -213,9 +217,12 @@ function Card({ it, managing, selected, onSelect }: { it: CharItem; managing?: b
           {/* 简介只在列表里显示（和酒馆角色列表一样）；标签在列表里是带酒馆颜色的小块，在大图上是一行字 */}
           {it.kind === 'character' && it.note && <span class="rbt-hcard-note">{it.note.slice(0, 160)}</span>}
           {it.tags.length > 0 && (
-            <span class="rbt-hcard-tags">
-              {it.tags.slice(0, 3).map((t) => <span key={t.id} class="rbt-hcard-tag" style={{ '--tag-bg': t.color || undefined, '--tag-fg': t.color2 || undefined }}>{t.name}</span>)}
-              {it.tags.length > 3 && <span class="rbt-hcard-tag more">+{it.tags.length - 3}</span>}
+            <span
+              class={'rbt-hcard-tags' + (allTags ? ' open' : '')}
+              {...(hiddenTags > 0 ? { role: 'button', tabIndex: 0, title: t('显示全部 {n} 个标签', { n: it.tags.length }), onClick: showAllTags, onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') showAllTags(e); } } : {})}
+            >
+              {(allTags ? it.tags : it.tags.slice(0, 3)).map((t) => <span key={t.id} class="rbt-hcard-tag" style={{ '--tag-bg': t.color || undefined, '--tag-fg': t.color2 || undefined }}>{t.name}</span>)}
+              {hiddenTags > 0 && <span class="rbt-hcard-tag more">+{hiddenTags}</span>}
             </span>
           )}
         </span>
@@ -329,10 +336,17 @@ export function IconPicker({ icon, label, title, name, value, options, onChange,
   );
 }
 
+// 进卡再退回首页时，回到原来的筛选和滚动位置。只记在内存里：刷新页面后从头开始
+let keptFilter: Filter = 'all';
+let keptScroll = 0;
+
 export function HomeGallery() {
   void charsTick.value;
   const [q, setQ] = useState('');
-  const [filter, setFilter] = useState<Filter>('all');
+  const [chosenFilter, setFilterState] = useState<Filter>(keptFilter);
+  const setFilter = (v: Filter) => { keptFilter = v; setFilterState(v); };
+  const mainRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => { if (mainRef.current) mainRef.current.scrollTop = keptScroll; }, []);
   const [sort, setSortState] = useState<CharSort>(() => {
     try { return (localStorage.getItem(SORT_KEY) as CharSort) || 'recent'; } catch { return 'recent'; }
   });
@@ -347,6 +361,8 @@ export function HomeGallery() {
   const chars = ctx().characters;
   const all = useMemo(() => listCharacters(), [charsTick.value, chars, chars?.length, ctx().groups?.length]);
   const tags = useMemo(() => allTags(all), [all]);
+  // 记住的标签已经没有卡用了（删了标签或卡），就当成「全部」
+  const filter: Filter = chosenFilter.startsWith('tag:') && !tags.some((x) => 'tag:' + x.tag.id === chosenFilter) ? 'all' : chosenFilter;
   const query = q.trim().toLowerCase();
   const shown = sortCharacters(all.filter((it) => {
     if (filter === 'fav' && !it.fav) return false;
@@ -394,7 +410,7 @@ export function HomeGallery() {
   );
 
   return (
-    <main class="rbt-home-gallery" aria-label={t('角色')} data-lint-spacing="ok">
+    <main ref={mainRef} class="rbt-home-gallery" aria-label={t('角色')} data-lint-spacing="ok" onScroll={(e) => { keptScroll = e.currentTarget.scrollTop; }}>
       <header class="rbt-home-head">
         <h1>{t('角色')} <small>{all.length}</small></h1>
         <div class="rbt-home-searchrow">
@@ -420,7 +436,7 @@ export function HomeGallery() {
         <div class="rbt-home-note">{t('这些卡缺插件或世界书文件，打开卡也补不上。点进去，在「聊天工具箱 › 角色档案」里看缺什么。')}</div>
       )}
       <div class={'rbt-home-grid' + (view === 'list' ? ' list' : '')}>
-        {shown.map((it) => <Card key={it.key} it={it} managing={managing} selected={picked.has(it.key)} onSelect={toggle} />)}
+        {shown.map((it) => <Card key={it.key} it={it} list={view === 'list'} managing={managing} selected={picked.has(it.key)} onSelect={toggle} />)}
       </div>
       {!shown.length && (query || filter !== 'all'
         ? <div class="rbt-home-empty">{t('没有符合的角色。')}</div>

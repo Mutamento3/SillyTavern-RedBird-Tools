@@ -1050,7 +1050,11 @@ body.rbt-shell.rbt-home #sheld { visibility: hidden; }
   line-height: 18px; overflow: hidden; text-overflow: ellipsis;
 }
 .rbt-home-grid.list .rbt-hcard-tag + .rbt-hcard-tag::before { content: none; }
-.rbt-home-grid.list .rbt-hcard-tag.more { display: block; background: none; padding: 1px 2px; color: var(--rbd-text2, #9ca1aa); }
+.rbt-home-grid.list .rbt-hcard-tag.more { display: block; background: none; padding: 1px 4px; color: var(--rbd-text2, #9ca1aa); }
+/* 有没显示的标签时，整行都能点（展开全部）；上下各多 8px，手机上好点 */
+.rbt-home-grid.list .rbt-hcard-tags[role="button"] { padding-block: 8px; margin-block: -8px; cursor: pointer; }
+.rbt-home-grid.list .rbt-hcard-tags[role="button"]:hover .rbt-hcard-tag.more { color: var(--rbd-text1, inherit); }
+.rbt-home-grid.list .rbt-hcard-tags.open { flex-wrap: wrap; }
 .rbt-home-grid.list .rbt-hcard-pill {
   grid-area: pill; justify-self: end; max-width: 120px; margin: 0; padding: 0;
   background: none; -webkit-backdrop-filter: none; backdrop-filter: none;
@@ -1069,6 +1073,8 @@ body.rbt-shell.rbt-home #sheld { visibility: hidden; }
     row-gap: 4px; padding-right: 48px;
   }
   .rbt-home-grid.list .rbt-hcard-img { align-self: start; }
+  /* 没有提醒时，标签用满这一行（右边那栏的宽度由「x 天前聊过」决定，英文时很宽） */
+  .rbt-home-grid.list .rbt-hcard-hit:not(:has(.rbt-hcard-pill)) .rbt-hcard-tags { grid-column: 2 / -1; }
   .rbt-home-grid.list .rbt-hcard-check { top: 32px; }
 }
 /* 管理模式底部的操作条：贴在画廊底部 */

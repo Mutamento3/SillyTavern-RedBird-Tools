@@ -7,9 +7,9 @@
   "css": "dist/style.css",
   "generate_interceptor": "rbtThinkInterceptor",
   "author": "RedBird",
-  "version": "0.6.57",
+  "version": "0.6.58",
   "auto_update": true,
   "homePage": "https://github.com/RebBirdTD/SillyTavern-RedBird-Tools",
-  "rbt_whats_new": "工具箱有英文界面了，默认跟着酒馆的语言，也可以在「扩展 › 红鸟工具箱 › 界面 › 语言」里选。左栏的两个列表合成了「最近」。",
-  "rbt_whats_new_en": "RedBird Toolbox is now in English. It follows SillyTavern's language. To choose one, go to Extensions › RedBird Toolbox › Interface › Language."
+  "rbt_whats_new": "从卡里退回首页时，还是原来选的标签筛选和滚动位置。列表里点「+N」可以展开全部标签。",
+  "rbt_whats_new_en": "Coming back from a chat, Home keeps your tag filter and scroll position. In the list view, tap “+N” to show all tags."
 }

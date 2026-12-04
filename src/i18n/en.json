@@ -1446,5 +1446,6 @@
   "RedBird 左栏": "RedBird left column",
   "Token 数": "Tokens",
   "{names} 等 {n} 处会把全部变量发给 AI，所以任何变化都会影响下一轮。": "{names} and others ({n} total) send all variables to the AI, so any change affects the next turn.",
-  "{names}会把全部变量发给 AI，所以任何变化都会影响下一轮。": "{names} {n|sends|send} all variables to the AI, so any change affects the next turn."
+  "{names}会把全部变量发给 AI，所以任何变化都会影响下一轮。": "{names} {n|sends|send} all variables to the AI, so any change affects the next turn.",
+  "显示全部 {n} 个标签": "Show all {n} tags"
 }
