@@ -11,6 +11,7 @@ import { bgFiles, chatUploads, currentChatBg, CUSTOM_BG, AVATAR_BG, loadBgFiles,
 import { apiLabel, archiveTarget, archiveVersion, cardInfo, checkWorld, ensureFullCharacter, findChar, importCardWorld, presetApi, setCardTheme, thumbnailUrl, updateCardBook, worldNames, type CardInfo } from '../../tools/cards/cards';
 import { globalValue, liveValue, overriddenKeys, profileOf, regexName, revertCard } from '../../tools/env/setup';
 import { modelLabel, sameModel, type ModelChoice } from '../../tools/model';
+import { entriesText } from '../../tools/worldCounts';
 import type { BookDiff } from '../../core/cards';
 import { cardIssues, LEVEL_ICON, statusTick } from '../../shell/EnvStatus';
 import { Empty } from '../common';
@@ -101,7 +102,7 @@ function CardBook({ info }: { info: CardInfo }) {
   const differs = w.state === 'ok' && !!d && (d.onlyCard.length > 0 || d.onlyWorld.length > 0);
   return (
     <>
-      {w.state === 'ok' && <UseRow name={w.name} on sub={w.embedded !== null ? `${w.embedded} 条` : undefined} onEdit={() => openWorldInST(w.name)} />}
+      {w.state === 'ok' && <UseRow name={w.name} on sub={entriesText(w.name) ?? (w.embedded !== null ? `${w.embedded} 条` : undefined)} onEdit={() => openWorldInST(w.name)} />}
       {w.state === 'missing' && <UseRow name={w.name} on={false} sub="卡上绑了这本，但它已经不在了" />}
       {w.state === 'unbound' && <UseRow name={w.importName} on={false} sub={`卡里自带的还没导入${n}`} />}
       {(w.state === 'missing' || w.state === 'unbound') && w.embedded !== null && (

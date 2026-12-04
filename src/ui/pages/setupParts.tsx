@@ -14,6 +14,7 @@ import { currentModel, modelLabel, modelsApply, sameModel, SOURCE_LABEL, stModel
 import { attachBook, attachedBooks, bookOwners, cardUses, detachBook, globalRegex, globalValue, makeGlobal, presetModel, profileOf, setCardItem, setCardUse, worldFacts } from '../../tools/env/setup';
 import { unnamedRegex } from '../../core/setup';
 import { buildEnvReport } from '../../tools/env/env';
+import { entriesText } from '../../tools/worldCounts';
 import { openDrawer } from '../../shell/drawers';
 import { working } from '../../st/busy';
 import { bindPersona, boundPersonas, personaTick, unbindPersona, watchPersonas } from './parts';
@@ -510,7 +511,7 @@ export function WorldSetupSection({ info, openWorld, cardBook }: { info: CardInf
       )}
       {attached.length > 0 && <div class="rbt-use-group">
         <GroupHead title="另外绑定的" count={attached.length} unit="本" />
-        {attached.map((w) => <UseRow key={`x${w}`} name={w} on={exists(w)} sub={exists(w) ? undefined : '这本已经不在了'} action={{ label: '移除', onClick: () => detach(w) }} onEdit={exists(w) ? () => openWorld(w) : undefined} />)}
+        {attached.map((w) => <UseRow key={`x${w}`} name={w} on={exists(w)} sub={exists(w) ? entriesText(w) : '这本已经不在了'} action={{ label: '移除', onClick: () => detach(w) }} onEdit={exists(w) ? () => openWorld(w) : undefined} />)}
       </div>}
       {globals.length > 0 && <div class="rbt-use-group">
         <GroupHead title="全局" count={globals.length} unit="本" note="所有卡共用" />
@@ -518,13 +519,14 @@ export function WorldSetupSection({ info, openWorld, cardBook }: { info: CardInf
           const key = `w:${w}`;
           const on = !!cardUses(avatar, key);
           const owner = owners.get(w);
-          const sub = owner ? (on ? `角色卡「${owner}」的书，这张卡也启用` : `角色卡「${owner}」的书，进别的卡自动停用`)
+          const why = owner ? (on ? `角色卡「${owner}」的书，这张卡也启用` : `角色卡「${owner}」的书，进别的卡自动停用`)
             : w in set ? (set[w] ? '只在这张卡启用' : '只在这张卡停用') : undefined;
+          const sub = [entriesText(w), why].filter(Boolean).join(' · ') || undefined;
           return <UseRow key={`g${w}`} name={w} on={on} sub={sub} onToggle={(v) => { void setCardUse(avatar, info.name, key, v); }} onEdit={() => openWorld(w)} />;
         })}
       </div>}
-      {chat.length > 0 && <div class="rbt-use-group"><GroupHead title="这个存档的" />{chat.map((w) => <UseRow key={`c${w}`} name={w} on onEdit={() => openWorld(w)} />)}</div>}
-      {persona.length > 0 && <div class="rbt-use-group"><GroupHead title={`人设「${personaName(String(loaded.personas?.user_avatar ?? ''))}」的`} />{persona.map((w) => <UseRow key={`p${w}`} name={w} on onEdit={() => openWorld(w)} />)}</div>}
+      {chat.length > 0 && <div class="rbt-use-group"><GroupHead title="这个存档的" />{chat.map((w) => <UseRow key={`c${w}`} name={w} on sub={entriesText(w)} onEdit={() => openWorld(w)} />)}</div>}
+      {persona.length > 0 && <div class="rbt-use-group"><GroupHead title={`人设「${personaName(String(loaded.personas?.user_avatar ?? ''))}」的`} />{persona.map((w) => <UseRow key={`p${w}`} name={w} on sub={entriesText(w)} onEdit={() => openWorld(w)} />)}</div>}
       <Popup title="绑定世界书" open={open} onClose={() => setOpen(false)} wide
         options={addOpts}
         bottom={<>
