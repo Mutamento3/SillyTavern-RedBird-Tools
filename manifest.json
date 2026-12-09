@@ -7,9 +7,9 @@
   "css": "dist/style.css",
   "generate_interceptor": "rbtThinkInterceptor",
   "author": "RedBird",
-  "version": "0.6.61",
+  "version": "0.6.62",
   "auto_update": true,
   "homePage": "https://github.com/RebBirdTD/SillyTavern-RedBird-Tools",
-  "rbt_whats_new": "全局工具箱的预设、世界书、美化、人设、插件列表超过 8 项时，可以按名字搜索。",
-  "rbt_whats_new_en": "In the Global Toolbox, lists of presets, lorebooks, themes, personas and extensions with more than 8 items can now be searched by name."
+  "rbt_whats_new": "聊天往上翻以后，输入框上方有「↓」，点一下回到最新消息。手机上最新一条消息的右上角也有「⋯」了。",
+  "rbt_whats_new_en": "Scroll up in a chat and a ↓ appears above the message box. Tap it to jump to the latest message. On phones, the latest message now has ⋯ at the top right too."
 }

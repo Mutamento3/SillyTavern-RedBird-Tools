@@ -3,8 +3,9 @@
  *
  * 1. 头像、名字、时间排成一行，放在正文上面：正文能用满整个宽度（同层 HTML 也是）。
  *    楼层、计时、token 数（酒馆放在头像下面）挪到名字下面，和时间一行。
- * 2. 最后一条消息：切换回复、编辑、⋯ 放在正文下面一行「‹ 2/5 › ✎ ⋯」，数字在两个箭头中间。
- * 3. 其他消息：只在右上角放一个「⋯」，编辑收进「⋯」里，不多占一行。
+ * 2. 每条消息右上角都有一个「⋯」，编辑收在里面：往上翻、往下翻，菜单都在同一个地方。
+ * 3. 最后一条消息另外在正文下面多一行「‹ 2/5 › ✎ ⋯」，数字在两个箭头中间：读完正文，换回复和编辑就在手边。
+ *    酒馆每条消息只有一组操作按钮，所以平时放在下面这一行；点右上角的「⋯」时挪到名字那一行展开，收起后挪回来。
  * 4. 编辑中：酒馆那排图标（✓ 复制 💡 删除 ↑ ↓ ✕）看不出哪个是保存、哪个是取消。换成一条
  *    「取消 ……… ⋯ 保存」，贴在这条消息顶上（编辑长消息时往下滚也一直看得到）；其他几个收进「⋯」，带文字。
  *    按钮都是去点酒馆自己的那个，酒馆的逻辑不变。
@@ -102,9 +103,15 @@ function lastRow(mes: Element, on: boolean): void {
     if (right) swipes.append(right);
     r.append(swipes);
     const buttons = block.querySelector(':scope > .ch_name > .mes_buttons');
-    if (buttons) r.append(buttons);
+    if (buttons) {
+      r.append(buttons);
+      // 按钮挪到下面了，右上角补一个「⋯」（和别的消息同一个位置）
+      const name = block.querySelector(':scope > .ch_name');
+      name?.insertBefore(topMore(mes, buttons), name.querySelector(':scope > .mes_edit_buttons'));
+    }
     block.append(r);
   } else if (!on && row) {
+    block.querySelector(`:scope > .ch_name > .${TOP}`)?.remove();
     const left = row.querySelector('.swipe_left');
     const right = row.querySelector('.swipeRightBlock');
     const buttons = row.querySelector('.mes_buttons');
@@ -114,6 +121,49 @@ function lastRow(mes: Element, on: boolean): void {
     if (buttons && name) name.insertBefore(buttons, name.querySelector(':scope > .mes_edit_buttons'));
     row.remove();
   }
+}
+
+// ------------------------------------ 最后一条：右上角也有「⋯」 ---
+
+const TOP = 'rbt-mes-more';
+
+/** 最后一条的按钮现在在名字那一行（点了右上角的「⋯」，还没收起） */
+function openAtTop(mes: Element): boolean {
+  return !!mes.querySelector(`:scope > .mes_block > .${ROW}`) && !!mes.querySelector(':scope > .mes_block > .ch_name > .mes_buttons');
+}
+
+/**
+ * 最后一条右上角的「⋯」。点了：把酒馆那组按钮从正文下面挪到名字这一行，再点酒馆自己的「⋯」展开，
+ * 样子和别的消息一样（编辑在第一个）。酒馆收起这组按钮（点到别处）后挪回正文下面。
+ */
+function topMore(mes: Element, buttons: Element): HTMLElement {
+  const b = document.createElement('div');
+  b.className = `mes_button ${TOP} fa-solid fa-ellipsis`;
+  const hint = buttons.querySelector<HTMLElement>(':scope > .extraMesButtonsHint');
+  b.title = hint?.title ?? '';
+  b.addEventListener('click', (e) => {
+    // 不让酒馆把这一下当成「点到别处」：它会把刚展开的又收起来
+    e.stopPropagation();
+    const name = mes.querySelector(':scope > .mes_block > .ch_name');
+    const extra = buttons.querySelector(':scope > .extraMesButtons');
+    if (!name || !extra || !hint || buttons.parentElement === name) return;
+    name.insertBefore(buttons, name.querySelector(':scope > .mes_edit_buttons'));
+    editInMenu(mes, true);
+    let shown = extra.classList.contains('visible');
+    const mo = new MutationObserver(() => {
+      if (extra.classList.contains('visible')) { shown = true; return; }
+      if (!shown) return;
+      mo.disconnect();
+      // 这条已经不是最后一条（下面那一行没了）：按钮就留在名字这一行
+      const row = mes.querySelector(`:scope > .mes_block > .${ROW}`);
+      if (!row || buttons.parentElement !== name) return;
+      editInMenu(mes, false);
+      row.append(buttons);
+    });
+    mo.observe(extra, { attributes: true, attributeFilter: ['class'] });
+    if (!shown) hint.click();
+  });
+  return b;
 }
 
 // ------------------------------------------ 其他消息：编辑收进「⋯」 ---
@@ -204,7 +254,7 @@ function layout(mes: Element): void {
   const phone = phoneOn.value;
   const last = mes.classList.contains('last_mes');
   // 关的时候先放回按钮，再放回头像（头像原来在左箭头前面）
-  editInMenu(mes, phone && !last);
+  editInMenu(mes, phone && (!last || openAtTop(mes)));
   lastRow(mes, phone && last);
   metaLine(mes, phone);
   avatarToHeader(mes, phone);

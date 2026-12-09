@@ -1689,13 +1689,15 @@ body.rbt-shell.rbt-compact.rbt-mes-layout #chat .mes .ch_name > .mesAvatarWrappe
 body.rbt-shell.rbt-compact.rbt-mes-layout #chat .mes .ch_name > .mesAvatarWrapper .avatar { width: 32px; height: 32px; flex: none; }
 body.rbt-shell.rbt-compact.rbt-mes-layout #chat .mes .ch_name > .mesAvatarWrapper .avatar img { width: 32px; height: 32px; }
 body.rbt-shell.rbt-compact.rbt-mes-layout #chat .mes .mes_buttons { display: contents; }
-/* 点开「⋯」的按钮接在同一行后面，手机宽度不够时才换到下一行。
-   酒馆展开时给它加 .visible、收起时去掉；只在展开时把这一组「拆开」排进行里（拆开的盒子自己不占位置）。
-   设置里开了「总是展开」时没有 .visible，就作为一整组接在后面，组内自己换行。 */
-body.rbt-shell.rbt-compact.rbt-mes-layout #chat .mes .extraMesButtons { order: 4; flex: 1 1 0; min-width: 0; flex-wrap: wrap; justify-content: flex-start; gap: 0; overflow: visible; padding: 0; }
-/* 其他消息：展开的按钮在名字那一行下面另起一行 */
-body.rbt-shell.rbt-compact.rbt-mes-layout #chat .mes .ch_name > .extraMesButtons,
-body.rbt-shell.rbt-compact.rbt-mes-layout #chat .mes .ch_name > .mes_buttons > .extraMesButtons { flex: 1 1 100%; order: 99; }
+/* 点开「⋯」的按钮另起一整行，从最左边排；一行放不下就从左边接着排下一行。
+   名字那一行、最后一条正文下面那一行都这样排；设置里开了「总是展开」时也一样。 */
+body.rbt-shell.rbt-compact.rbt-mes-layout #chat .mes .extraMesButtons { order: 99; flex: 1 1 100%; min-width: 0; flex-wrap: wrap; justify-content: flex-start; gap: 0; overflow: visible; padding: 0; }
+/* 最后一条右上角的「⋯」（mesActions.ts 加的，和别的消息的「⋯」同一个位置）。
+   酒馆那组按钮挪到名字这一行展开时让位；正在生成、换回复、编辑中，或设置里开了「总是展开」时不显示。 */
+body.rbt-shell.rbt-compact.rbt-mes-layout #chat .mes .ch_name:has(> .mes_buttons) > .rbt-mes-more,
+body.rbt-shell.rbt-compact.rbt-mes-layout #chat .mes .mes_block:has(> .rbt-edit-bar) .rbt-mes-more,
+body.rbt-shell.rbt-compact.rbt-mes-layout.expandMessageActions #chat .mes .rbt-mes-more,
+body:is([data-generating="true"], [data-swiping="true"]).rbt-shell.rbt-compact.rbt-mes-layout #chat .last_mes .rbt-mes-more { display: none; }
 /* 编辑中：酒馆那排图标藏起来，换成工具箱的「取消 ……… ⋯ 保存」（mesActions.ts 加的），
    贴在这条消息顶上：编辑长消息往下滚时也一直在。 */
 body.rbt-shell.rbt-compact.rbt-mes-layout #chat .mes .mes_edit_buttons { display: none !important; }
@@ -1924,3 +1926,15 @@ body.rbt-shell.rbt-compact #Backgrounds :is(#bg_menu_content, #bg_custom_content
 body.rbt-shell.rbt-compact #Backgrounds :is(#bg_thumb_zoom_in, #bg_thumb_zoom_out) { display: none !important; }
 /* 手机顶栏的人设头像：和图标按钮一样大，圆形 */
 .rbt-nav-persona img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; display: block; }
+
+/* 回到最新消息（toLatest.ts）：聊天往上翻了才出现，在输入区上方正中。不在三栏界面里不显示。
+   底色用实色（bg1）再垫一圈细边和阴影：它浮在消息的字上面，透明底会看不清 */
+.rbt-to-latest { display: none; }
+body.rbt-shell #form_sheld > .rbt-to-latest:not([hidden]) {
+  position: absolute; bottom: calc(100% + var(--rbd-s-2)); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--rbd-bg1, #1e1e21); color: var(--rbd-text2, inherit); font-size: 14px; cursor: pointer;
+  box-shadow: 0 0 0 1px var(--rbd-hairline, rgba(255, 255, 255, 0.08)), 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+body.rbt-shell.rbt-compact #form_sheld > .rbt-to-latest:not([hidden]) { width: 40px; height: 40px; }

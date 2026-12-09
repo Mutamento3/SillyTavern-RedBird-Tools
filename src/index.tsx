@@ -29,6 +29,7 @@ import { installWorldNote } from './shell/worldNote';
 import { installTTBackdrop } from './shell/ttBackdrop';
 import { installWorldEntries } from './shell/worldEntries';
 import { installMesActions, mesLayoutOn, setMesLayout } from './shell/mesActions';
+import { installToLatest } from './shell/toLatest';
 import { installThWatch } from './tools/scripts/th';
 import { installScriptNotice } from './tools/scripts/notice';
 import { installChatSaves } from './shell/chatSaves';
@@ -346,6 +347,8 @@ async function init(): Promise<void> {
   installWorldEntries();
   // 手机上每条消息的「‹ 2/5 › ✎ ⋯」挪到消息最下面一行
   installMesActions();
+  // 聊天往上翻了以后，输入区上方的「↓」：回到最新消息
+  installToLatest();
   // 回复开头的思考过程收进框里，也不再发给 AI（只改显示和发出去的那份）
   installThinkFold();
   installThWatch();
