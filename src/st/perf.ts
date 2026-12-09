@@ -6,7 +6,49 @@
 /** 从 t0（performance.now()）到现在超过 limit 毫秒，就记一行。 */
 export function slow(name: string, t0: number, limit = 50): void {
   const ms = performance.now() - t0;
-  if (ms > limit) console.warn(`[RedBird] 慢：${name} 用了 ${Math.round(ms)}ms`);
+  if (ms > limit) { console.warn(`[RedBird] 慢：${name} 用了 ${Math.round(ms)}ms`); mark(`慢：${name} ${Math.round(ms)}ms`); }
+}
+
+/**
+ * 启动记录：打开页面后头两分钟里，做到哪一步（marks）、页面哪几段卡住不动（stalls）。
+ * 只记在内存里，「导出诊断文件」时带上（diag.ts）。查「手机上打开很慢」用：电脑上复现不了的，要看那台手机上实际花在哪。
+ * 时间都是打开页面后的毫秒数。
+ */
+const RECORD_MS = 120_000;
+const marks: [number, string][] = [];
+const stalls: [number, number][] = [];
+
+/** 记一步：做到哪了。 */
+export function mark(name: string): void {
+  const at = performance.now();
+  if (at < RECORD_MS && marks.length < 400) marks.push([Math.round(at), name]);
+}
+
+/**
+ * 每 100 毫秒看一次表：两次之间隔了 300 毫秒以上，就是页面这段时间被占住了（Safari 没有 longtask，用这个量）。
+ * 页面在后台时浏览器会放慢计时，那种不算。
+ */
+export function installStartupLog(): void {
+  let last = performance.now();
+  const iv = setInterval(() => {
+    const now = performance.now();
+    if (now - last > 300 && !document.hidden && stalls.length < 400) stalls.push([Math.round(last), Math.round(now - last)]);
+    last = now;
+    if (now > RECORD_MS) clearInterval(iv);
+  }, 100);
+  document.addEventListener('visibilitychange', () => mark(document.hidden ? '页面到后台' : '页面回到前台'));
+}
+
+/** 导出用：步骤、卡住的时段、头两分钟里大的（200 KB 以上）或慢的（半秒以上）请求。 */
+export function startupLog(): unknown {
+  const requests = (performance.getEntriesByType('resource') as PerformanceResourceTiming[])
+    .filter((e) => e.startTime < RECORD_MS && (e.duration >= 500 || e.transferSize >= 200 * 1024 || e.name.includes('/api/chats/save') || e.name.includes('/api/settings/save')))
+    .map((e) => {
+      let path = e.name;
+      try { const u = new URL(e.name); path = (u.origin === location.origin ? '' : u.host) + decodeURIComponent(u.pathname); } catch { /* 原样 */ }
+      return { at: Math.round(e.startTime), ms: Math.round(e.duration), kb: Math.round(e.transferSize / 1024), path };
+    });
+  return { exportedAtMs: Math.round(performance.now()), marks: marks.map(([at, name]) => ({ at, name })), stalls: stalls.map(([at, ms]) => ({ at, ms })), requests };
 }
 
 /** 等 p 最多 ms 毫秒；超时返回 fallback（p 照样在后台跑完）。 */

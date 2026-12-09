@@ -10,6 +10,7 @@ import { buildEnvReport } from './env/env';
 import { captures } from './flow/capture';
 import { collectFloors, floorDiffs } from './vars/vars';
 import { isPhone } from '../ui/Menu';
+import { startupLog } from '../st/perf';
 
 export function toBase64Utf8(text: string): string {
   const bytes = new TextEncoder().encode(text);
@@ -104,6 +105,7 @@ export function buildDiagnostics(): unknown {
     mainApi: c.mainApi,
     chatLength: c.chat?.length ?? 0,
     startup: startupSizes(),
+    startupLog: startupLog(),
     captures: captures.value.map(({ rawChat: _raw, ...cap }) => cap),
     vars,
     env,

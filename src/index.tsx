@@ -13,7 +13,7 @@ import './style.css';
 import './shell/shell.css';
 import './look/look.css';
 import { LOOK_COPY } from './ui/copy';
-import { installLongTaskLog, slow, withTimeout } from './st/perf';
+import { installLongTaskLog, installStartupLog, mark, slow, withTimeout } from './st/perf';
 import { applyLook, lookOn, setLook, useBuiltInLook, watchStThemeSwitch, watchSurface } from './look/look';
 import { watchBackground } from './look/bgShade';
 import { installCardLook } from './look/cardLook';
@@ -254,6 +254,7 @@ function addSlashCommand(): void {
 }
 
 async function init(): Promise<void> {
+  mark('工具箱开始准备');
   installLongTaskLog();
   applyLook();
   watchStThemeSwitch();
@@ -267,6 +268,7 @@ async function init(): Promise<void> {
   // 工具箱自己的存档：先把 settings.json 里旧了的部分补回来（见 st/store.ts）
   // 最多等 5 秒：网慢时别让整个工具箱出不来
   await withTimeout(installStore(), 5000, false, '读取工具箱存档');
+  mark('工具箱存档读完');
   installModelGuard();
   // 旧版「记住的配套」转成本卡专用（store 合并回来的旧格式，读的时候也会再转）
   migrateAll();
@@ -312,16 +314,24 @@ async function init(): Promise<void> {
   // 超时就先放行，没做完的接着在后台做完。
   const onSwitch = async () => {
     const t0 = performance.now();
+    mark(`换聊天：酒馆发出事件（${ctx().characters?.[Number(ctx().characterId)]?.name ?? (ctx().groupId ? '群聊' : '没有卡')}，${ctx().chat?.length ?? 0} 楼）`);
     const work = autoApplyOnSwitch(() => openView('card')).catch((e) => console.error('[RedBird] auto apply failed', e));
     // 排在上一行后面：先接上「正在换配套」，再撤「正在打开」，顶栏的进度条中间不断
     dropOpening();
     const late = await Promise.race([work.then(() => false), new Promise<boolean>((r) => setTimeout(() => r(true), SWITCH_WAIT_MS))]);
     if (late) console.warn(`[RedBird] 换卡的自动切换超过 ${SWITCH_WAIT_MS}ms，先让酒馆显示聊天，剩下的在后台继续`);
     slow('换卡自动切换', t0);
+    mark(late ? '换聊天：工具箱等满 4 秒，先放行' : '换聊天：工具箱放行');
   };
   const es = ctx().eventSource;
   if (typeof es.makeFirst === 'function') es.makeFirst(ctx().eventTypes.CHAT_CHANGED, onSwitch);
   else es.on(ctx().eventTypes.CHAT_CHANGED, onSwitch);
+  // 启动记录：酒馆和各个插件在几个关键事件上各走到哪（排在所有监听后面的那一下 = 大家都跑完了）
+  if (typeof es.makeLast === 'function') es.makeLast(ctx().eventTypes.CHAT_CHANGED, () => mark('换聊天：所有插件都跑完'));
+  for (const ev of ['SETTINGS_LOADED', 'APP_READY', 'ONLINE_STATUS_CHANGED', 'OAI_PRESET_CHANGED_AFTER', 'CHATCOMPLETION_MODEL_CHANGED']) {
+    const name = ctx().eventTypes[ev];
+    if (name) es.on(name, () => mark(`酒馆事件 ${ev}${ev === 'ONLINE_STATUS_CHANGED' ? '：' + String(ctx().onlineStatus) : ''}`));
+  }
   // 刷新页面不算离卡：上次换上的本卡专用先留着，打开别的聊天时再换回全局（autoApplyOnSwitch）。
   // 以前一打开页面就换回全局，回到同一张卡又换一次：带脚本的预设每次都要重新加载脚本，卡好几秒
 
@@ -359,8 +369,12 @@ async function init(): Promise<void> {
   // Debug handle for the browser console.
   (window as unknown as { RedBirdTools: unknown }).RedBirdTools = { captures, openPanel, openView, openGlobal, setShellEnabled, reloadChatSafe };
   console.log('[RedBird] 工具箱已加载');
+  mark('工具箱准备好');
 }
 
+// 启动记录（导出诊断文件里的 startupLog）：从工具箱的脚本开始跑记起
+installStartupLog();
+mark('工具箱脚本开始跑');
 // 最先装上：酒馆一启动就可能读上次的聊天，读失败时会把存档覆盖成只剩开场白（见 st/chatGuard.ts）
 installChatGuard();
 // 导入角色卡时显示上传了多少（手机远程连接时一张大卡要传十几秒）

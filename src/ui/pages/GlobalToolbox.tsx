@@ -47,7 +47,7 @@ import { CardPage } from './CardPage';
 import { AddGlobalWorld, GlobalRegexList, GlobalWorldList, ItemRow, openRegexManager, PluginList, PresetPicker, SubItemList } from './GlobalPage';
 import { trash, TRASH_LABEL, type TrashKind } from '../../tools/trash';
 import { charsTick } from '../../shell/characters';
-import { bindPersona, NotesSection, organizing, personaTick, Section, unbindPersona, useOrganize, watchPersonas } from './parts';
+import { bindPersona, ListSearch, matchText, NotesSection, organizing, personaTick, Section, unbindPersona, useOrganize, watchPersonas } from './parts';
 import { QUOTE_COLORS, type LookKind } from '../../core/quote';
 import { personaStatus } from '../../shell/StatusBar';
 import { CardsTablePage } from './CardsTable';
@@ -217,10 +217,12 @@ function Folder({ kind, name, count, managing, children }: { kind: SourceKind & 
  * 新建文件夹：起好名字后直接进管理，选好放进去的（文件夹存在每一项身上，空文件夹存不下来）。
  * 正在用的（`locked` 返回原因）可以选、可以移，只是不能删。
  */
-function FolderList({ kind, names: allNames, title, hint, back, sub, trail, filters, defaultFilter = 0, locked, deleteNote, embed }: {
+function FolderList({ kind, names: allNames, title, search, hint, back, sub, trail, filters, defaultFilter = 0, locked, deleteNote, embed }: {
   kind: SourceKind & TrashKind;
   names: string[];
   title: string;
+  /** 搜索框里的提示字（「搜索预设」） */
+  search: string;
   /** 放在另一张卡片里（美化库里的「其他美化」） */
   embed?: boolean;
   hint?: string;
@@ -246,7 +248,10 @@ function FolderList({ kind, names: allNames, title, hint, back, sub, trail, filt
   const [moving, setMoving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [fi, setFi] = useState(defaultFilter);
-  const names = filters ? allNames.filter(filters[fi]?.test ?? (() => true)) : allNames;
+  const [q, setQ] = useState('');
+  const searching = !!q.trim();
+  // 搜索时在整个库里按名字找：不分文件夹，也不受上面的筛选限制
+  const names = searching ? allNames.filter((n) => matchText(q, n)) : filters ? allNames.filter(filters[fi]?.test ?? (() => true)) : allNames;
   const groups = groupBySeries(kind, names);
   const loose = groups.find((g) => !g.series)?.names ?? [];
   const deletable = picked.filter((n) => !locked?.(n));
@@ -306,17 +311,18 @@ function FolderList({ kind, names: allNames, title, hint, back, sub, trail, filt
       </>
     )}>
       {!managing && <SeriesSuggestions kind={kind} names={allNames} />}
-      {filters && (
+      <ListSearch q={q} setQ={setQ} count={allNames.length} placeholder={search} />
+      {filters && !searching && (
         <div class="rbt-vseg rbt-list-filter" role="tablist">
           {filters.map((f, i) => <button key={f.label} type="button" class={fi === i ? 'active' : ''} onClick={() => setFi(i)}>{f.label} {allNames.filter(f.test).length}</button>)}
         </div>
       )}
       <div ref={org.ref} class="rbt-folder-list">
-        {groups.filter((g) => g.series).map((g) => (
+        {!searching && groups.filter((g) => g.series).map((g) => (
           <Folder key={g.series} kind={kind} name={g.series} count={g.names.length} managing={managing}>{g.names.map(row)}</Folder>
         ))}
-        {loose.map(row)}
-        {!names.length && <small class="rbt-muted">{t('暂无{label}。', { label })}</small>}
+        {(searching ? names : loose).map(row)}
+        {!names.length && <small class="rbt-muted">{searching ? t('没有符合的{label}。', { label }) : t('暂无{label}。', { label })}</small>}
       </div>
       {managing && (
         <div class="rbt-selbar" role="toolbar" aria-label={t('对选中的{label}', { label })}>
@@ -497,6 +503,7 @@ function PresetsPage() {
             kind="preset"
             names={names}
             title={t('预设库')}
+            search={t('搜索预设')}
             back={back}
             sub={(n) => {
               const v = sourceFor('preset', n);
@@ -565,6 +572,8 @@ function PersonasPage() {
   const now = personaStatus();
   const held = !!currentCharacter() && (now.source === 'chat' || now.source === 'character' || now.source === 'group');
   const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState('');
+  const shown = all.filter((id) => matchText(q, personaName(id), personaTitle(id)));
   const back = GLOBAL_TAB_LABELS.personas;
   const pick = async (id: string) => {
     if (!id || id === def) return;
@@ -585,13 +594,15 @@ function PersonasPage() {
         </div>
         <div class="rbt-page-group">
           <Section title={t('人设库')} actions={<button type="button" class="rbt-btn rbt-btn-small" onClick={() => openDetail({ kind: 'persona-new' }, back)}><i class="fa-solid fa-plus" aria-hidden="true" /> {t('新建人设')}</button>}>
-            {all.map((id) => (
+            <ListSearch q={q} setQ={setQ} count={all.length} placeholder={t('搜索人设')} />
+            {shown.map((id) => (
               <NavRow key={id} img={personaThumb(id)} onClick={() => openDetail({ kind: 'persona', id }, back)}
                 title={<span class="rbt-persona-title">{personaName(id)}{id === now.avatar && <Tag tone="accent">{t('正在用')}</Tag>}{id === def && <Tag>{t('全局')}</Tag>}</span>}
                 sub={personaTitle(id) || personaDesc(id) ? <>{personaTitle(id) && <span class="rbt-persona-note">{personaTitle(id)}</span>}{personaDesc(id) && <span class="rbt-clamp2">{personaDesc(id)}</span>}</> : undefined}
                 trailing={<AvatarStack cards={personaCards(id)} />} />
             ))}
             {!all.length && <small class="rbt-muted">{t('还没有人设。')}</small>}
+            {all.length > 0 && !shown.length && <small class="rbt-muted">{t('没有符合的{label}。', { label: t('人设') })}</small>}
           </Section>
         </div>
       </div>
@@ -830,6 +841,7 @@ function WorldsPage() {
             kind="world"
             names={names}
             title={t('世界书库')}
+            search={t('搜索世界书')}
             back={back}
             sub={(n) => { const v = sourceFor('world', n); const cs = cardsOf(ov.byWorld.get(n)); return [v.author && t('作者 {name}', { name: v.author }), cs ? t('关联角色卡：{names}', { names: cs }) : t('未关联角色卡'), v.version && t('版本 {v}', { v: v.version })].filter(Boolean).join(' · '); }}
             filters={[
@@ -1141,6 +1153,7 @@ function LooksPage() {
               kind="theme"
               names={list.map((t) => t.name)}
               title={t('其他美化')}
+              search={t('搜索美化')}
               hint={LOOK_COPY.libOthers}
               back={back}
               sub={(n) => {

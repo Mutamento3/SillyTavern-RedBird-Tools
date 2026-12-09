@@ -19,6 +19,7 @@ import { currentModel, modelLabel, modelsApply, presetBindsConnection, presetCon
 import { updateSource } from '../sources';
 import { openDrawer } from '../../shell/drawers';
 import { archiveVersion, currentPresetName, presetApi, presetNames, switchPreset, worldNames } from '../cards/cards';
+import { mark } from '../../st/perf';
 
 const GLOBAL = 0; // ST regex SCRIPT_TYPES.GLOBAL
 
@@ -154,11 +155,16 @@ export async function applyLive(changes: Record<string, unknown>, { inChatLoad =
   const preset = changes.preset as string | undefined;
   const model = changes.model as ModelChoice | null | undefined;
   if (preset && preset !== currentPresetName() && presetNames().includes(preset)) {
+    mark(`换预设「${preset}」开始`);
     const ok = model || quiet ? await withoutModelGuard(() => switchPreset(preset)) : await switchPreset(preset);
+    mark(ok ? '换预设做完' : '换预设没换成');
     if (ok) done.push('preset');
   }
   if (model && !sameModel(model, currentModel())) {
-    if (await withoutModelGuard(() => setModel(model))) done.push('model');
+    mark('换模型开始');
+    const ok = await withoutModelGuard(() => setModel(model));
+    mark(ok ? '换模型做完' : '换模型没换成');
+    if (ok) done.push('model');
   }
   for (const [key, v] of Object.entries(changes)) {
     if (!key.startsWith('w:') || liveValue(key) === !!v) continue;

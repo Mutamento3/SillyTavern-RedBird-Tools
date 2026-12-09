@@ -1196,6 +1196,8 @@ body.rbt-shell #top-settings-holder .menu_button { white-space: nowrap; }
   .rbt-recent-row { padding: var(--rbd-s-3) var(--rbd-s-2); }
   .rbt-recent-avatar { width: 38px; height: 38px; }
   .rbt-search input { height: 38px; font-size: 16px; } /* 16px：iPhone 点进输入框时不会自动放大页面 */
+  /* 全局工具箱里列表上面的搜索框，同上（要压过工具箱里输入框统一的 12.5px） */
+  .rbt-ct-search.text_pole, .rbt-list-search.text_pole { font-size: 16px !important; }
   .rbt-foot-btn { padding: 9px 8px; font-size: 13px; }
 
   /* ---- 导航条：一行 ---- */

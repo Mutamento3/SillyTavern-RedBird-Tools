@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { openImport } from '../ui/ImportDialog';
 import { Menu } from '../ui/Menu';
 import { useBatch } from '../ui/common';
+import { mark } from '../st/perf';
 import { ctx } from '../st/st';
 import { compact } from './Shell';
 import { Popup } from '../ui/pages/setupParts';
@@ -360,6 +361,7 @@ export function HomeGallery() {
   const setFilter = (v: Filter) => { keptFilter = v; setFilterState(v); setN(HOME_STEP); };
   const mainRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => { if (mainRef.current) mainRef.current.scrollTop = keptScroll; }, []);
+  useEffect(() => { mark('首页画出来了'); return () => mark('首页撤掉'); }, []);
   const [sort, setSortState] = useState<CharSort>(() => {
     try { return (localStorage.getItem(SORT_KEY) as CharSort) || 'recent'; } catch { return 'recent'; }
   });

@@ -13,6 +13,8 @@
  *   这次打开页面里照样换上清晰图，只是下次还要重新做。
  */
 
+import { mark } from '../st/perf';
+
 const DB = 'rbt-card-images';
 const STORE = 'img';
 const WIDTH = 600;
@@ -92,14 +94,19 @@ async function make(avatar: string, thumb: string): Promise<string | null> {
   let blob = saved && saved.v === v ? saved.blob : null;
   if (!blob) {
     const made = await slot(async () => {
+      const t0 = performance.now();
+      mark(`首页清晰图：下载原图 ${avatar}（${saved ? '存的那张版本旧了' : '浏览器里没存'}）`);
       const r = await fetch(`/characters/${encodeURIComponent(avatar)}`);
       if (!r.ok) return null;
-      return shrink(await r.blob());
+      const raw = await r.blob();
+      const small = await shrink(raw);
+      mark(`首页清晰图：做好 ${avatar}，原图 ${Math.round(raw.size / 1024)} KB，用了 ${Math.round(performance.now() - t0)}ms`);
+      return small;
     });
     if (!made) return null;
     blob = made;
     // 同一张卡只留一份（换了头像就覆盖旧的）
-    await store('readwrite', (s) => s.put({ v, blob: made } satisfies Saved, avatar)).catch((e) => console.warn('[RedBird] 首页清晰图没存进浏览器，下次打开还要重新做', e));
+    await store('readwrite', (s) => s.put({ v, blob: made } satisfies Saved, avatar)).catch((e) => { console.warn('[RedBird] 首页清晰图没存进浏览器，下次打开还要重新做', e); mark(`首页清晰图：没存进浏览器 ${avatar}（${String(e).slice(0, 80)}）`); });
   }
   const url = URL.createObjectURL(blob);
   ready.set(avatar, url);

@@ -17,6 +17,7 @@ import { cardInfo, currentPresetName, findChar, extStatus, importCardWorld, inst
 import { refreshEnv } from './env';
 import { activeConnection, apiConnected, currentModel, modelLabel, modelsApply, sameModel, type ModelChoice } from '../model';
 import { openDrawer } from '../../shell/drawers';
+import { mark } from '../../st/perf';
 import { bookOwners, globalRegex, globalWorlds, inTurn, modelFor, moveTo, owed, ownBooks, liveValue, overriddenKeys, profileOf, recordBaseline, wear } from './setup';
 
 export interface PluginNeed { id: string; name: string; status: 'disabled' | 'missing' }
@@ -144,6 +145,7 @@ export async function applyPlan(plan: ApplyPlan, opts: { deferModel?: boolean; o
   if (opts.deferModel) {
     // 不等它：让酒馆先把聊天显示出来。排在队里：这期间玩家切了卡或在角色档案里改了，先做那些
     void inTurn(async () => {
+      mark('后台换模型开始');
       let more: string[] = [];
       try {
         // 排到的时候再定换成哪个：玩家可能刚在角色档案里换了预设或模型
@@ -255,6 +257,7 @@ async function applyForCard(char: Any, openStatus: () => void): Promise<void> {
   const w = cardInfo(char).world;
   if (settings().autoImportWorld && w.embedded && (w.state === 'missing' || w.state === 'unbound')) {
     chatLoaded();
+    mark('换配套：导入卡里的世界书');
     if ((await importCardWorld(char.avatar, { quiet: true })) === 'imported') imported.push(t('从卡里导入并绑定了世界书「{name}」', { name: w.importName }));
   }
   if (String(currentCharacter()?.avatar ?? '') !== char.avatar) return;
@@ -269,11 +272,13 @@ async function applyForCard(char: Any, openStatus: () => void): Promise<void> {
   const both = () => { if (first && later) tell([...first, ...later]); };
   applyingPreset.value = plan.preset ?? null;
   chatLoaded();
+  mark(`换配套开始${plan.preset ? `（要换预设「${plan.preset}」）` : ''}`);
   try {
-    first = [...imported, ...(await applyPlan(plan, { deferModel: true, onModel: (more) => { later = more; both(); } }))];
+    first = [...imported, ...(await applyPlan(plan, { deferModel: true, onModel: (more) => { later = more; both(); mark(`后台换模型做完${more.length ? '：' + more.join('；') : '（不用换）'}`); } }))];
   } finally {
     applyingPreset.value = null;
   }
+  mark(`换配套做完${first.length ? '：' + first.join('；') : '（没有要换的）'}`);
   both();
   const disabled = plan.plugins.filter((p) => p.status === 'disabled');
   const missing = plan.plugins.filter((p) => p.status === 'missing');

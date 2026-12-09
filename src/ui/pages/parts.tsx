@@ -459,3 +459,15 @@ export function DiffList({ title, entries }: { title: string; entries: { comment
     </details>
   );
 }
+
+/** 搜索时怎么比：不分大小写，前后的空格不算。没填就都算符合。 */
+export const matchText = (q: string, ...texts: string[]): boolean => {
+  const k = q.trim().toLowerCase();
+  return !k || texts.some((s) => s.toLowerCase().includes(k));
+};
+
+/** 列表上面的搜索框。8 项以内一眼看得完，不显示（和选择菜单一样）。 */
+export function ListSearch({ q, setQ, count, placeholder }: { q: string; setQ: (v: string) => void; count: number; placeholder: string }) {
+  if (count <= 8) return null;
+  return <input class="text_pole rbt-input rbt-list-search" type="search" placeholder={placeholder} aria-label={placeholder} value={q} onInput={(e) => setQ((e.currentTarget as HTMLInputElement).value)} />;
+}

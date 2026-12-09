@@ -12,7 +12,7 @@ import { extButtonHandlers, extDrawers, openDrawer } from '../../shell/drawers';
 import { envReport, refreshEnv, type EnvItem, type EnvSubItem } from '../../tools/env/env';
 import { Chip, CheckMark, Toggle } from '../common';
 import { sourceFor } from '../../tools/sources';
-import { NotesSection, OK, Section, useOrganize } from './parts';
+import { ListSearch, matchText, NotesSection, OK, Section, useOrganize } from './parts';
 import { checkPluginUpdates, deletePlugin, pluginStates, updatePlugins } from '../../tools/update';
 import { Popup, type Opt } from './setupParts';
 import { MoreMenu } from '../Menu';
@@ -356,6 +356,8 @@ export function PluginList() {
   const [want, setWant] = useState<Record<string, boolean>>({});
   const [notesFor, setNotesFor] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState('');
+  const shown = list.filter((e) => matchText(q, e.name, sourceFor('plugin', e.id).author));
   const changed = list.filter((e) => e.id in want && want[e.id] !== e.enabled);
   // 打开插件页时查一遍哪些插件有新版本
   useEffect(() => { checkPluginUpdates(list.map((e) => e.id)); }, []);
@@ -381,7 +383,9 @@ export function PluginList() {
           <button type="button" class="rbt-btn rbt-btn-small" onClick={() => { void updatePlugins(fresh); }}>{t('全部更新')}</button>
         </div>
       )}
-      {list.map((e) => {
+      <ListSearch q={q} setQ={setQ} count={list.length} placeholder={t('搜索插件')} />
+      {list.length > 0 && !shown.length && <small class="rbt-muted">{t('没有符合的{label}。', { label: t('插件') })}</small>}
+      {shown.map((e) => {
         const on = e.id in want ? want[e.id] : e.enabled;
         const st = states[e.id];
         const openSettings = e.enabled ? pluginSettings(e.name, e.id) : null;
