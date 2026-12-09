@@ -6,17 +6,18 @@
  * 2. 没设专用的项只做确定该做的事：
  *    - 预设专用模型（预设文件里存的，见 setup.ts modelFor）；
  *    - 别的卡绑定的世界书被开成了全局 → 关掉。
- * 换之前记下原值（baseline），离卡时换回去。插件（酒馆不能在运行中开关）提示一键启用并刷新。
+ * 换之前记下原值（baseline），离卡（回首页、进群聊）时换回去；直接换到别的卡时，换回全局和换上那张卡的合在一起只换一次。
+ * 插件（酒馆不能在运行中开关）提示一键启用并刷新。
  */
 import { t } from '../../i18n/i18n';
 import { signal } from '@preact/signals';
 import { presetScriptLine } from '../scripts/notice';
 import { ctx, currentCharacter, loaded, settings, toast, type Any } from '../../st/st';
-import { cardInfo, currentPresetName, extStatus, importCardWorld, installedExtensions, presetApi, presetNames, requiredExtensions } from '../cards/cards';
+import { cardInfo, findChar, extStatus, importCardWorld, installedExtensions, presetApi, presetNames, requiredExtensions } from '../cards/cards';
 import { refreshEnv } from './env';
-import { currentModel, modelLabel, modelsApply, sameModel, type ModelChoice } from '../model';
-import { applyLive, bookOwners, globalRegex, globalWorlds, leaveCard, modelFor, ownBooks, liveValue, overriddenKeys, profileOf, recordBaseline, settleBaseline } from './setup';
-import { unnamedRegex } from '../../core/setup';
+import { activeConnection, apiConnected, currentModel, modelLabel, modelsApply, sameModel, type ModelChoice } from '../model';
+import { openDrawer } from '../../shell/drawers';
+import { bookOwners, globalRegex, globalWorlds, modelFor, moveTo, owed, ownBooks, liveValue, overriddenKeys, profileOf, recordBaseline, wear } from './setup';
 
 export interface PluginNeed { id: string; name: string; status: 'disabled' | 'missing' }
 
@@ -48,7 +49,10 @@ export function planFor(char: Any): ApplyPlan {
   const avatar: string = char.avatar;
   const profile = profileOf(avatar);
   const api = presetApi();
-  const cur = currentPresetName();
+  // 上一张卡换上的还没换回时，按换回全局之后的样子算
+  const back = owed(avatar);
+  const base = (key: string) => (key in back ? back[key] : liveValue(key));
+  const cur = String(base('preset') ?? '');
 
   const plan: ApplyPlan = { avatar, cardName: char.name, worldsOn: [], worldsOff: [], regexOn: [], regexOff: [], plugins: [] };
 
@@ -63,7 +67,7 @@ export function planFor(char: Any): ApplyPlan {
   if (wantModel && modelsApply()) plan.model = wantModel;
 
   // --- global lorebooks: 本卡专用的照它；其余只关掉别的卡的书
-  const now = globalWorlds();
+  const now = [...new Set([...globalWorlds(), ...Object.keys(back).filter((k) => k.startsWith('w:')).map((k) => k.slice(2))])].filter((w) => base(`w:${w}`));
   const existing = new Set<string>(loaded.worldInfo?.world_names ?? []);
   const set = profile?.worlds ?? {};
   for (const [w, on] of Object.entries(set)) {
@@ -79,9 +83,9 @@ export function planFor(char: Any): ApplyPlan {
     const id = String(r.id);
     const want: boolean | undefined = profile?.regex?.[id];
     if (want === undefined) continue;
-    const on = !r.disabled;
-    if (want && !on) plan.regexOn.push({ id, name: unnamedRegex(r.scriptName) });
-    if (!want && on) plan.regexOff.push({ id, name: unnamedRegex(r.scriptName) });
+    const on = !!base(`r:${id}`);
+    if (want && !on) plan.regexOn.push({ id, name: r.scriptName || t('(未命名正则)') });
+    if (!want && on) plan.regexOff.push({ id, name: r.scriptName || t('(未命名正则)') });
   }
 
   // --- plugins (reported; enabling needs a page reload)
@@ -92,10 +96,6 @@ export function planFor(char: Any): ApplyPlan {
     if (st.status === 'missing') plan.plugins.push({ id: '', name: r.req.name, status: 'missing' });
   }
   return plan;
-}
-
-export function planHasChanges(p: ApplyPlan): boolean {
-  return !!p.preset || (!!p.model && !sameModel(p.model, currentModel())) || p.worldsOn.length > 0 || p.worldsOff.length > 0 || p.regexOn.length > 0 || p.regexOff.length > 0;
 }
 
 /** 计划里要换的项（setup.ts 的键）。 */
@@ -116,7 +116,8 @@ let modelJob: Promise<void> = Promise.resolve();
 /**
  * 换上这张卡的设置。`deferModel` 时先把预设、世界书、正则换好就返回（换卡时酒馆在等这一步才显示聊天），
  * 模型放到后面再换：换模型要连 API、等模型列表，手机上要一两秒，而显示聊天用不到它。
- * 给本卡专用的项和这张卡换上的模型（卡专用或预设专用）记原值，离卡换回；别的卡的书、正则归属这些规则改的不记，改了就留着。
+ * 给本卡专用的项和这张卡换上的模型（卡专用或预设专用）记原值，以后换回；别的卡的书、正则归属这些规则改的不记，改了就留着。
+ * 没什么要换的也要走一遍：本卡专用的项要记下原值（这时在全局工具箱里改全局，这张卡才能接着用自己的），上一张卡没换回的也在这里换回。
  */
 export async function applyPlan(plan: ApplyPlan, opts: { deferModel?: boolean; onModel?: (changes: string[]) => void } = {}): Promise<string[]> {
   const changes: string[] = [];
@@ -125,20 +126,19 @@ export async function applyPlan(plan: ApplyPlan, opts: { deferModel?: boolean; o
   const profile = profileOf(plan.avatar);
   const own = overriddenKeys(profile).filter((k) => !(k === 'preset' && profile?.preset?.api !== presetApi()));
   const first = targetsOf(plan, !opts.deferModel);
+  const wasOnline = apiConnected();
   // 本卡专用的项都记原值，包括进卡时本来就一样的（这时在全局工具箱里改全局，这张卡才能接着用自己的）。
   // 模型只要这张卡要换（卡专用或预设专用的）也记：换预设时酒馆会顺带换模型，离卡要换回全局模型
   const mine = plan.model && !own.includes('model') ? [...own, 'model'] : own;
-  recordBaseline(plan.avatar, Object.fromEntries(mine.map((k) => [k, k in first ? first[k] : liveValue(k)])));
   // 这张卡要换模型（本卡专用或预设推荐的，模型可能稍后才换）：换预设顺带换掉模型是预料之中，不弹「模型变了」
-  const doneList = await applyLive(first, { inChatLoad: true, quiet: !!plan.model });
-  settleBaseline(plan.avatar, mine, doneList);
-  const done = new Set(doneList);
-  if (done.has('preset')) {
+  // 换成功的项里也有换回全局的（上一张卡的），那些不报
+  const done = new Set(await moveTo(plan.avatar, first, mine, { inChatLoad: true, quiet: !!plan.model }));
+  if (plan.preset && done.has('preset')) {
     changes.push(t('预设换成「{name}」', { name: plan.preset! }));
     const sl = presetScriptLine(plan.preset!);
     if (sl) changes.push(sl);
   }
-  if (done.has('model')) changes.push(t('模型换成 {model}', { model: modelLabel(plan.model!) }));
+  if ('model' in first && done.has('model')) changes.push(t('模型换成 {model}', { model: modelLabel(plan.model!) }));
   for (const w of plan.worldsOff) if (done.has(`w:${w}`)) changes.push(t('关掉全局世界书「{name}」', { name: w }));
   for (const w of plan.worldsOn) if (done.has(`w:${w}`)) changes.push(t('打开全局世界书「{name}」', { name: w }));
   for (const r of plan.regexOff) if (done.has(`r:${r.id}`)) changes.push(t('关掉全局正则「{name}」', { name: r.name }));
@@ -151,12 +151,14 @@ export async function applyPlan(plan: ApplyPlan, opts: { deferModel?: boolean; o
       try {
         const m = plan.model;
         if (m && !moved() && !sameModel(m, currentModel())) {
-          recordBaseline(plan.avatar, { model: m });
-          const ok = (await applyLive({ model: m })).length > 0;
-          settleBaseline(plan.avatar, ['model'], ok ? ['model'] : []);
-          more = ok ? [t('模型换成 {model}', { model: modelLabel(m) })] : [t('没能换成模型 {model}（这个 API 可能还没填密钥）', { model: modelLabel(m) })];
+          const ok = (await wear(plan.avatar, { model: m })).length > 0;
+          more = ok ? [t('模型换成 {model}', { model: modelLabel(m) })] : [t('没能换成模型 {model}', { model: modelLabel(m) })];
         } else if (!moved() && (m || own.includes('model'))) recordBaseline(plan.avatar, { model: currentModel() });
       } catch (e) { console.error('[RedBird] model switch failed', e); }
+      // 进卡前 API 连着，换了预设（酒馆换完会等连接，最多 10 秒）、模型不用再换，结果没连上：报出来。原因不知道，不写
+      if (done.has('preset') && !more.length && !moved() && wasOnline && !apiConnected()) {
+        toast('warning', t('没连上 {api}。点这里打开「API 设置」。', { api: activeConnection().api }), t('换卡'), { onclick: () => openDrawer('api'), timeOut: 9000 });
+      }
       if (more.length && !moved()) refreshEnv();
       opts.onModel?.(more);
     })();
@@ -185,26 +187,70 @@ export function afterSwitches(job: () => Promise<void>): Promise<void> {
   return j;
 }
 
-/** Called on chat change: leave the previous card (put back what we changed), then switch to this one. */
+/** Called on chat change. 进卡：换上这张卡的（上一张卡换上的一起换回）。回首页、进群聊：换回全局。 */
 export function autoApplyOnSwitch(openStatus: () => void): Promise<void> {
   const c = ctx();
   const char = c.groupId ? null : c.characters?.[Number(c.characterId)];
   const avatar: string | null = char?.avatar ?? null;
-  if (avatar && avatar === lastAvatar) return Promise.resolve();
+  if (avatar && avatar === lastAvatar) { chatLoaded(); return Promise.resolve(); }
   lastAvatar = avatar;
   const my = ++switchSeq;
+  // 现在就设，不等排到自己：顶栏的进度条从点下去一直走到换完，中间不断（见 Shell.tsx 的 progress）
+  applyingCard.value = char?.name ?? null;
   const job = queue.then(async () => {
     await modelJob;
-    // 刷新页面后回到同一张卡：原值还记着，不用换回去
-    const b = settings().baseline;
-    if (b && b.avatar !== avatar) await leaveCard({ inChatLoad: true });
-    if (!char || my !== switchSeq) return;
-    applyingCard.value = char.name;
+    if (!char) {
+      if (settings().baseline) await moveTo(null, {}, [], { inChatLoad: true });
+      return;
+    }
+    if (my !== switchSeq) return;
+    await applyForCard(char, openStatus);
     // 先结束的那次不能把后来那张卡的进度条清掉
-    try { await applyForCard(char, openStatus); } finally { if (my === switchSeq) applyingCard.value = null; }
-  });
+  }).finally(() => { if (my === switchSeq) { applyingCard.value = null; chatLoaded(); } });
   queue = job.catch(() => {});
   return job;
+}
+
+/** 玩家正在等的事：打开一张卡或一个群聊。loaded = 酒馆已经读完聊天（之后是换预设、酒馆和插件各自准备）。 */
+export interface Waiting { id: number; name: string; avatar?: string; loaded: boolean }
+export const waiting = signal<Waiting | null>(null);
+/**
+ * 顶栏「正在打开」的那行小字从「正在读取聊天」往下走。和「正在换成预设」同一拍设（applyForCard），
+ * 不在刚收到酒馆的事件时设：中间隔十几毫秒，会先闪一下「酒馆和插件正在准备聊天」。
+ */
+function chatLoaded(): void {
+  const w = waiting.value;
+  if (w && !w.loaded) waiting.value = { ...w, loaded: true };
+}
+/** 后开始的那次接手界面上的提示：先结束的只清自己的（看 id） */
+let waitSeq = 0;
+
+/** 等浏览器把刚改的界面画出来（页面在后台时不出帧，最多等 150 毫秒）。 */
+const afterPaint = () => new Promise<void>((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 150); });
+
+/**
+ * 打开一张卡或一个群聊（job）。点了以后酒馆要忙几秒、页面不动，所以先把「正在打开谁」画出来，再让酒馆开始。
+ * 画在哪见 Shell.tsx 的 OpeningWho。
+ */
+export async function opening<T>(who: { name: string; char?: Any }, job: () => Promise<T>): Promise<T> {
+  const id = ++waitSeq;
+  waiting.value = { id, name: who.name, avatar: who.char?.avatar, loaded: false };
+  await afterPaint();
+  try { return await job(); } finally { if (waiting.value?.id === id) waiting.value = null; }
+}
+
+/**
+ * 打开一张卡（显示「正在打开」）。卡在酒馆列表里的位置等酒馆真要开的时候才找：先画提示的那一下列表可能刷新，位置会变。
+ * 找不到这张卡返回 false。
+ */
+export async function openCard(avatar: string, name?: string): Promise<boolean> {
+  const char = findChar(avatar)?.char;
+  if (!char) return false;
+  return opening({ name: name ?? String(char.name), char }, async () => {
+    const at = findChar(avatar);
+    if (at) await ctx().selectCharacterById(at.chid);
+    return !!at;
+  });
 }
 
 async function applyForCard(char: Any, openStatus: () => void): Promise<void> {
@@ -212,38 +258,27 @@ async function applyForCard(char: Any, openStatus: () => void): Promise<void> {
   const imported: string[] = [];
   const w = cardInfo(char).world;
   if (settings().autoImportWorld && w.embedded && (w.state === 'missing' || w.state === 'unbound')) {
+    chatLoaded();
     if ((await importCardWorld(char.avatar, { quiet: true })) === 'imported') imported.push(t('从卡里导入并绑定了世界书「{name}」', { name: w.importName }));
   }
   if (String(currentCharacter()?.avatar ?? '') !== char.avatar) return;
   const plan = planFor(char);
-  // 没什么要换的：本卡专用的项也要记下原值（这时在全局工具箱里改全局，这张卡才能接着用自己的）
-  if (!planHasChanges(plan)) {
-    const p = profileOf(char.avatar);
-    const keys = overriddenKeys(p).filter((k) => !(k === 'preset' && p?.preset?.api !== presetApi()));
-    // 用的是预设专用模型（本来就是它）：也记，这时在全局工具箱里换全局模型要等离卡再换
-    if (plan.model && !keys.includes('model')) keys.push('model');
-    recordBaseline(char.avatar, Object.fromEntries(keys.map((k) => [k, liveValue(k)])));
+  const tell = (changes: string[]) => {
+    if (String(currentCharacter()?.avatar ?? '') !== char.avatar) return;
+    if (changes.length) toast('success', t('进「{name}」时换了：{changes}。点这里查看。', { name: char.name, changes: changes.join(t('；')) }), t('换卡'), { onclick: openStatus, timeOut: 9000 });
+  };
+  // 模型在聊天显示出来之后再换，两步都完成后一起提示（谁先完成都行）
+  let first: string[] | null = null;
+  let later: string[] | null = null;
+  const both = () => { if (first && later) tell([...first, ...later]); };
+  applyingPreset.value = plan.preset ?? null;
+  chatLoaded();
+  try {
+    first = [...imported, ...(await applyPlan(plan, { deferModel: true, onModel: (more) => { later = more; both(); } }))];
+  } finally {
+    applyingPreset.value = null;
   }
-  if (planHasChanges(plan) || imported.length) {
-    const tell = (changes: string[]) => {
-      if (String(currentCharacter()?.avatar ?? '') !== char.avatar) return;
-      if (changes.length) toast('success', t('进「{name}」时换了：{changes}。点这里查看。', { name: char.name, changes: changes.join(t('；')) }), t('换卡'), { onclick: openStatus, timeOut: 9000 });
-    };
-    if (!planHasChanges(plan)) tell(imported);
-    else {
-      // 模型在聊天显示出来之后再换，两步都完成后一起提示（谁先完成都行）
-      let first: string[] | null = null;
-      let later: string[] | null = null;
-      const both = () => { if (first && later) tell([...first, ...later]); };
-      applyingPreset.value = plan.preset ?? null;
-      try {
-        first = [...imported, ...(await applyPlan(plan, { deferModel: true, onModel: (more) => { later = more; both(); } }))];
-      } finally {
-        applyingPreset.value = null;
-      }
-      both();
-    }
-  }
+  both();
   const disabled = plan.plugins.filter((p) => p.status === 'disabled');
   const missing = plan.plugins.filter((p) => p.status === 'missing');
   if (disabled.length || missing.length) {

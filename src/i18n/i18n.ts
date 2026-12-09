@@ -68,6 +68,18 @@ export function t(zh: string, vars?: Record<string, string | number>): string {
     .replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 }
 
+/**
+ * 要存起来、以后再显示的名字（比如每轮提示词里各段是谁的）。
+ * 玩家自己起的名字（预设条目名、世界书条目名）存字符串，原样显示；
+ * 界面上的词存中文原句和值，显示时再 t()：换了语言，旧记录也跟着换。
+ */
+export type Label = string | { zh: string; vars?: Record<string, string | number> };
+/** 界面上的词，存起来以后再翻译（用法同 t）。 */
+export const L = (zh: string, vars?: Record<string, string | number>): Label => (vars ? { zh, vars } : { zh });
+export const labelText = (l: Label): string => (typeof l === 'string' ? l : t(l.zh, l.vars));
+/** 比较两个名字是不是同一个（不受语言影响）。 */
+export const labelId = (l: Label): string => (typeof l === 'string' ? l : `${l.zh}${l.vars ? JSON.stringify(l.vars) : ''}`);
+
 /** 一串名字加上引号连起来：「甲」、「乙」／ “A”, “B”。 */
 export function quoteNames(names: string[]): string {
   return names.map((name) => t('「{name}」', { name })).join(t('、'));

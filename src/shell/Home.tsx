@@ -8,6 +8,7 @@ import { matchSearch } from '../core/text';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { openImport } from '../ui/ImportDialog';
 import { Menu } from '../ui/Menu';
+import { useBatch } from '../ui/common';
 import { ctx } from '../st/st';
 import { compact } from './Shell';
 import { Popup } from '../ui/pages/setupParts';
@@ -336,21 +337,33 @@ export function IconPicker({ icon, label, title, name, value, options, onChange,
   );
 }
 
+/** 这张卡在不在这个筛选里 */
+function inFilter(f: Filter, it: CharItem): boolean {
+  if (f === 'fav') return it.fav;
+  if (f === 'group') return it.kind === 'group';
+  if (f === 'problem') return it.problems.length > 0;
+  if (f.startsWith('tag:')) return it.tags.some((x) => x.id === f.slice(4));
+  return true;
+}
+
 // 进卡再退回首页时，回到原来的筛选和滚动位置。只记在内存里：刷新页面后从头开始
 let keptFilter: Filter = 'all';
 let keptScroll = 0;
+/** 卡片一次画多少张，快滑到底再加这么多（见 useBatch）。回首页时按上次画到的数量画，才能回到原来的位置 */
+const HOME_STEP = 60;
+let keptCount = HOME_STEP;
 
 export function HomeGallery() {
   void charsTick.value;
   const [q, setQ] = useState('');
   const [chosenFilter, setFilterState] = useState<Filter>(keptFilter);
-  const setFilter = (v: Filter) => { keptFilter = v; setFilterState(v); };
+  const setFilter = (v: Filter) => { keptFilter = v; setFilterState(v); setN(HOME_STEP); };
   const mainRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => { if (mainRef.current) mainRef.current.scrollTop = keptScroll; }, []);
   const [sort, setSortState] = useState<CharSort>(() => {
     try { return (localStorage.getItem(SORT_KEY) as CharSort) || 'recent'; } catch { return 'recent'; }
   });
-  const setSort = (v: CharSort) => { setSortState(v); try { localStorage.setItem(SORT_KEY, v); } catch { /* ignore */ } };
+  const setSort = (v: CharSort) => { setSortState(v); setN(HOME_STEP); try { localStorage.setItem(SORT_KEY, v); } catch { /* ignore */ } };
   const [view, setViewState] = useState<HomeView>(() => {
     try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'; } catch { return 'grid'; }
   });
@@ -361,17 +374,13 @@ export function HomeGallery() {
   const chars = ctx().characters;
   const all = useMemo(() => listCharacters(), [charsTick.value, chars, chars?.length, ctx().groups?.length]);
   const tags = useMemo(() => allTags(all), [all]);
-  // 记住的标签已经没有卡用了（删了标签或卡），就当成「全部」
-  const filter: Filter = chosenFilter.startsWith('tag:') && !tags.some((x) => 'tag:' + x.tag.id === chosenFilter) ? 'all' : chosenFilter;
+  // 记住的筛选已经没有卡了（问题修好了、取消了置顶、删了标签）：菜单里也没有这一项了，当成「全部」
+  const filter: Filter = all.some((it) => inFilter(chosenFilter, it)) ? chosenFilter : 'all';
   const query = q.trim().toLowerCase();
-  const shown = sortCharacters(all.filter((it) => {
-    if (filter === 'fav' && !it.fav) return false;
-    if (filter === 'group' && it.kind !== 'group') return false;
-    if (filter === 'problem' && !it.problems.length) return false;
-    if (filter.startsWith('tag:') && !it.tags.some((t) => t.id === filter.slice(4))) return false;
-    if (!matchSearch(q, it.name, it.note, ...it.tags.map((t) => t.name))) return false;
-    return true;
-  }), sort);
+  const shown = sortCharacters(all.filter((it) => inFilter(filter, it) && matchSearch(q, it.name, it.note, ...it.tags.map((t) => t.name))), sort);
+  // 换了搜索词、筛选或排序：从头画起
+  const [n, setN, more] = useBatch(mainRef, shown.length, HOME_STEP, keptCount);
+  keptCount = n;
   const nFav = all.filter((x) => x.fav).length;
   const nProblem = all.filter((x) => x.problems.length).length;
   const nGroup = all.filter((x) => x.kind === 'group').length;
@@ -416,7 +425,7 @@ export function HomeGallery() {
         <div class="rbt-home-searchrow">
           <label class="rbt-search rbt-home-search">
             <i class="fa-solid fa-magnifying-glass" />
-            <input type="search" placeholder={t('搜索角色、备注、标签')} value={q} onInput={(e) => setQ((e.currentTarget as HTMLInputElement).value)} />
+            <input type="search" placeholder={t('搜索角色、备注、标签')} value={q} onInput={(e) => { setQ((e.currentTarget as HTMLInputElement).value); setN(HOME_STEP); }} />
           </label>
           {/* 大图 / 列表：两个图标，亮的是现在的 */}
           <div class="rbt-home-view" role="group" aria-label={t('显示方式')}>
@@ -436,8 +445,9 @@ export function HomeGallery() {
         <div class="rbt-home-note">{t('这些卡缺插件或世界书文件，打开卡也补不上。点进去，在「聊天工具箱 › 角色档案」里看缺什么。')}</div>
       )}
       <div class={'rbt-home-grid' + (view === 'list' ? ' list' : '')}>
-        {shown.map((it) => <Card key={it.key} it={it} list={view === 'list'} managing={managing} selected={picked.has(it.key)} onSelect={toggle} />)}
+        {shown.slice(0, n).map((it) => <Card key={it.key} it={it} list={view === 'list'} managing={managing} selected={picked.has(it.key)} onSelect={toggle} />)}
       </div>
+      {more}
       {!shown.length && (query || filter !== 'all'
         ? <div class="rbt-home-empty">{t('没有符合的角色。')}</div>
         // 不写按钮在哪（手机和电脑位置不一样），直接把按钮放在这里

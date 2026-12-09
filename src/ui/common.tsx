@@ -1,5 +1,5 @@
-import type { ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import type { ComponentChildren, RefObject } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { CATEGORY_META, CATEGORY_ORDER, type Category } from '../core/attribute';
 import { ctx } from '../st/st';
 import { t } from '../i18n/i18n';
@@ -8,11 +8,13 @@ import { t } from '../i18n/i18n';
 export function useTokenCount(text: string): number | null {
   const [n, setN] = useState<number | null>(null);
   useEffect(() => {
+    if (!text) return;
     let live = true;
     const t = setTimeout(() => { void Promise.resolve(ctx().getTokenCountAsync?.(text)).then((v) => { if (live && typeof v === 'number') setN(v); }).catch(() => {}); }, 500);
     return () => { live = false; clearTimeout(t); };
   }, [text]);
-  return n;
+  // 打字时先显示上一次的数，停下来再更新；空的不用数
+  return text ? n : 0;
 }
 
 export function Chip(props: { color?: string; title?: string; children: ComponentChildren; class?: string }) {
@@ -69,6 +71,24 @@ export function Legend({ totals, total }: { totals: Record<Category, number>; to
       ))}
     </div>
   );
+}
+
+/**
+ * 长列表分批画：先画 start 个，列表末尾的标记离屏幕不到 800px 时再加 step 个。
+ * 卡很多时一次画完很慢（1000 多张卡，手机上每点一下要等一两秒）。
+ * scroller 是滚动的那个框。返回 [画多少个, 改成画多少个, 放在列表末尾的标记]。
+ */
+export function useBatch(scroller: RefObject<HTMLElement>, total: number, step: number, start = step): [number, (n: number) => void, ComponentChildren] {
+  const [n, setN] = useState(start);
+  const end = useRef<HTMLDivElement>(null);
+  // 每加一批重新看一次：加完标记还在屏幕附近（屏幕很高、一批填不满）就接着加
+  useEffect(() => {
+    if (!end.current) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) setN((v) => v + step); }, { root: scroller.current, rootMargin: '800px 0px' });
+    io.observe(end.current);
+    return () => io.disconnect();
+  }, [n, total]);
+  return [n, setN, n < total ? <div ref={end} class="rbt-batch-end" aria-hidden="true" /> : null];
 }
 
 export function Empty({ children }: { children: ComponentChildren }) {

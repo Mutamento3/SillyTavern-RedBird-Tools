@@ -72,7 +72,7 @@ export async function pickAvatar(): Promise<PickedAvatar | null> {
   const type = popup?.POPUP_TYPE?.CROP;
   if (!Popup || type === undefined) return { file: ok, url };
   const dataUrl = await new Promise<string>((resolve) => { const r = new FileReader(); r.onload = () => resolve(String(r.result)); r.readAsDataURL(ok); });
-  const dlg = new Popup('框出头像要显示的部分', type, '', { cropImage: dataUrl });
+  const dlg = new Popup(t('框出头像要显示的部分'), type, '', { cropImage: dataUrl });
   if (!(await dlg.show())) { URL.revokeObjectURL(url); return null; }
   return { file: ok, crop: dlg.cropData, url };
 }
@@ -83,7 +83,7 @@ async function upload(id: string, file: Blob, crop?: unknown): Promise<void> {
   form.append('overwrite_name', id);
   const url = `/api/avatars/upload${crop ? `?crop=${encodeURIComponent(JSON.stringify(crop))}` : ''}`;
   const r = await fetch(url, { method: 'POST', headers: ctx().getRequestHeaders({ omitContentType: true }), cache: 'no-cache', body: form });
-  if (!r.ok) throw new Error(`错误 ${r.status}`);
+  if (!r.ok) throw new Error(t('错误 {status}', { status: r.status }));
   stamp[id] = Date.now();
   // 和酒馆一样把浏览器缓存里的旧图换掉：酒馆自己的地方（聊天、人设面板）用的是不带时间的地址
   await Promise.all([`User Avatars/${encodeURIComponent(id)}`, ctx().getThumbnailUrl?.('persona', id)].filter(Boolean).map((u) => fetch(u, { cache: 'reload' }).catch(() => null)));
@@ -91,7 +91,7 @@ async function upload(id: string, file: Blob, crop?: unknown): Promise<void> {
 
 const imageOf = async (url: string): Promise<Blob> => {
   const r = await fetch(url, { cache: 'no-cache' });
-  if (!r.ok) throw new Error(`错误 ${r.status}`);
+  if (!r.ok) throw new Error(t('错误 {status}', { status: r.status }));
   return r.blob();
 };
 

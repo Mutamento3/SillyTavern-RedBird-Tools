@@ -127,13 +127,16 @@ export function installVarsWatch(): void {
   const c = ctx();
   const es = c.eventSource;
   const et = c.eventTypes;
-  const bump = () => { varsTick.value++; };
+  // 一条回复会连着发好几个事件（收到、写完、重画、MVU 的几个）：停 0.1 秒没有新的才刷新一次，变量页每次要把所有楼层重算一遍。
+  // 也等 MVU 那一步做完（它发完事件才写好）
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const bump = () => { clearTimeout(timer); timer = setTimeout(() => { varsTick.value++; }, 100); };
   // MVU 在 MESSAGE_RECEIVED 之后才写变量，写完发 mag_before_message_update，再重画这一楼（CHARACTER_MESSAGE_RENDERED）。
   // 实测（雾生村卡）：只听 mag_variable_update_ended 的话，变量页停在写入之前的值
   for (const ev of [et.MESSAGE_RECEIVED, et.MESSAGE_UPDATED, et.MESSAGE_SWIPED, et.MESSAGE_DELETED, et.CHAT_CHANGED, et.MESSAGE_EDITED, et.GENERATION_ENDED, et.CHARACTER_MESSAGE_RENDERED]) {
     if (ev) es.on(ev, bump);
   }
   es.on(et.CHAT_CHANGED, () => { sourceCache = null; });
-  // MVU 自己的事件：写完变量、新聊天初始化变量（名字是 MVU 原样的拼法）。等它这一步做完再刷新
-  for (const ev of ['mag_variable_update_ended', 'mag_variable_updated', 'mag_before_message_update', 'mag_variable_initiailized']) es.on(ev, () => setTimeout(bump, 0));
+  // MVU 自己的事件：写完变量、新聊天初始化变量（名字是 MVU 原样的拼法）
+  for (const ev of ['mag_variable_update_ended', 'mag_variable_updated', 'mag_before_message_update', 'mag_variable_initiailized']) es.on(ev, bump);
 }

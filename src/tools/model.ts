@@ -49,6 +49,12 @@ function modelName(s: Any): string {
   return '';
 }
 
+/** API 现在连着吗（酒馆的 online_status）。 */
+export function apiConnected(): boolean {
+  const st = String(ctx().onlineStatus ?? '');
+  return !!st && st !== 'no_connection';
+}
+
 /** Chat Completion is the only API where this applies. */
 export function modelsApply(): boolean {
   return ctx().mainApi === 'openai' && !!oai();

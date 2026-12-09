@@ -6,6 +6,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { normalizeUrl, splitLinks } from '../../core/cards';
 import { APP_NAME, canSwitchChat, ctx, currentCharacter, toast } from '../../st/st';
+import { openCard } from '../../tools/env/autoapply';
 import { ensureDescriptor } from '../../st/personas';
 import { openFloatMenu } from '../floatMenu';
 import {
@@ -17,6 +18,7 @@ import {
   updateRecord,
   type CardInfo,
   type ExtStatus,
+  findChar,
 } from '../../tools/cards/cards';
 import { Chip } from '../common';
 import { SourceLine } from '../SourceEditor';
@@ -161,13 +163,11 @@ export function inputValue(e: Event): string {
  */
 export async function withCardOpen(info: CardInfo, then: () => void): Promise<void> {
   if (!info.isCurrent) {
-    const c = ctx();
-    const idx = (c.characters ?? []).findIndex((x: { avatar?: string }) => x.avatar === info.avatar);
-    if (idx < 0 || !canSwitchChat()) return;
+    if (!findChar(info.avatar) || !canSwitchChat()) return;
     closeSheet();
-    await c.selectCharacterById(idx);
+    await openCard(info.avatar, info.name);
     // 酒馆没换到这张卡：不打开面板，不然改的是正在聊的那张
-    if (String(ctx().characterId) !== String(idx)) return;
+    if (currentCharacter()?.avatar !== info.avatar) return;
     // 换卡时会关掉开着的面板，等它关完再打开
     await new Promise((r) => setTimeout(r, 400));
   }
@@ -221,14 +221,14 @@ export function SourceSection({ info, bare }: { info: CardInfo; bare?: boolean }
   const editOk = !!normalizeUrl(editUrl);
   const saveEdit = () => {
     if (editIdx === null || !editOk) return;
-    updateRecord(info.avatar, info.name, { links: links.map((l, j) => (j === editIdx ? { label: editLabel.trim() || '链接', url: normalizeUrl(editUrl) } : l)) });
+    updateRecord(info.avatar, info.name, { links: links.map((l, j) => (j === editIdx ? { label: editLabel.trim() || t('链接'), url: normalizeUrl(editUrl) } : l)) });
     setEditIdx(null);
   };
   const urlOk = !!normalizeUrl(url);
 
   const addLink = () => {
     if (!urlOk) return;
-    updateRecord(info.avatar, info.name, { links: [...links, { label: label.trim() || '链接', url: normalizeUrl(url) }] });
+    updateRecord(info.avatar, info.name, { links: [...links, { label: label.trim() || t('链接'), url: normalizeUrl(url) }] });
     setLabel('');
     setUrl('');
     setAdding(false);

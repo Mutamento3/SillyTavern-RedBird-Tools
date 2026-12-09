@@ -254,7 +254,7 @@ export async function runImport(items: ImportItem[], hooks: {
   const toCardWorlds: string[] = [];
   let toCardPreset = '';
   let toCardTheme = '';
-  const linksOf = (it: ImportItem) => { const u = hooks.normalizeUrl(it.url); return u ? [{ label: it.linkLabel.trim() || '链接', url: u }] : []; };
+  const linksOf = (it: ImportItem) => { const u = hooks.normalizeUrl(it.url); return u ? [{ label: it.linkLabel.trim() || t('链接'), url: u }] : []; };
   const hasExtra = (it: ImportItem) => !!(it.author.trim() || linksOf(it).length || it.notes.trim());
 
   for (const it of items.filter((i) => i.kind === 'world')) {

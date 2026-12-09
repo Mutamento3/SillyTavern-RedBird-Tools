@@ -6,6 +6,7 @@
 import { signal } from '@preact/signals';
 import { t } from '../i18n/i18n';
 import { canSwitchChat, confirmText, ctx, currentCharacter, openGroup, stModule, toast, type Any } from '../st/st';
+import { opening } from '../tools/env/autoapply';
 
 export interface RecentChat {
   key: string;
@@ -153,16 +154,25 @@ export async function openRecentChat(r: RecentChat): Promise<void> {
   const c = ctx();
   try {
     if (r.group) {
-      await openGroup(r.group, r.chatId);
+      if (c.groupId === r.group) await openGroup(r.group, r.chatId);
+      else await opening({ name: r.name }, () => openGroup(r.group, r.chatId));
       return;
     }
     const idx = c.characters.findIndex((x: Any) => x.avatar === r.avatar);
     if (idx < 0) throw new Error('角色不存在');
     if (!canSwitchChat()) return;
-    if (String(c.characterId) !== String(idx)) await c.selectCharacterById(idx);
-    // 酒馆没换到这张卡（正在存档等）：不能接着开这段聊天，不然会在原来那张卡下面新建一个同名的空存档
-    if (String(ctx().characterId) !== String(idx)) return;
-    if (String(ctx().getCurrentChatId?.() ?? '') !== r.chatId) await ctx().openCharacterChat(r.chatId);
+    const openChat = async () => {
+      // 卡的位置现在才找：先画「正在打开」的那一下列表可能刷新，位置会变
+      const at = ctx().characters.findIndex((x: Any) => x.avatar === r.avatar);
+      if (at < 0) return;
+      if (String(ctx().characterId) !== String(at)) await ctx().selectCharacterById(at);
+      // 酒馆没换到这张卡（正在存档等）：不能接着开这段聊天，不然会在原来那张卡下面新建一个同名的空存档
+      if (currentCharacter()?.avatar !== r.avatar) return;
+      if (String(ctx().getCurrentChatId?.() ?? '') !== r.chatId) await ctx().openCharacterChat(r.chatId);
+    };
+    // 换卡才显示「正在打开」；同一张卡里换存档很快，不用
+    if (String(c.characterId) !== String(idx) || c.groupId) await opening({ name: r.name, char: c.characters[idx] }, openChat);
+    else await openChat();
   } catch (e) {
     console.error('[RedBird] open chat failed', e);
     toast('error', t('没能打开「{name}」的这段聊天。请刷新页面再试一次。', { name: r.name }));

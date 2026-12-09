@@ -4,7 +4,7 @@
  * 导航条只留 ☰、角色名（点了切换存档）、存档、人设头像（点了打开人设面板）和聊天工具箱；状态栏不显示。
  * 新聊天在存档列表和输入框左边的 ☰ 菜单里。
  */
-import { signal } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import { t } from '../i18n/i18n';
 import { matchSearch } from '../core/text';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -15,10 +15,12 @@ import { panelOpen } from '../ui/Panel';
 import { openGlobal, sheetOpen, shellActive } from '../ui/views';
 import { DRAWERS, drawerButtonHandlers, extButtonHandlers, extDrawers, openDrawers, openExt, type DrawerKey, type ExtDrawer } from './drawers';
 import { ToolboxButton } from './EnvStatus';
-import { applyingCard, applyingPreset } from '../tools/env/autoapply';
+import { applyingCard, applyingPreset, waiting, type Waiting } from '../tools/env/autoapply';
 import { lookApplying } from '../look/cardLook';
 import { openPersonaPicker, personaStatus, StatusBar, worldStatus } from './StatusBar';
 import { personaThumb } from '../st/personas';
+import { working } from '../st/busy';
+import { activeConnection, apiConnected } from '../tools/model';
 import { DropHint, ImportButton, installWindowDrop, windowDrag } from '../ui/pages/GlobalToolbox';
 import { HomeGallery, IconPicker } from './Home';
 import { charsTick, isCurrent as isCurrentChar, listCharacters, openCharacter, sortCharacters, type CharItem } from './characters';
@@ -67,8 +69,15 @@ export const compact = signal(false);
 export const navOpen = signal(false);
 const COMPACT_MAX = 1000;
 function readOnline(): void {
-  const st = String(ctx().onlineStatus ?? '');
-  apiOnline.value = !!st && st !== 'no_connection';
+  apiOnline.value = apiConnected();
+}
+/**
+ * 换预设、换模型时酒馆正在重新连 API：返回这个 API 的名字，没在连是 null。
+ * 酒馆换完预设会等 API 连上（最多 10 秒）才算换完，这段时间要写出来在等什么。
+ */
+export function connectingApi(): string | null {
+  const w = working.value;
+  return !apiOnline.value && (w.has('preset') || w.has('model')) ? activeConnection().api : null;
 }
 
 /** ST's temporary assistant chat has no character and fires no CHAT_CHANGED; we know it only because we opened it. */
@@ -90,6 +99,16 @@ function applyBodyClasses(): void {
   b.toggle('rbt-home', home);
   homeActive.value = home;
   shellActive.value = shellOn.value;
+}
+
+/**
+ * 新聊天已经在屏幕上了（酒馆画好了消息，也没被首页挡着）：顶栏从「正在打开」换回平常的样子。
+ * 两个时刻会到这里：酒馆刚发出换聊天的事件（index.tsx，从别的卡过来时聊天这时就看得见），和首页让出位置之后（从首页进卡）。
+ * 不等 opening() 里的 job 结束：那要等酒馆把后面的插件都做完，手机上实测多等 0.5–3 秒，这几秒聊天已经能用了。
+ */
+export function dropOpening(): void {
+  const w = waiting.value;
+  if (w && !homeActive.value && (!w.avatar || currentCharacter()?.avatar === w.avatar)) waiting.value = null;
 }
 
 export function setShellEnabled(on: boolean): void {
@@ -487,17 +506,72 @@ function WorldButton({ grid }: { grid?: boolean }) {
 ${w.warn}` : w.title} dot={w.warn} />;
 }
 
+/** 0.5 秒内就做完的不显示进度条（CSS 里的延迟是同一个数） */
+const PROGRESS_DELAY_MS = 500;
+/** 做完以后走满、淡出用的时间（CSS：0.2 秒走满，再 0.2 秒淡出） */
+const PROGRESS_END_MS = 400;
+/** 导航条下沿的进度条。run：第几条（每条都从左边重新长）；done：事情做完了，正在走满、淡出。 */
+const progress = signal<{ run: number; done: boolean } | null>(null);
+let progressSince = 0;
+let progressTimer: ReturnType<typeof setTimeout> | undefined;
+/** 正在打开一张卡、正在换预设、配套或美化：有一件在做就有进度条，都做完了走满再撤。 */
+function watchProgress(): void {
+  effect(() => {
+    const busy = waiting.value !== null || applyingPreset.value !== null || applyingCard.value !== null || lookApplying.value !== null;
+    const now = progress.peek();
+    if (busy) {
+      if (now && !now.done) return;
+      clearTimeout(progressTimer);
+      progressSince = performance.now();
+      progress.value = { run: (now?.run ?? 0) + 1, done: false };
+    } else if (now && !now.done) {
+      // 还没显示出来就做完了：直接撤，不闪一下
+      if (performance.now() - progressSince < PROGRESS_DELAY_MS) { progress.value = null; return; }
+      progress.value = { run: now.run, done: true };
+      progressTimer = setTimeout(() => { progress.value = null; }, PROGRESS_END_MS);
+    }
+  });
+}
+
 /**
- * 换卡时正在换预设、配套或美化：导航条下沿一条细进度条（0.5 秒内就换完的不显示，见 CSS）。
+ * 导航条下沿一条细进度条：从左往右长，越长越慢，做完了走满再淡出（0.5 秒内就做完的不显示，见 CSS）。
+ * 不知道还要多久，所以长到九成多就停着等；长多快只看时间，不看做到哪一步。
  * 换美化时聊天先显示出来，美化下一帧才换上，中间页面可能卡零点几秒：进度条的动画不靠页面脚本，卡着也会走。
  */
 function SwitchProgress() {
+  const g = progress.value;
   const p = applyingPreset.value;
   const card = applyingCard.value;
   const look = lookApplying.value;
-  if (p === null && card === null && look === null) return null;
-  const label = p !== null ? t('正在换成预设「{name}」', { name: p }) : card !== null ? t('正在换成「{name}」的配套', { name: card }) : look ? t('正在换上美化「{name}」', { name: look }) : t('正在换回全局美化');
-  return <div class="rbt-nav-progress" role="progressbar" aria-label={label} title={label} />;
+  const w = waiting.value;
+  if (!g) return null;
+  if (g.done) return <div key={g.run} class="rbt-nav-progress done" aria-hidden="true" />;
+  const label = w ? t('正在打开「{name}」', { name: w.name }) : p !== null ? t('正在换成预设「{name}」', { name: p }) : card !== null ? t('正在换成「{name}」的配套', { name: card }) : look ? t('正在换上美化「{name}」', { name: look }) : t('正在换回全局美化');
+  return <div key={g.run} class="rbt-nav-progress" role="progressbar" aria-label={label} title={label} />;
+}
+
+/**
+ * 顶栏：正在打开的卡或群聊的头像和名字（这时还不能点），旁边一行小字写现在做到哪一步，换步骤时新的一行从下面滑进来。
+ * 只写真在做的那一步（看现成的状态），不为了让字露出来而多等。聊天区不盖东西：原来的画面留着，聊天好了直接换过去。
+ * 小字的位置：手机在名字下面（打开后这一行是存档名），电脑在名字右边（打开后这里是存档按钮）。
+ */
+function OpeningWho({ w }: { w: Waiting }) {
+  const api = connectingApi();
+  const preset = applyingPreset.value;
+  const step = api ? t('正在连接 {api}', { api })
+    : preset ? t('正在换成预设「{name}」', { name: preset })
+    : working.value.has('preset') ? t('正在换回全局预设')
+    : w.loaded ? t('酒馆和插件正在准备聊天')
+    : t('正在读取聊天');
+  return (
+    <span class="rbt-nav-who rbt-nav-opening" role="status">
+      {w.avatar && <img class="rbt-nav-avatar" src={ctx().getThumbnailUrl('avatar', w.avatar)} alt="" />}
+      <span class="rbt-nav-who-text">
+        <span class="rbt-nav-name">{w.name}</span>
+        <small class="rbt-nav-sub rbt-nav-step" key={step}>{step}</small>
+      </span>
+    </span>
+  );
 }
 
 function NavBar() {
@@ -507,8 +581,11 @@ function NavBar() {
   const char = currentCharacter();
   const group = c.groupId ? c.groups?.find((g: { id: string }) => g.id === c.groupId) : null;
   const chatId = String(c.getCurrentChatId?.() ?? '');
-  const home = !char && !group;
+  // 正在打开一张卡或一个群聊：马上换成它的头像和名字（聊天要过几秒才显示），这时不放按钮
+  const open = waiting.value;
+  const home = !open && !char && !group;
   const name = char?.name ?? group?.name ?? '';
+  const api = connectingApi();
 
   if (compact.value) {
     return (
@@ -517,7 +594,7 @@ function NavBar() {
           <i class="fa-solid fa-bars" />
         </button>
         <div class="rbt-nav-title">
-          {home ? (
+          {open ? <OpeningWho w={open} /> : home ? (
             <span class="rbt-nav-name">{inTempChat ? t('临时聊天') : t('首页')}</span>
           ) : (
             /* 点头像和名字：和多数聊天软件一样，打开这个角色（编辑角色）。名字下面一行灰字是现在的存档 */
@@ -525,7 +602,8 @@ function NavBar() {
               {char && <img class="rbt-nav-avatar" src={c.getThumbnailUrl('avatar', char.avatar)} alt="" />}
               <span class="rbt-nav-who-text">
                 <span class="rbt-nav-name">{name}</span>
-                {chatId && <small class="rbt-nav-sub">{shortSaveName(chatId, name)}</small>}
+                {/* 聊天已经显示、API 还在连：这一行先写正在连什么，连上了换回存档名 */}
+                {api ? <small class="rbt-nav-sub">{t('正在连接 {api}', { api })}</small> : chatId && <small class="rbt-nav-sub">{shortSaveName(chatId, name)}</small>}
               </span>
             </button>
           )}
@@ -533,13 +611,13 @@ function NavBar() {
         {/* 存档、人设、聊天工具箱（编辑角色 = 点头像和名字）。人设只放头像：手机上顶栏放不下名字，
             和电脑状态栏里的人设是同一个入口（打开人设面板） */}
         <div class="rbt-nav-actions">
-          {chatId && (
+          {chatId && !open && (
             <button type="button" class="rbt-icon-btn" title={t('「{name}」的所有存档：换一个、改名、删除', { name })} aria-label={t('存档')} onClick={() => trigger('#option_select_chat')}>
               <i class="fa-solid fa-clock-rotate-left" />
             </button>
           )}
-          {!home && <PersonaButton />}
-          {!home && <ToolboxButton />}
+          {!home && !open && <PersonaButton />}
+          {!home && !open && <ToolboxButton />}
         </div>
         <SwitchProgress />
       </header>
@@ -554,7 +632,7 @@ function NavBar() {
         </button>
       )}
       <div class="rbt-nav-title">
-        {home ? (
+        {open ? <OpeningWho w={open} /> : home ? (
           <span class="rbt-nav-name">{inTempChat ? t('临时聊天') : t('首页')}</span>
         ) : (
           <>
@@ -578,9 +656,9 @@ function NavBar() {
           </>
         )}
       </div>
-      {!home && <StatusBar />}
+      {!home && !open && <StatusBar />}
       <div class="rbt-nav-actions">
-        {!home && <ToolboxButton />}
+        {!home && !open && <ToolboxButton />}
       </div>
       <SwitchProgress />
     </header>
@@ -599,7 +677,7 @@ function Left() {
   return compact.value || !leftCollapsed.value ? <LeftColumn /> : null;
 }
 function Gallery() {
-  return homeActive.value && shellActive.value ? <HomeGallery /> : null;
+  return shellActive.value && homeActive.value ? <HomeGallery /> : null;
 }
 
 export function Shell() {
@@ -663,6 +741,9 @@ export function initShellState(): void {
   for (const ev of [c.eventTypes.CHAT_CHANGED, c.eventTypes.CHARACTER_RENAMED, c.eventTypes.CHAT_RENAMED]) {
     if (ev) c.eventSource.on(ev, bump);
   }
+  // 从首页进卡：首页在上面那一下（bump）才让出位置，聊天这时才露出来
+  c.eventSource.on(c.eventTypes.CHAT_CHANGED, dropOpening);
+  watchProgress();
   // 状态栏里的人设（只重画状态栏）
   for (const ev of [c.eventTypes.PERSONA_CHANGED, c.eventTypes.PERSONA_UPDATED, c.eventTypes.PERSONA_RENAMED, c.eventTypes.PERSONA_DELETED, c.eventTypes.SETTINGS_UPDATED]) {
     if (ev) c.eventSource.on(ev, bumpPersona);

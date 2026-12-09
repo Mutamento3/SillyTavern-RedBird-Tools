@@ -35,7 +35,7 @@ import { installChatSaves } from './shell/chatSaves';
 import { installRecentWatch } from './shell/recent';
 import { SheetHost } from './shell/Sheet';
 import { ImportDialog } from './ui/ImportDialog';
-import { Shell, initShellState, leaveShell, setShellEnabled, shellOn } from './shell/Shell';
+import { Shell, dropOpening, initShellState, leaveShell, setShellEnabled, shellOn } from './shell/Shell';
 import { installCardsWatch, migrateRegexOwners } from './tools/cards/cards';
 import { afterSwitches, autoApplyOnSwitch } from './tools/env/autoapply';
 import { installEnvWatch, refreshEnv } from './tools/env/env';
@@ -313,6 +313,8 @@ async function init(): Promise<void> {
   const onSwitch = async () => {
     const t0 = performance.now();
     const work = autoApplyOnSwitch(() => openView('card')).catch((e) => console.error('[RedBird] auto apply failed', e));
+    // 排在上一行后面：先接上「正在换配套」，再撤「正在打开」，顶栏的进度条中间不断
+    dropOpening();
     const late = await Promise.race([work.then(() => false), new Promise<boolean>((r) => setTimeout(() => r(true), SWITCH_WAIT_MS))]);
     if (late) console.warn(`[RedBird] 换卡的自动切换超过 ${SWITCH_WAIT_MS}ms，先让酒馆显示聊天，剩下的在后台继续`);
     slow('换卡自动切换', t0);

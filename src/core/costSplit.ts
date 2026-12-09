@@ -6,6 +6,7 @@
  * 加起来等于接口给的总数；插件在后台的那几次是接口给的准数。
  */
 import type { AttributedMessage, Category } from './attribute';
+import type { Label } from '../i18n/i18n';
 import type { ReplyUsage, SideUsage } from './usage';
 import { readSide } from './usage';
 
@@ -109,7 +110,7 @@ export interface CacheBreak {
   /** 和上一轮一样的开头有多少 tokens */
   same: number;
   /** 从哪一段开始不一样；null = 没断 */
-  at: { label: string; category: Category } | null;
+  at: { label: Label; category: Category } | null;
 }
 
 export function cacheBreak(prev: AttributedMessage[], cur: AttributedMessage[]): CacheBreak {

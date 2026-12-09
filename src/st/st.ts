@@ -30,6 +30,9 @@ export function ctx(): Any {
   return st.getContext();
 }
 
+/** 现在开着的存档（没开 = ''）。要等一会儿的操作开始时记下，结束时再比一次：不一样就是玩家换了聊天 */
+export const chatId = (): string => String(ctx().getCurrentChatId?.() ?? '');
+
 const moduleCache = new Map<string, Promise<Any>>();
 
 /** Import one of ST's modules by its public URL, e.g. '/scripts/openai.js'. Returns null if it fails. */

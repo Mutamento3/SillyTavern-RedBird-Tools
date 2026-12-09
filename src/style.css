@@ -1484,6 +1484,8 @@ html.rbt-en #rbt_settings .rbt-set-text > small { white-space: normal; }
    表头钉在上面，「角色」列钉在左边、⋯ 列钉在右边；左右还有没露出来的列时，钉住的列加一道阴影 */
 .rbt-sheet-body > .rbt-ct:has(> .rbt-ct-scroll) { height: 100%; }
 .rbt-ct-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+/* 分批画的列表末尾的标记（见 useBatch）：看不见，只占 1px */
+.rbt-batch-end { height: 1px; }
 /* 酒馆的滚动条样式只设了宽度：横向滚动条在 Chrome 里高度是 0，看不见。这里补上高度 */
 .rbt-ct-scroll::-webkit-scrollbar { height: 0.7rem; }
 .rbt-ct-table thead { position: sticky; top: 0; z-index: 2; }

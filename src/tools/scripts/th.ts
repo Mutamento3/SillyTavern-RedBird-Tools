@@ -281,7 +281,7 @@ function newId(): string {
 function fileScript(x: Any, run: boolean): Any {
   if (x?.type === 'script') return { ...x, id: newId(), enabled: run };
   return {
-    type: 'script', id: newId(), enabled: run, name: String(x?.name ?? '脚本'), content: String(x?.content ?? ''), info: String(x?.info ?? ''),
+    type: 'script', id: newId(), enabled: run, name: String(x?.name ?? t('脚本@@一个')), content: String(x?.content ?? ''), info: String(x?.info ?? ''),
     button: { enabled: true, buttons: Array.isArray(x?.buttons) ? x.buttons : [] }, data: x?.data ?? {}, export_with: { data: true, button: true },
   };
 }

@@ -8,6 +8,7 @@ import { signal } from '@preact/signals';
 import { cleanPreview } from './recent';
 import { canSwitchChat, charaFileName, ctx, escHtml, loaded, openGroup, stModule, toast, type Any } from '../st/st';
 import { openDrawer } from './drawers';
+import { openCard, opening } from '../tools/env/autoapply';
 import { cardFacts, cardInfo, extStatus, installedExtensions, requiredExtensions, worldNames } from '../tools/cards/cards';
 import { trash } from '../tools/trash';
 
@@ -21,7 +22,7 @@ export interface TagInfo {
 
 export interface CharItem {
   kind: 'character' | 'group';
-  /** characters[] index, or group id */
+  /** Character: avatar file name (indexes shift when ST reloads the list). Group: group id */
   ref: string;
   key: string;
   name: string;
@@ -83,7 +84,7 @@ export function listCharacters(): CharItem[] {
   const installed = installedExtensions();
   const s = (c.extensionSettings?.redbird_tools ?? {}) as Any;
   const auxField = String(c.powerUserSettings?.aux_field || 'character_version');
-  const chars: CharItem[] = (c.characters ?? []).map((ch: Any, i: number) => {
+  const chars: CharItem[] = (c.characters ?? []).map((ch: Any) => {
     const info = cardInfo(ch);
     // 只标打开卡也补不上的。打开卡时：卡里自带的世界书工具箱会自动导入，正则酒馆会问一次，脚本酒馆助手会问一次，
     // 这些都不算问题。世界书缺文件、卡里也没带一份（还没打开过的卡不知道带没带，先不标）才算
@@ -93,7 +94,7 @@ export function listCharacters(): CharItem[] {
     const notes = cleanPreview(ch.data?.creator_notes ?? ch.creatorcomment ?? '');
     return {
       kind: 'character' as const,
-      ref: String(i),
+      ref: String(ch.avatar),
       key: `c:${ch.avatar}`,
       name: String(ch.name ?? ''),
       thumb: c.getThumbnailUrl('avatar', ch.avatar),
@@ -164,16 +165,17 @@ export function allTags(items: CharItem[]): { tag: TagInfo; count: number }[] {
 export function isCurrent(it: CharItem): boolean {
   const c = ctx();
   if (it.kind === 'group') return c.groupId === it.ref;
-  return !c.groupId && String(c.characterId) === it.ref;
+  return !c.groupId && c.characters?.[c.characterId]?.avatar === it.ref;
 }
 
 export async function openCharacter(it: CharItem): Promise<void> {
   const c = ctx();
   try {
+    if (isCurrent(it)) return;
     if (it.kind === 'group') {
-      await openGroup(it.ref);
-    } else if ((String(c.characterId) !== it.ref || c.groupId) && canSwitchChat()) {
-      await c.selectCharacterById(Number(it.ref));
+      await opening({ name: it.name }, () => openGroup(it.ref));
+    } else if (canSwitchChat()) {
+      await openCard(it.ref, it.name);
     }
   } catch (e) {
     console.error('[RedBird] open character failed', e);
@@ -200,7 +202,7 @@ export async function editCharacter(it: CharItem): Promise<void> {
 export async function toggleFavorite(it: CharItem): Promise<void> {
   if (it.kind !== 'character') return;
   const c = ctx();
-  const ch = c.characters?.[Number(it.ref)];
+  const ch = charOf(it);
   if (!ch) return;
   const next = !isFav(ch);
   const res = await fetch('/api/characters/merge-attributes', {
@@ -244,7 +246,7 @@ export function createGroup(): void {
 // 删除、导出、复制都用酒馆自己的接口 / 函数，和在角色面板里做的一样。
 
 function charOf(it: CharItem): Any | null {
-  return it.kind === 'character' ? ctx().characters?.[Number(it.ref)] ?? null : null;
+  return it.kind === 'character' ? ctx().characters?.find((ch: Any) => ch.avatar === it.ref) ?? null : null;
 }
 
 /** A character as a PNG (card with picture) or JSON file, from ST's own export. Null (with a notice) when it fails. */
@@ -257,11 +259,17 @@ async function cardFile(it: CharItem, format: 'png' | 'json'): Promise<File | nu
   return new File([blob], String(ch.avatar).replace(/\.png$/i, `.${format}`), { type: blob.type });
 }
 
-/** Save these characters as files (one share sheet / download per batch, see saveFile.ts). */
+/** Cards fetched and saved per batch: a few hundred PNG cards held at once can run a phone out of memory. */
+const EXPORT_BATCH = 20;
+
+/** Save these characters as files, a batch at a time (one share sheet / downloads per batch, see saveFile.ts). */
 export async function exportCharacters(items: CharItem[], format: 'png' | 'json' = 'png'): Promise<void> {
-  const files: File[] = [];
-  for (const it of items) { const f = await cardFile(it, format); if (f) files.push(f); }
-  await saveFiles(files);
+  for (let i = 0; i < items.length; i += EXPORT_BATCH) {
+    const files: File[] = [];
+    for (const it of items.slice(i, i + EXPORT_BATCH)) { const f = await cardFile(it, format); if (f) files.push(f); }
+    // The player closed the share sheet: don't keep going with the rest
+    if (!(await saveFiles(files))) return;
+  }
 }
 
 /** Make a copy of a character (ST names the copy itself). */

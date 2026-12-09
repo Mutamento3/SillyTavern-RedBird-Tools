@@ -17,6 +17,8 @@ export interface ReplyUsage {
   output: number;
   /** 其中思考：usage.completion_tokens_details.reasoning_tokens */
   reasoning: number | null;
+  /** 接口没给用量（output 是 0）时，写完那一刻用酒馆的分词器数的这一版：out 含思考。换版本、重新生成后也不变 */
+  counted?: { out: number; think: number };
   /** 接口算的实际花费（美元）。OpenRouter 才有 */
   cost: number | null;
   /** 我们量的用时（毫秒）：等第一个字 / 思考 / 写回复。没量到（比如旧记录）= 没有这三项 */

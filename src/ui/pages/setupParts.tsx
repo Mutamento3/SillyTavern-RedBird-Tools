@@ -12,7 +12,6 @@ import { APP_NAME, ctx, loaded, settings, toast, type Any } from '../../st/st';
 import { apiLabel, archiveVersion, bindCardWorld, currentPresetName, presetApi, presetNames, thumbnailUrl, worldNames, type CardInfo } from '../../tools/cards/cards';
 import { currentModel, modelLabel, modelsApply, sameModel, SOURCE_LABEL, stModelList, type ModelChoice } from '../../tools/model';
 import { attachBook, attachedBooks, bookOwners, cardUses, detachBook, globalRegex, globalValue, makeGlobal, presetModel, profileOf, setCardItem, setCardUse, worldFacts } from '../../tools/env/setup';
-import { unnamedRegex } from '../../core/setup';
 import { buildEnvReport } from '../../tools/env/env';
 import { entriesText } from '../../tools/worldCounts';
 import { openDrawer } from '../../shell/drawers';
@@ -104,8 +103,10 @@ export function Popup({ title, placeholder, open, onClose, above, top, head, opt
   }, [open]);
   // fixed：贴着按钮左下角；下面放不下就放到按钮上面。全局工具箱的窗口带 transform，fixed 是相对窗口算的：先放上去，量一下差多少再挪
   useLayoutEffect(() => {
+    // 没打开时不量：量位置会逼浏览器马上排一遍整页，打开酒馆时每个选择框都白排一次
+    if (!open || !fixed || isPhone()) return;
     const m = sheetRef.current, b = ref.current?.getBoundingClientRect();
-    if (!open || !fixed || !m || !b || isPhone()) return;
+    if (!m || !b) return;
     const h = m.offsetHeight;
     const top = window.innerHeight - b.bottom < h + 12 && b.top > window.innerHeight - b.bottom ? b.top - 4 - h : b.bottom + 4;
     Object.assign(m.style, { position: 'fixed', top: `${top}px`, left: `${b.left}px`, right: 'auto', width: '320px' });
@@ -563,14 +564,14 @@ export function RegexSetupSection({ info, openScoped }: { info: CardInfo; openSc
   const allowed = live ? !!cardItem?.enabled : info.regex.allowed;
   const presetAllowed = !!presetItem?.enabled;
   const cardRows = live ? (cardItem?.subItems ?? []).map((s) => ({ key: s.id, name: s.name, on: s.enabled, toggle: s.toggle }))
-    : card.map((r, i) => ({ key: String(r.id ?? i), name: unnamedRegex(r.scriptName), on: !r.disabled, toggle: undefined }));
+    : card.map((r, i) => ({ key: String(r.id ?? i), name: r.scriptName || t('(未命名正则)'), on: !r.disabled, toggle: undefined }));
   const presetRows = (presetItem?.subItems ?? []).map((s) => ({ key: s.id, name: s.name, on: s.enabled, toggle: s.toggle }));
   const globRows = globalRegex().map((r: Any) => {
     const id = String(r.id);
     const key = `r:${id}`;
     const on = !!cardUses(avatar, key);
     const sub = p?.regex && id in p.regex ? (on ? t('只在这张卡启用') : t('只在这张卡停用')) : !on ? t('所有卡都停用') : undefined;
-    return { id, key, name: unnamedRegex(r.scriptName), on, sub };
+    return { id, key, name: r.scriptName || t('(未命名正则)'), on, sub };
   });
   const total = cardRows.filter((r) => r.on && allowed).length + globRows.filter((r) => r.on).length + presetRows.filter((r) => r.on && presetAllowed).length;
   const count = cardRows.length + globRows.length + presetRows.length;

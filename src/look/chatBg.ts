@@ -5,7 +5,7 @@
  */
 import { t } from '../i18n/i18n';
 import { signal } from '@preact/signals';
-import { ctx, currentCharacter, runSlash } from '../st/st';
+import { chatId, ctx, currentCharacter, runSlash } from '../st/st';
 
 /** 背景换了、锁了、解锁了：酒馆都会改 #bg1 的行内样式，看着它就知道要重画。 */
 export const bgTick = signal(0);
@@ -114,7 +114,8 @@ export async function setChatBg(file: string | null): Promise<void> {
  */
 export async function uploadChatBg(file: File): Promise<void> {
   const c = ctx();
-  if (!c.getCurrentChatId?.() || !c.chatMetadata) return;
+  const at = chatId();
+  if (!at || !c.chatMetadata) return;
   const ext = (file.name.split('.').pop() || file.type.split('/')[1] || 'png').toLowerCase();
   const data = await new Promise<string>((ok, fail) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = () => fail(r.error); r.readAsDataURL(file); });
   const owner = c.groupId ? String(c.groupId) : String(currentCharacter()?.name ?? 'chat');
@@ -125,7 +126,10 @@ export async function uploadChatBg(file: File): Promise<void> {
   if (!res.ok) throw new Error(t('错误 {status}', { status: res.status }));
   const path = String((await res.json())?.path ?? '').replace(/\\/g, '/').replace(/^\/+/, '');
   if (!path) throw new Error(t('没有返回路径'));
-  const list: string[] = Array.isArray(c.chatMetadata.chat_backgrounds) ? c.chatMetadata.chat_backgrounds : [];
-  c.chatMetadata.chat_backgrounds = [...list, path];
+  // 等上传的时候 c 里的存档信息可能已经旧了：换了聊天就不换背景，没换也要重新读
+  if (chatId() !== at) throw new Error(t('上传时换了聊天'));
+  const meta = ctx().chatMetadata;
+  const list: string[] = Array.isArray(meta.chat_backgrounds) ? meta.chat_backgrounds : [];
+  meta.chat_backgrounds = [...list, path];
   await setChatBg(path);
 }

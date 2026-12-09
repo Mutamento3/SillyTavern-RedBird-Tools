@@ -121,7 +121,8 @@ async function load(chatId: string): Promise<void> {
   const add = stored.map((s) => {
     // 用量重新连到那一楼消息上的同一个对象：之后插件后台调用的花费是加在消息上的，这样花费明细也跟着变
     const own = s.targetFloor != null ? chat[s.targetFloor]?.extra?.rbt_usage : null;
-    const same = own && s.usage && own.model === s.usage.model && own.input === s.usage.input && own.output === s.usage.output;
+    // 认是不是同一次回复要连用时一起比：接口不给用量时，同一楼几个版本的模型和 Token 数都一样（空、0），只比这些会连到正在显示的那一版
+    const same = own && s.usage && (['model', 'input', 'output', 'wait', 'think', 'write'] as const).every((k) => own[k] === s.usage![k]);
     // chatId 用现在的名字（存档改过名时，记录里存的还是旧名字）
     return { ...s, chatId, time: new Date(s.time), rawChat: [], usage: same ? own : s.usage };
   }).filter((s) => !have.has(s.time.getTime()));

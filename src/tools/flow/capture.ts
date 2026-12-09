@@ -15,7 +15,7 @@ import {
   scaleTokens,
 } from '../../core/attribute';
 import { contentToText } from '../../core/text';
-import { charaFileName, ctx, currentCharacter, loaded, substitute, type Any } from '../../st/st';
+import { charaFileName, chatId, ctx, currentCharacter, loaded, substitute, type Any } from '../../st/st';
 import { slow } from '../../st/perf';
 import type { ReplyUsage } from '../../core/usage';
 
@@ -32,7 +32,6 @@ export interface Capture {
   time: Date;
   chatId: string;
   genType: string;
-  genTypeLabel: string;
   targetFloor: number | null;
   presetName: string;
   cardName: string;
@@ -100,17 +99,15 @@ export function restoreCaptures(list: Omit<Capture, 'id'>[]): void {
 
 let pendingWI: Any[] = [];
 /**
- * 一次生成只拼一次提示词。正文生成开始之后、还没拼的那一次算这一轮（mainGen）；
- * 插件在这期间先发的后台生成（quiet，比如回复前先让 AI 规划）先拼，算后台（quietGens 个还没拼）。
- * 两样都不是的（插件直接找 AI 发请求，比如配图提示词，不发「生成开始」）也算后台，不然会被当成「这一轮」、还标成下一楼。
+ * 这一轮正文的请求准备好的时间（用量那边靠它认出哪个请求是正文：这之前插件发的请求不算）。
+ * 是不是正文，看酒馆发请求前自己写的类型（见 installFlowCapture 的 onRequest），不从「生成开始 / 结束」去推。
  */
-let mainGen: string | null = null;
-let quietGens = 0;
-/** 这一轮正文的提示词拼好的时间（用量那边靠它认出哪个请求是正文：拼好之前插件发的请求不算） */
 export let mainPromptAt = 0;
 /** 在聊天里点了某一楼的用量那一行：花费明细打开这一楼那一轮（看完就清掉） */
 export const flowFocus = signal<number | null>(null);
 
+/** 这一轮是哪种生成（显示时按现在的语言现取，不存进记录：换了语言，旧的几轮也跟着换） */
+export const genTypeLabel = (type: string): string => GEN_LABELS[type] ?? type;
 const GEN_LABELS: Record<string, string> = {
   normal: t('正常发送'),
   swipe: t('重新生成（滑动）'),
@@ -259,7 +256,7 @@ function presetName(): string {
 // ------------------------------------------------------------- capture ---
 
 /** chatLen：拼好提示词那一刻聊天有几楼（分析是等页面空闲才做的，那时 AI 这一楼可能已经开始写、加进聊天了） */
-function buildCapture(chatOut: Any[], structured: StructuredMessage[], wiRaw: Any[], gen: { type: string; quiet: boolean }, chatLen: number): Capture {
+function buildCapture(chatOut: Any[], structured: StructuredMessage[], wiRaw: Any[], type: string, chatLen: number): Capture {
   const c = ctx();
   const char = currentCharacter();
   const scopes = currentBookScopes();
@@ -283,7 +280,6 @@ function buildCapture(chatOut: Any[], structured: StructuredMessage[], wiRaw: An
     persona: substitute(c.powerUserSettings?.persona_description ?? ''),
   });
 
-  const type = gen.quiet ? 'quiet' : gen.type;
   // 换一版、继续：写在最后一楼上；重新生成：酒馆拼提示词之前已经删了最后一楼，和新发一样写在最后面
   const targetFloor = type === 'quiet' || type === 'impersonate'
     ? null
@@ -292,9 +288,8 @@ function buildCapture(chatOut: Any[], structured: StructuredMessage[], wiRaw: An
   return {
     id: nextId++,
     time: new Date(),
-    chatId: String(c.getCurrentChatId?.() ?? ''),
+    chatId: chatId(),
     genType: type,
-    genTypeLabel: GEN_LABELS[type] ?? type,
     targetFloor,
     presetName: presetName(),
     cardName: char?.name ?? (c.groupId ? t('群聊') : ''),
@@ -335,49 +330,40 @@ export function installFlowCapture(): void {
   const c = ctx();
   const es = c.eventSource;
   const et = c.eventTypes;
-  const readChat = () => { currentChat.value = String(ctx().getCurrentChatId?.() ?? ''); };
+  const readChat = () => { currentChat.value = chatId(); };
   es.on(et.CHAT_CHANGED, readChat);
   readChat();
 
-  es.on(et.GENERATION_STARTED, (type: string, params: Any, dryRun: boolean) => {
-    if (dryRun) return;
-    if (params?.quiet_prompt) quietGens++;
-    else { mainGen = type || 'normal'; quietGens = 0; }
-    pendingWI = [];
-  });
-  // 插件的后台生成结束时酒馆也发「生成结束」，这时正文还没拼：只清后台的
-  es.on(et.GENERATION_ENDED, () => { quietGens = 0; });
-  es.on(et.GENERATION_STOPPED, () => { mainGen = null; quietGens = 0; });
+  // 每次生成重新收触发的世界书：这次没触发的，不能接着用上一次的
+  es.on(et.GENERATION_STARTED, (_type: string, _params: Any, dryRun: boolean) => { if (!dryRun) pendingWI = []; });
 
   es.on(et.WORLD_INFO_ACTIVATED, (entries: Any[]) => {
     pendingWI = Array.isArray(entries) ? [...entries] : [];
   });
 
-  const onPromptReady = (data: Any) => {
-    if (!data || !Array.isArray(data.chat)) return;
-    if (data.dryRun && !previewing) return;
+  /** 记一轮。messages：发给 AI 的消息；type：哪种生成；dry：预览（不发请求，要马上出结果）。 */
+  const record = (messages: Any[], type: string, dry: boolean) => {
     // Snapshot synchronously (later code may mutate), analyse after the request is on its way.
-    const chatOut = data.chat.map((m: Any) => ({ role: m.role, content: m.content }));
+    const chatOut = messages.map((m: Any) => ({ role: m.role, content: m.content }));
     const structured = flattenCollection(loaded.openai?.promptManager?.messages);
     const wiRaw = pendingWI;
     const chatLen = ctx().chat?.length ?? 0;
-    let gen = { type: 'quiet', quiet: true };
-    if (data.dryRun) gen = { type: 'preview', quiet: false };
-    else if (quietGens) quietGens--;
-    else if (mainGen) { gen = { type: mainGen, quiet: false }; mainGen = null; mainPromptAt = Date.now(); }
+    const at = chatId();
     const budget = readBudget();
     // 酒馆刚用模型的分词器把这一轮算过一遍（在发这个事件之前），总数以它为准
     const stTokens = Number(loaded.openai?.promptManager?.tokenUsage) || 0;
     pendingWI = [];
     // 页面空闲时再分析（最多等 1.5 秒），别和酒馆刚开始的流式输出抢时间；「预览」要马上出结果
     const later = (fn: () => void): void => {
-      if (!data.dryRun && typeof requestIdleCallback === 'function') requestIdleCallback(fn, { timeout: 1500 });
+      if (!dry && typeof requestIdleCallback === 'function') requestIdleCallback(fn, { timeout: 1500 });
       else setTimeout(fn, 0);
     };
     later(() => {
+      // 等空闲的时候换了聊天：不记这一轮（分析要读角色、预设、聊天这些「现在」的东西，会混进另一段聊天）
+      if (chatId() !== at) return;
       const t0 = performance.now();
       try {
-        const cap = buildCapture(chatOut, structured, wiRaw, gen, chatLen);
+        const cap = buildCapture(chatOut, structured, wiRaw, type, chatLen);
         cap.result = scaleTokens(cap.result, stTokens);
         cap.budget = budget;
         // 原始提示词只留最新一轮（导出诊断只用最新的），旧的几轮去掉这一份
@@ -389,7 +375,24 @@ export function installFlowCapture(): void {
     });
   };
 
+  // 预览不发请求，只有「提示词拼好了」这一步
+  const onPromptReady = (data: Any) => { if (data?.dryRun && previewing && Array.isArray(data.chat)) record(data.chat, 'preview', true); };
+  /**
+   * 酒馆每个聊天补全请求发出前都发这个事件，数据就是要发的请求：messages 是最后发出去的提示词，
+   * type 是酒馆自己写的这次是哪种生成（正文：normal、swipe、regenerate、continue；插件后台和 /genraw：quiet）。
+   * 没有 type（酒馆 1.13.3 以前）就认不出是不是正文：按后台记，不猜。
+   */
+  const onRequest = (data: Any) => {
+    if (!data || !Array.isArray(data.messages)) return;
+    const type = typeof data.type === 'string' && data.type ? data.type : 'quiet';
+    // 扮演用户不写进聊天里的某一楼，用量那边也不跟（见 usage.ts 的 onStart）
+    if (type !== 'quiet' && type !== 'impersonate') mainPromptAt = Date.now();
+    record(data.messages, type, false);
+  };
+
   // Run after every other listener (e.g. EJS templates) so we see the final text.
-  if (typeof es.makeLast === 'function') es.makeLast(et.CHAT_COMPLETION_PROMPT_READY, onPromptReady);
-  else es.on(et.CHAT_COMPLETION_PROMPT_READY, onPromptReady);
+  for (const [ev, fn] of [[et.CHAT_COMPLETION_PROMPT_READY, onPromptReady], [et.CHAT_COMPLETION_SETTINGS_READY, onRequest]] as const) {
+    if (typeof es.makeLast === 'function') es.makeLast(ev, fn);
+    else es.on(ev, fn);
+  }
 }

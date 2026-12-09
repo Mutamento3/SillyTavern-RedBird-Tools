@@ -9,7 +9,7 @@
  *
  * 纯函数，方便测试。
  */
-import { t } from '../i18n/i18n';
+import { labelId, labelText, t } from '../i18n/i18n';
 import type { AttributedMessage } from './attribute';
 import { PART_OF, type Part } from './costSplit';
 
@@ -95,7 +95,7 @@ function rawItems(messages: AttributedMessage[], wi: WIInfo[]): (Omit<SentItem, 
     for (const s of pieces) {
       const part = PART_OF[s.category];
       const floor = part === 'chat' ? m.chatIndex : undefined;
-      const base = keyOf(part, s.label, s.refKey, floor);
+      const base = keyOf(part, labelId(s.label), s.refKey, floor);
       const text = m.content.slice(s.start, s.end);
       const last = out[out.length - 1];
       // 同一个来源被切成相邻的几段：合成一条
@@ -109,7 +109,8 @@ function rawItems(messages: AttributedMessage[], wi: WIInfo[]): (Omit<SentItem, 
       seen.set(base, n + 1);
       const w = part === 'wi' && s.refKey ? wiByKey.get(s.refKey) : undefined;
       // 世界书的段名是「书名 · 条目名」：书名放到第三层写，这里只留条目名
-      const label = part === 'chat' && floor !== undefined ? t('第 {n} 楼', { n: floor }) : w && s.label.startsWith(`${w.book} · `) ? s.label.slice(w.book.length + 3) : s.label;
+      const name = labelText(s.label);
+      const label = part === 'chat' && floor !== undefined ? t('第 {n} 楼', { n: floor }) : w && name.startsWith(`${w.book} · `) ? name.slice(w.book.length + 3) : name;
       out.push({ key: n ? `${base}${SEQ}${n}` : base, part, label, text, raw: s.tokens, floor, tokens: 0, wi: w });
     }
   }

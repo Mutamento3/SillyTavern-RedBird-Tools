@@ -6,7 +6,7 @@
  * - 写进消息是在 MESSAGE_RECEIVED 里（酒馆等它跑完才存档），所以不用为它多存一次聊天。
  * - 收到每一段字时只比一下长度；页面每秒改一次字，只在生成时。小红鸟不动，只有那一行字上扫一道光（CSS）。
  */
-import { effect, signal } from '@preact/signals';
+import { effect, signal, untracked } from '@preact/signals';
 import { lookShown } from '../../look/look';
 import { floorStats, fmtDuration, fmtMoney, parseUsage, phaseOf, readSide, readTiming, readUsage, sideCost, splitClock, usageFrom, type FloorStat, type GenClock, type ReplyUsage } from '../../core/usage';
 import { cacheBreak, type Price } from '../../core/costSplit';
@@ -14,7 +14,7 @@ import { captures, flowFocus, mainPromptAt } from './capture';
 import { openView } from '../../ui/views';
 import { fmtTokens } from '../../ui/common';
 import { USAGE_COPY as T } from '../../ui/copy';
-import { ctx, loaded, saveSettings, settings, type Any } from '../../st/st';
+import { chatId, ctx, loaded, saveSettings, settings, type Any } from '../../st/st';
 import { slow } from '../../st/perf';
 
 const GEN_URL = /\/api\/(backends\/chat-completions\/generate|plugins\/reply-keeper\/(generate|replay))/;
@@ -112,9 +112,11 @@ const blankUsage = (): ReplyUsage => ({ model: '', input: 0, cached: null, outpu
 
 /**
  * 插件在后台发的请求：按插件记，算在最近一条回复上。改在原来那份记录上（信息流里「这一轮」拿的是同一份）。
- * plugin：插件文件夹（'' = 认不出）；ms：这次请求等了多久。
+ * plugin：插件文件夹（'' = 认不出）；ms：这次请求等了多久；at：发请求时开着的存档。
+ * 请求回来前玩家换了聊天：不记（酒馆只能存开着的聊天，没有地方能记对）。
  */
-function addSide(u: ReplyUsage, plugin: string, ms: number): void {
+function addSide(u: ReplyUsage, plugin: string, ms: number, at: string): void {
+  if (chatId() !== at) return;
   const i = lastAi();
   if (i < 0) return;
   const m = ctx().chat[i];
@@ -185,20 +187,22 @@ function wrapFetch(): void {
     const p = native.call(this, input, init);
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input?.url ?? '';
     if (!GEN_URL.test(url)) return p;
-    // 这一轮的提示词拼好后的第一个请求算正文；之前和之后的（总结、配图标签、回复建议…）算插件在后台发的
+    // 酒馆说是正文的那个请求准备好之后的第一个请求算正文；之前和之后的（总结、配图标签、回复建议…）算插件在后台发的
     const main = cur && !cur.claimed && mainPromptAt >= cur.clock.start ? cur : null;
     if (main) main.claimed = true;
     const plugin = main ? '' : callerPlugin();
     const t0 = Date.now();
+    const at = chatId();
     const usage = p.then(readFrom, () => null);
     if (main) main.usage = usage;
-    else void usage.then((u) => { if (u) addSide(u, plugin, Date.now() - t0); });
+    else void usage.then((u) => { if (u) addSide(u, plugin, Date.now() - t0, at); });
     return p;
   } as typeof fetch;
 }
 
 function onStart(type: string, params: Any, dryRun: boolean): void {
   if (dryRun || params?.quiet_prompt || type === 'quiet' || type === 'impersonate') return;
+  finished = null;
   const now = Date.now();
   cur = { clock: { start: now, thinkAt: null, writeAt: null, lastAt: now }, claimed: false, usage: null, textLen: 0, thinkLen: 0, endAt: null, type, startLen: ctx().chat?.length ?? 0, stopped: false, expired: false, hiddenAt: null, send: undefined, ...lastReply() };
   if (ticker) clearInterval(ticker);
@@ -261,9 +265,25 @@ function onEnd(): void {
   setTimeout(() => { if (cur === g && !g.expired) { g.expired = true; paintRow(); } }, 5000);
 }
 
+/**
+ * 刚写完、还没挂到「这一轮」上的回复用量。这一轮的记录要等页面空闲才建（最多 1.5 秒），回复快时比回复写完还晚：
+ * 先放这里，回复写完和这一轮建好，谁后到谁来挂（attach）。
+ */
+let finished: { floor: number; start: number; rec: ReplyUsage } | null = null;
+
+function attach(): void {
+  const f = finished;
+  const cap = f && captures.value.find((c) => c.targetFloor === f.floor && c.genType !== 'preview' && c.time.getTime() >= f.start - 2000);
+  if (!cap) return;
+  finished = null;
+  cap.usage = f.rec;
+  captures.value = [...captures.value];
+}
+
 async function onReceived(id: unknown, type: unknown): Promise<void> {
   const g = cur;
   if (!g || type === 'first_message' || type === 'impersonate') return;
+  const at = chatId();
   const i = Number(id);
   const m = ctx().chat?.[i];
   // 只认这一轮写的那一楼（新加的，或者重新生成 / 继续的那一楼）
@@ -275,19 +295,34 @@ async function onReceived(id: unknown, type: unknown): Promise<void> {
   const timeout = new Promise<'late'>((r) => setTimeout(() => r('late'), 1000));
   const got = g.usage ? await Promise.race([g.usage, timeout]) : null;
   const split = splitClock(g.clock, end);
-  // 这一轮抓到的提示词（信息流「这一轮」）：用量也挂到它上面，花费明细要用
-  const cap = captures.value.find((c) => c.targetFloor === i && c.genType !== 'preview' && c.time.getTime() >= g.clock.start - 2000);
   const write = (u: ReplyUsage | null, side?: ReplyUsage['side']) => {
     // 重新生成时酒馆会把上一版的附加信息带过来：插件在后台花的从零记（用量晚到时留着这期间记下的）
     const rec: ReplyUsage = { ...(u ?? blankUsage()), ...split, ...(g.stopped ? { stopped: true } : {}), ...(side ? { side } : {}) };
     setExtra(m, 'rbt_usage', rec);
-    if (cap) { cap.usage = rec; captures.value = [...captures.value]; }
+    // 也挂到这一轮抓到的提示词上（花费明细要用）
+    finished = { floor: i, start: g.clock.start, rec };
+    attach();
+    if (!rec.output) countReply(rec, m, i, at);
   };
   if (got === 'late') {
     write(null);
-    void g.usage!.then((u) => { if (u) { write(u, (m.extra?.rbt_usage as ReplyUsage | undefined)?.side); renderOne(i); saveSoon(); } });
+    // 晚到时已经换了聊天：只改那条消息的记录，不画也不存（第 i 楼和存档都是另一段聊天的了）
+    void g.usage!.then((u) => { if (!u) return; write(u, (m.extra?.rbt_usage as ReplyUsage | undefined)?.side); if (chatId() === at) { renderOne(i); saveSoon(); } });
   } else write(got);
   renderOne(i);
+}
+
+/**
+ * 接口没给用量：趁这一版刚写完，用酒馆的分词器数正文和思考，记进这一轮的记录。
+ * 不在显示时数：那时这一楼可能已经换成别的版本了。
+ */
+function countReply(rec: ReplyUsage, m: Any, i: number, at: string): void {
+  const count = (s: string): Promise<number> => (s ? Promise.resolve(ctx().getTokenCountAsync?.(s)).then((v) => (typeof v === 'number' ? v : 0)) : Promise.resolve(0));
+  void Promise.all([count(String(m.mes ?? '')), count(String(m.extra?.reasoning ?? ''))]).then(([text, think]) => {
+    rec.counted = { out: text + think, think };
+    captures.value = [...captures.value];
+    if (chatId() === at) { renderOne(i); saveSoon(); }
+  }).catch(() => {});
 }
 
 // ------------------------------------------------------------ 边写边估价 ---
@@ -365,17 +400,27 @@ function doneText(m: Any): string {
  * 不放进消息里面：消息里怎么排由美化决定，插进去会被排乱；正文和思考过程也不会被它挡住。
  */
 function paintRow(): void {
-  const t0 = performance.now();
   const g = cur;
-  const now = Date.now();
-  let text: string;
-  let state: string;
   if (g && !g.endAt) {
+    const now = Date.now();
     // 有的失败（比如没连上接口）不发「生成结束」：停止按钮不在了就当结束了。
     // 插件在回复前先找 AI 时，它一结束停止按钮会消失一下、再出来：连着两次没看到才算
     if (generating()) g.hiddenAt = null;
     else if (now - g.clock.start > 1500 && now - (g.hiddenAt ??= now) >= 1500) { onEnd(); return; }
   }
+  // 放进聊天、对齐 ☰ 都要量位置。酒馆还在往聊天里加消息时量，浏览器得马上把整段聊天排一遍，加完又排一遍。
+  // 等到下一帧：那时浏览器本来就要排，一帧里叫多少次也只做一次
+  if (!placing) placing = requestAnimationFrame(() => { placing = 0; placeRow(); });
+}
+
+let placing = 0;
+
+function placeRow(): void {
+  const t0 = performance.now();
+  const g = cur;
+  const now = Date.now();
+  let text: string;
+  let state: string;
   if (!birdOn()) {
     document.querySelectorAll(`#chat .${LIVE}`).forEach((x) => x.remove());
     return;
@@ -527,10 +572,16 @@ export function installUsage(): void {
   document.body.classList.add('rbt-usage');
   es.on(et.GENERATION_STARTED, onStart);
   es.on(et.STREAM_TOKEN_RECEIVED, onToken);
-  // 插件在回复前先找 AI（后台生成），它结束时酒馆也发「生成结束」。这一轮的请求还没发出去，就不是这一轮结束了
-  es.on(et.GENERATION_ENDED, () => { if (cur?.claimed) onEnd(); });
+  // 插件在回复前先找 AI（后台生成），它结束时酒馆也发「生成结束」。这一轮的请求还没发出去，就不是这一轮结束了。
+  // 请求发出去了也要等它的回复读完：插件的后台生成可能在这一轮还在等回复时结束（不是流式时停止按钮会收一下）
+  es.on(et.GENERATION_ENDED, () => {
+    const g = cur;
+    if (g?.claimed) void Promise.resolve(g.usage).then(() => { if (cur === g) onEnd(); });
+  });
   es.on(et.GENERATION_STOPPED, onStop);
   es.on(et.MESSAGE_RECEIVED, onReceived);
+  // 这一轮的记录比回复晚建好时，建好的那一刻挂上用量
+  effect(() => { void captures.value; untracked(attach); });
   // 玩家的消息在生成开始后才加进聊天：马上把小鸟挪回最下面
   for (const ev of [et.USER_MESSAGE_RENDERED, et.MESSAGE_SENT]) if (ev) es.on(ev, () => setTimeout(paintRow, 0));
   for (const ev of [et.CHARACTER_MESSAGE_RENDERED, et.USER_MESSAGE_RENDERED, et.MESSAGE_SWIPED, et.MESSAGE_UPDATED, et.MESSAGE_EDITED]) {

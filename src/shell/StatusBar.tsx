@@ -13,7 +13,7 @@ import { sourcesTick } from '../tools/sources';
 import { working } from '../st/busy';
 import { openDrawer, openDrawers, type DrawerKey } from './drawers';
 import { planForView, statusTick } from './EnvStatus';
-import { apiOnline, chatTick, personaTick } from './Shell';
+import { apiOnline, chatTick, connectingApi, personaTick } from './Shell';
 import { personaThumb } from '../st/personas';
 import { openView } from '../ui/views';
 import { pickPersona } from '../ui/pages/setupParts';
@@ -108,7 +108,9 @@ export function StatusBar() {
   const cardModel = char ? s.profiles[char.avatar]?.model : undefined;
   const wantModel = cardModel ?? (char && recPreset ? presetModel(recPreset) ?? undefined : undefined);
   const conn = activeConnection();
-  const modelWarn = !apiOnline.value ? t('API 没连上') : wantModel && !sameModel(wantModel, model) ? (cardModel ? t('这张卡专用 {model}', { model: modelLabel(wantModel) }) : t('预设专用 {model}', { model: modelLabel(wantModel) })) : undefined;
+  // 正在连 API：模型那一项转圈、写正在连什么；这时不算「没连上」，预设那一项也不转（预设已经换好了）
+  const api = connectingApi();
+  const modelWarn = api ? undefined : !apiOnline.value ? t('API 没连上') : wantModel && !sameModel(wantModel, model) ? (cardModel ? t('这张卡专用 {model}', { model: modelLabel(wantModel) }) : t('预设专用 {model}', { model: modelLabel(wantModel) })) : undefined;
   const shortModel = conn.model ? conn.model.split('/').pop()! : t('没选模型');
 
   // 世界书
@@ -120,8 +122,8 @@ export function StatusBar() {
 
   return (
     <div class="rbt-statusbar" aria-label={t('现在用的预设、模型、世界书和人设')}>
-      <Item kind="preset" drawer="preset" icon="fa-sliders" text={preset || t('无')} title={t('预设：{name}', { name: preset || t('（没有）') })} warn={presetWarn} busy={working.value.has('preset')} />
-      <Item kind="model" drawer="api" icon="fa-plug" text={shortModel} title={t('API：{api}\n模型：{model}', { api: conn.api, model: conn.model || t('（没选）') })} warn={modelWarn} busy={working.value.has('model')} />
+      <Item kind="preset" drawer="preset" icon="fa-sliders" text={preset || t('无')} title={t('预设：{name}', { name: preset || t('（没有）') })} warn={presetWarn} busy={working.value.has('preset') && !api} />
+      <Item kind="model" drawer="api" icon="fa-plug" text={api ? t('正在连接 {api}', { api }) : shortModel} title={t('API：{api}\n模型：{model}', { api: conn.api, model: conn.model || t('（没选）') })} warn={modelWarn} busy={working.value.has('model') || !!api} />
       <Item kind="world" drawer="worldinfo" icon="fa-book-atlas" text={w.count ? String(w.count) : t('无')} title={w.title} warn={w.warn} />
       {p.avatar && (
         <Item

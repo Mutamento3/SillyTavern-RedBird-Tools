@@ -8,16 +8,16 @@ import type { Category } from '../core/attribute';
 import { cacheBreak, costRows, PART_OF, sentParts, type CacheBreak, type CostRow, type Part } from '../core/costSplit';
 import { floorsText, unsentFloors } from '../core/budget';
 import { fmtDuration, fmtMoney, readTiming, readUsage, sideCost, type ReplyUsage } from '../core/usage';
-import type { Capture } from '../tools/flow/capture';
+import { genTypeLabel, type Capture } from '../tools/flow/capture';
 import { chatCost, openRouterBalance, pluginName, priceFor, usageTick } from '../tools/flow/usage';
 import { ctx } from '../st/st';
 import { openPresetField } from '../shell/drawers';
-import { fmtTokens, useTokenCount } from './common';
+import { fmtTokens } from './common';
 import { USAGE_COPY as U } from './copy';
 import { ContextChart, CostChart, TimeChart, useFloors } from './FlowChat';
 import { PART_COLOR, PART_NAME } from './FlowSent';
 import type { SentView } from '../core/sentItems';
-import { t } from '../i18n/i18n';
+import { labelText, t, type Label } from '../i18n/i18n';
 
 // ------------------------------------------------------------- 公共 ---
 
@@ -146,14 +146,15 @@ interface CacheNote {
 
 /** 开头从哪一块开始和上一轮不同：用玩家认得的名字说出来。 */
 /** 开头变了：哪一条和上一轮不同。具体在哪、改哪一条，去「发给 AI 的内容」看分隔线。 */
-function changedText(at: { label: string; category: Category }): { reason: string; action: string } {
+function changedText(at: { label: Label; category: Category }): { reason: string; action: string } {
   const c = at.category;
-  const floor = /^#(\d+)/.exec(at.label)?.[1];
-  const what = c.startsWith('wi_') ? t('世界书「{name}」', { name: at.label.replace(/^.+? · /, '') })
-    : c === 'preset' ? t('预设条目「{name}」', { name: at.label })
+  const label = labelText(at.label);
+  const floor = /^#(\d+)/.exec(label)?.[1];
+  const what = c.startsWith('wi_') ? t('世界书「{name}」', { name: label.replace(/^.+? · /, '') })
+    : c === 'preset' ? t('预设条目「{name}」', { name: label })
     : c === 'character' ? t('角色卡') : c === 'persona' ? t('用户人设')
-    : c === 'extension' ? t('插件「{name}」插入的内容', { name: at.label })
-    : floor ? t('第 {n} 楼', { n: floor }) : t('「{name}」', { name: at.label });
+    : c === 'extension' ? t('插件「{name}」插入的内容', { name: label })
+    : floor ? t('第 {n} 楼', { n: floor }) : t('「{name}」', { name: label });
   const action = c.startsWith('wi_') ? t('把这条世界书的位置改成「按深度」可以减少全价部分，但剧情可能会变。')
     : c === 'preset' ? t('把这个预设条目移到聊天记录后面可以减少全价部分。')
     : c === 'character' || c === 'persona' ? t('可能用了随机、时间这类宏。')
@@ -567,8 +568,8 @@ export function ContextSection({ cap, v, onOpenSent }: { cap: Capture; v: SentVi
   const { sent, unsent } = floorsOf(cap);
   const sentFloors = [...new Set(sent)].sort((a, c) => a - c);
   // 酒馆自带的「总结」「向量记忆」插进来的内容有固定标记，认得准；第三方插件靠名字猜不准，不算
-  const memory = [...new Set(cap.result.messages.flatMap((m) => m.segments.map((s) => s.label)))]
-    .map((l) => ({ [t('总结（Summarize）')]: t('总结'), [t('向量记忆')]: t('向量记忆') } as Record<string, string>)[l]).find(Boolean);
+  const memory = cap.result.messages.flatMap((m) => m.segments.map((s) => (typeof s.label === 'string' ? s.label : s.label.zh)))
+    .map((zh) => ({ '总结（Summarize）': t('总结'), 向量记忆: t('向量记忆') } as Record<string, string>)[zh]).find(Boolean);
   return (
     <Sec title={t('输入')} right={<UnitToggle />}>
       <div class="rbt-in-top">
@@ -640,25 +641,21 @@ function timingOf(u: ReplyUsage): { wait: number; think: number; write: number; 
 
 /**
  * 这一轮回复写了多少 Token（思考在内）、其中思考多少：接口给的准数；
- * 接口没给（很多反代、公益站不带用量）就用酒馆的分词器数这一楼，和酒馆每楼显示的 Token 数一样。还没数完 = null。
+ * 接口没给（很多反代、公益站不带用量）就用写完时酒馆分词器数的（和酒馆每楼显示的 Token 数一样）。还没数完 = null。
  */
-function useReplyTokens(cap: Capture): { out: number; think: number } | null {
-  const u = cap.usage;
-  const m = u?.output ? null : ctx().chat?.[cap.targetFloor ?? -1];
-  const think = useTokenCount(m ? String(m.extra?.reasoning ?? '') : '');
-  const text = useTokenCount(m ? String(m.mes ?? '') : '');
-  if (u?.output) return { out: u.output, think: u.reasoning ?? 0 };
-  return think == null || text == null ? null : { out: think + text, think };
+function replyTokens(u: ReplyUsage | undefined): { out: number; think: number } | null {
+  return u?.output ? { out: u.output, think: u.reasoning ?? 0 } : u?.counted ?? null;
 }
 
 /** 「回复」：AI 写了多少 Token，占最大回复长度多少，思考和正文各多少。预览还没写，不显示。 */
 export function OutputSection({ cap }: { cap: Capture }) {
   const u: ReplyUsage | undefined = cap.usage;
-  const r = useReplyTokens(cap);
+  const r = replyTokens(cap.usage);
   if (cap.genType === 'preview') return null;
   const head = (body: preact.ComponentChildren) => <Sec title={t('回复')} right={<UnitToggle />}>{body}</Sec>;
   if (!u || (!u.output && u.wait == null)) return head(<p class="rbt-sec-note">{t('写完后显示。')}</p>);
-  if (!r) return head(null);
+  // 没有数（旧版本记的、接口又没给用量的那几轮）：整块不显示，不留一个空标题
+  if (!r) return null;
   const { out, think: thinkTokens } = r;
   const text = Math.max(0, out - thinkTokens);
   const limit = cap.budget?.reply || 0;
@@ -690,7 +687,7 @@ export function OutputSection({ cap }: { cap: Capture }) {
 export function TimeSection({ cap }: { cap: Capture }) {
   const avg = useChatAverages();
   const u: ReplyUsage | undefined = cap.usage;
-  const r = useReplyTokens(cap);
+  const r = replyTokens(cap.usage);
   if (cap.genType === 'preview' || !u) return null;
   const tm = timingOf(u);
   if (!tm) return null;
@@ -734,7 +731,7 @@ export function roundTitle(c: Capture): string {
   const today = new Date().toDateString() === c.time.toDateString();
   const time = `${today ? '' : `${p2(c.time.getMonth() + 1)}-${p2(c.time.getDate())} `}${p2(c.time.getHours())}:${p2(c.time.getMinutes())}`;
   if (c.genType === 'preview') return t('预览 · {time}', { time });
-  if (c.targetFloor === null) return `${c.genTypeLabel} · ${time}`;
+  if (c.targetFloor === null) return `${genTypeLabel(c.genType)} · ${time}`;
   const kind = ['swipe', 'regenerate'].includes(c.genType) ? t('重新生成') : c.genType === 'continue' ? t('继续') : '';
   return [t('第 {n} 楼回复', { n: c.targetFloor }), kind, time].filter(Boolean).join(' · ');
 }

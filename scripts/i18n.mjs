@@ -19,7 +19,8 @@ const only = process.argv.slice(2).map((f) => join(root, f));
 
 const CJK = /[一-鿿]/;
 const unescape = (s) => s.replace(/\\(.)/g, (_, c) => ({ n: '\n', t: '\t' })[c] ?? c);
-const T_CALL = /\bt\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/g;
+// t('…') 和 L('…')（存起来、显示时再翻译的名字）里的原句
+const T_CALL = /\b[tL]\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/g;
 
 const used = new Set();
 const loose = [];

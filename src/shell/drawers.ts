@@ -5,7 +5,7 @@
  * 原则：每个时刻用户只关注一件事。打开面板就是要专心调它，所以给足空间，不和聊天挤在一起。
  * 开关一律通过点击酒馆自己的 .drawer-toggle 完成，所以酒馆的逻辑（互斥、钉住、动画）都保留。
  */
-import { effect, signal } from '@preact/signals';
+import { effect, signal, untracked } from '@preact/signals';
 import { titleBarElement } from '../ui/TitleBar';
 import { t } from '../i18n/i18n';
 import { currentChatKey } from './recent';
@@ -344,7 +344,8 @@ function closeAllOpen(): void {
 function installExtDrawers(): void {
   extMo = new MutationObserver(syncOpenState);
   // 打开三栏界面时找一遍（关着时 scanExtDrawers 什么都不做）
-  effect(() => { if (shellOn.value) scanExtDrawers(); });
+  // 只跟着三栏开关走：scanExtDrawers 里读的面板开关状态不算（不然每开关一个面板都整个找一遍）
+  effect(() => { if (shellOn.value) untracked(scanExtDrawers); });
   const host = document.getElementById('top-settings-holder');
   if (!host) return;
   // 插件常常在酒馆启动后才把按钮加进来，有变动就再找一遍

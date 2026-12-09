@@ -23,7 +23,7 @@ import { APP_NAME, ctx, currentCharacter, loaded, settings, toast, type Any, typ
 import { undoable } from '../undo';
 import { personaIds, personaLabel, personaName, personaThumb, personaTitle } from '../../st/personas';
 import { LOOK_NAME } from '../copy';
-import { Empty, Tag } from '../common';
+import { Empty, Tag, useBatch } from '../common';
 import { MoreMenu } from '../Menu';
 import { GLOBAL_TAB_LABELS, openDetail } from '../views';
 import { bindPersona, boundPersonas, personaTick, unbindPersona, watchPersonas } from './parts';
@@ -309,7 +309,8 @@ export function CardsTablePage() {
     <div class="rbt-page rbt-ct">
       <Toolbar q={q} setQ={setQ} sort={sort} setSort={setSort} count={shown.length} />
       {!shown.length && <Empty>{t('没有符合的角色。')}</Empty>}
-      {shown.length > 0 && <Table rows={shown} />}
+      {/* 换了搜索词或排序：从头画起，回到最上面 */}
+      {shown.length > 0 && <Table key={`${sort}|${q}`} rows={shown} />}
     </div>
   );
 }
@@ -364,8 +365,12 @@ function globals(): Record<PickKey, string> {
   };
 }
 
+/** 一次画多少行，快滑到底再加这么多（见 useBatch）。 */
+const STEP = 60;
+
 function Table({ rows }: { rows: Row[] }) {
   const [ref, edge, measure] = useEdges();
+  const [n, , more] = useBatch(ref, rows.length, STEP);
   const g = globals();
   return (
     <div ref={ref} class={`rbt-ct-scroll${edge}`} onScroll={measure}>
@@ -374,7 +379,7 @@ function Table({ rows }: { rows: Row[] }) {
           <tr><th>{t('角色@@列')}</th><Head k="preset" g={g.preset} /><Head k="model" g={g.model} /><Head k="persona" g={g.persona} /><Head k="theme" g={g.theme} /><th>{COL.worlds}</th><th>{COL.regex}</th><th /></tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
+          {rows.slice(0, n).map((r) => (
             <tr key={r.avatar} class={r.isCurrent ? 'current' : ''}>
               <td><Who r={r} /></td>
               <td><PresetCell r={r} /></td>
@@ -388,6 +393,7 @@ function Table({ rows }: { rows: Row[] }) {
           ))}
         </tbody>
       </table>
+      {more}
     </div>
   );
 }
