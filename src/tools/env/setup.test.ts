@@ -1,0 +1,205 @@
+/**
+ * 换回全局（moveTo）和排队（inTurn）：酒馆那边用假的，能让换预设、换模型失败或变慢。
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const h = vi.hoisted(() => {
+  const live = {
+    preset: 'G',
+    model: { source: 'custom', model: 'g' } as { source: string; model: string },
+    presets: ['G', 'A', 'B'],
+    char: 'a.png' as string | null,
+    failPreset: false,
+    failModel: false,
+    slow: 0,
+  };
+  const store: { profiles: Record<string, unknown>; baseline?: { avatar: string; items: Record<string, { before: unknown; after: unknown }> } } = { profiles: {} };
+  const toasts: string[] = [];
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  return { live, store, toasts, wait };
+});
+
+vi.mock('../../st/st', () => ({
+  APP_NAME: 'x',
+  charaFileName: (a: string) => a.replace(/\.png$/, ''),
+  ctx: () => ({ getCurrentChatId: () => 'chat', characters: [{ avatar: 'a.png', name: 'A卡' }, { avatar: 'b.png', name: 'B卡' }] }),
+  currentCharacter: () => (h.live.char ? { avatar: h.live.char, name: h.live.char } : undefined),
+  loaded: { worldInfo: { selected_world_info: [], world_names: [] }, regexEngine: { getScriptsByType: () => [], saveScriptsByType: async () => {} } },
+  reloadChatSafe: async () => {},
+  runSlash: async () => {},
+  saveSettings: () => {},
+  settings: () => h.store,
+  slashQuote: (s: string) => s,
+  toast: (_kind: string, text: string) => { h.toasts.push(text); },
+}));
+vi.mock('../../st/store', () => ({ markDeleted: () => {} }));
+vi.mock('../sources', () => ({ updateSource: () => {} }));
+vi.mock('../../shell/drawers', () => ({ openDrawer: () => {} }));
+vi.mock('../cards/cards', () => ({
+  archiveVersion: { value: 0 },
+  currentPresetName: () => h.live.preset,
+  presetApi: () => 'openai',
+  presetNames: () => h.live.presets,
+  worldNames: () => [],
+  switchPreset: async (name: string) => { await h.wait(h.live.slow); if (!h.live.failPreset) h.live.preset = name; return true; },
+}));
+vi.mock('../model', () => {
+  const sameModel = (a: { source: string; model: string } | null | undefined, b: { source: string; model: string } | null | undefined) => !!a && !!b && a.source === b.source && a.model === b.model;
+  return {
+    currentModel: () => h.live.model,
+    modelLabel: (m: { model: string }) => m.model,
+    modelsApply: () => true,
+    presetBindsConnection: () => false,
+    presetConnection: () => null,
+    sameModel,
+    setModel: async (m: { source: string; model: string }) => { if (h.live.failModel) return false; h.live.model = m; return true; },
+    withoutModelGuard: (f: () => Promise<boolean>) => f(),
+    writePresetModel: async () => true,
+  };
+});
+
+import { globalValue, inTurn, moveTo, revertCard, setCardItem } from './setup';
+
+const G = { source: 'custom', model: 'g' };
+const A1 = { source: 'custom', model: 'a1' };
+
+beforeEach(() => {
+  Object.assign(h.live, { preset: 'G', model: G, presets: ['G', 'A', 'B'], char: 'a.png', failPreset: false, failModel: false, slow: 0 });
+  h.store.profiles = {};
+  delete h.store.baseline;
+  h.toasts.length = 0;
+});
+
+describe('moveTo：换回全局', () => {
+  it('回首页，换回成功：记录删掉', async () => {
+    h.live.preset = 'A';
+    h.store.baseline = { avatar: 'a.png', items: { preset: { before: 'G', after: 'A' } } };
+    h.live.char = null;
+    await moveTo(null);
+    expect(h.live.preset).toBe('G');
+    expect(h.store.baseline).toBeUndefined();
+  });
+
+  it('回首页，预设没换回去：原来的全局值还记着，下次再换', async () => {
+    h.live.preset = 'A';
+    h.store.baseline = { avatar: 'a.png', items: { preset: { before: 'G', after: 'A' } } };
+    h.live.char = null;
+    h.live.failPreset = true;
+    await moveTo(null);
+    expect(h.live.preset).toBe('A');
+    expect(h.store.baseline).toEqual({ avatar: 'a.png', items: { preset: { before: 'G', after: 'A' } } });
+    expect(globalValue('preset')).toBe('G');
+    h.live.failPreset = false;
+    await moveTo(null);
+    expect(h.live.preset).toBe('G');
+    expect(h.store.baseline).toBeUndefined();
+  });
+
+  it('换到另一张卡，全局模型没换回去：记在新卡名下，要提示，离开新卡时再换', async () => {
+    h.live.model = A1;
+    h.store.baseline = { avatar: 'a.png', items: { model: { before: G, after: A1 } } };
+    h.live.char = 'b.png';
+    h.live.failModel = true;
+    await moveTo('b.png');
+    expect(h.store.baseline).toEqual({ avatar: 'b.png', items: { model: { before: G, after: A1 } } });
+    expect(globalValue('model')).toEqual(G);
+    expect(h.toasts.length).toBe(1);
+    h.live.failModel = false;
+    h.live.char = null;
+    await moveTo(null);
+    expect(h.live.model).toEqual(G);
+    expect(h.store.baseline).toBeUndefined();
+  });
+
+  it('换到另一张卡，新卡有自己的预设：原值是全局的，不是上一张卡的', async () => {
+    h.live.preset = 'A';
+    h.store.baseline = { avatar: 'a.png', items: { preset: { before: 'G', after: 'A' } } };
+    h.live.char = 'b.png';
+    await moveTo('b.png', { preset: 'B' }, ['preset']);
+    expect(h.live.preset).toBe('B');
+    expect(h.store.baseline).toEqual({ avatar: 'b.png', items: { preset: { before: 'G', after: 'B' } } });
+  });
+
+  it('原来的全局预设已经删掉：不记，现在的就是全局', async () => {
+    h.live.preset = 'A';
+    h.live.presets = ['A', 'B'];
+    h.store.baseline = { avatar: 'a.png', items: { preset: { before: 'G', after: 'A' } } };
+    h.live.char = null;
+    await moveTo(null);
+    expect(h.live.preset).toBe('A');
+    expect(h.store.baseline).toBeUndefined();
+  });
+});
+
+describe('在角色档案里改回全局', () => {
+  const onA = () => {
+    h.live.preset = 'A';
+    h.store.profiles = { 'a.png': { cardName: 'A卡', preset: { api: 'openai', name: 'A' }, v: 2 } };
+    h.store.baseline = { avatar: 'a.png', items: { preset: { before: 'G', after: 'A' } } };
+  };
+
+  it('这一项改回全局，换成了：记录删掉', async () => {
+    onA();
+    await setCardItem('a.png', 'A卡', 'preset', null);
+    expect(h.live.preset).toBe('G');
+    expect(h.store.baseline).toBeUndefined();
+  });
+
+  it('这一项改回全局，没换成：原来的全局值还记着，离卡时再换', async () => {
+    onA();
+    h.live.failPreset = true;
+    await setCardItem('a.png', 'A卡', 'preset', null);
+    expect(h.live.preset).toBe('A');
+    expect(globalValue('preset')).toBe('G');
+    h.live.failPreset = false;
+    h.live.char = null;
+    await moveTo(null);
+    expect(h.live.preset).toBe('G');
+    expect(h.store.baseline).toBeUndefined();
+  });
+
+  it('整张卡改回全局，没换成：原来的全局值还记着', async () => {
+    onA();
+    h.live.failPreset = true;
+    await revertCard('a.png');
+    expect(h.store.profiles['a.png']).toBeUndefined();
+    expect(globalValue('preset')).toBe('G');
+  });
+
+  it('整张卡改回全局，排到时已经切到另一张卡：不把全局值换到那张卡上', async () => {
+    onA();
+    const first = inTurn(() => h.wait(20));
+    const revert = revertCard('a.png');
+    // 切到 B 卡（它有自己的预设），换卡排在「改回全局」前面做完
+    h.live.char = 'b.png';
+    const sw = inTurn(() => moveTo('b.png', { preset: 'B' }, ['preset']));
+    await Promise.all([first, revert, sw]);
+    expect(h.live.preset).toBe('B');
+    expect(h.store.baseline).toEqual({ avatar: 'b.png', items: { preset: { before: 'G', after: 'B' } } });
+  });
+});
+
+describe('inTurn：一次只做一件', () => {
+  it('在角色档案里换预设（要一会儿），马上切到另一张卡：预设不落到那张卡上', async () => {
+    h.live.slow = 30;
+    const manual = setCardItem('a.png', 'A卡', 'preset', 'A');
+    // 预设换到一半时切卡：酒馆已经换到 B 卡，工具箱的换卡排在后面
+    await h.wait(5);
+    h.live.char = 'b.png';
+    const sw = inTurn(() => moveTo('b.png'));
+    await Promise.all([manual, sw]);
+    expect(h.live.preset).toBe('G');
+    expect(h.store.baseline).toBeUndefined();
+    expect((h.store.profiles['a.png'] as { preset?: { name: string } }).preset?.name).toBe('A');
+  });
+
+  it('排到的时候这张卡已经不开着了：只改记录，不换', async () => {
+    h.live.slow = 30;
+    const first = inTurn(() => h.wait(20));
+    const manual = setCardItem('a.png', 'A卡', 'preset', 'A');
+    h.live.char = 'b.png';
+    await Promise.all([first, manual]);
+    expect(h.live.preset).toBe('G');
+    expect(h.store.baseline).toBeUndefined();
+  });
+});

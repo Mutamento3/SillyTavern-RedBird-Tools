@@ -13,7 +13,7 @@ import { apiLabel, archiveVersion, bindCardWorld, currentPresetName, presetApi, 
 import { currentModel, modelLabel, modelsApply, sameModel, SOURCE_LABEL, stModelList, type ModelChoice } from '../../tools/model';
 import { attachBook, attachedBooks, bookOwners, cardUses, detachBook, globalRegex, globalValue, makeGlobal, presetModel, profileOf, setCardItem, setCardUse, worldFacts } from '../../tools/env/setup';
 import { buildEnvReport } from '../../tools/env/env';
-import { entriesText } from '../../tools/worldCounts';
+import { entriesText, rereadEntries } from '../../tools/worldCounts';
 import { openDrawer } from '../../shell/drawers';
 import { working } from '../../st/busy';
 import { bindPersona, boundPersonas, personaTick, unbindPersona, watchPersonas } from './parts';
@@ -465,6 +465,8 @@ export function WorldSetupSection({ info, openWorld, cardBook }: { info: CardInf
   const [open, setOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const avatar = info.avatar;
+  // 每次打开（或换一张卡看）重读条数：这期间书可能在酒馆里删掉又导入了
+  useEffect(rereadEntries, [avatar]);
   const live = info.isCurrent;
   const set = profileOf(avatar)?.worlds ?? {};
   const facts = worldFacts(avatar);

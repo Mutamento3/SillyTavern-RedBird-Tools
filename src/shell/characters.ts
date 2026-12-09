@@ -173,7 +173,7 @@ export async function openCharacter(it: CharItem): Promise<void> {
   try {
     if (isCurrent(it)) return;
     if (it.kind === 'group') {
-      await opening({ name: it.name }, () => openGroup(it.ref));
+      await opening({ name: it.name, group: it.ref }, () => openGroup(it.ref));
     } else if (canSwitchChat()) {
       await openCard(it.ref, it.name);
     }

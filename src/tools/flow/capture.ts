@@ -99,10 +99,18 @@ export function restoreCaptures(list: Omit<Capture, 'id'>[]): void {
 
 let pendingWI: Any[] = [];
 /**
- * 这一轮正文的请求准备好的时间（用量那边靠它认出哪个请求是正文：这之前插件发的请求不算）。
+ * 最近一个正文请求：它那一轮的编号，什么时候准备好的（用量那边靠它认出哪个请求是正文：这之前插件发的请求不算）。
  * 是不是正文，看酒馆发请求前自己写的类型（见 installFlowCapture 的 onRequest），不从「生成开始 / 结束」去推。
  */
-export let mainPromptAt = 0;
+export let mainPrompt = { id: 0, at: 0 };
+/** 还在等页面空闲、没建好的轮次：编号 → 比它先到的回复用量 */
+const building = new Map<number, ReplyUsage | null>();
+/** 回复写完：把用量挂到它那一轮上（按编号）。那一轮还没建好就先放着，建好时带上。 */
+export function setRoundUsage(id: number, usage: ReplyUsage): void {
+  const cap = captures.value.find((c) => c.id === id);
+  if (cap) { cap.usage = usage; captures.value = [...captures.value]; }
+  else if (building.has(id)) building.set(id, usage);
+}
 /** 在聊天里点了某一楼的用量那一行：花费明细打开这一楼那一轮（看完就清掉） */
 export const flowFocus = signal<number | null>(null);
 
@@ -256,7 +264,7 @@ function presetName(): string {
 // ------------------------------------------------------------- capture ---
 
 /** chatLen：拼好提示词那一刻聊天有几楼（分析是等页面空闲才做的，那时 AI 这一楼可能已经开始写、加进聊天了） */
-function buildCapture(chatOut: Any[], structured: StructuredMessage[], wiRaw: Any[], type: string, chatLen: number): Capture {
+function buildCapture(id: number, chatOut: Any[], structured: StructuredMessage[], wiRaw: Any[], type: string, chatLen: number): Capture {
   const c = ctx();
   const char = currentCharacter();
   const scopes = currentBookScopes();
@@ -286,7 +294,7 @@ function buildCapture(chatOut: Any[], structured: StructuredMessage[], wiRaw: An
     : ['swipe', 'continue'].includes(type) ? chat.length - 1 : chat.length;
 
   return {
-    id: nextId++,
+    id,
     time: new Date(),
     chatId: chatId(),
     genType: type,
@@ -341,8 +349,10 @@ export function installFlowCapture(): void {
     pendingWI = Array.isArray(entries) ? [...entries] : [];
   });
 
-  /** 记一轮。messages：发给 AI 的消息；type：哪种生成；dry：预览（不发请求，要马上出结果）。 */
-  const record = (messages: Any[], type: string, dry: boolean) => {
+  /** 记一轮，回它的编号。messages：发给 AI 的消息；type：哪种生成；dry：预览（不发请求，要马上出结果）。 */
+  const record = (messages: Any[], type: string, dry: boolean): number => {
+    const id = nextId++;
+    building.set(id, null);
     // Snapshot synchronously (later code may mutate), analyse after the request is on its way.
     const chatOut = messages.map((m: Any) => ({ role: m.role, content: m.content }));
     const structured = flattenCollection(loaded.openai?.promptManager?.messages);
@@ -359,13 +369,16 @@ export function installFlowCapture(): void {
       else setTimeout(fn, 0);
     };
     later(() => {
+      const usage = building.get(id);
+      building.delete(id);
       // 等空闲的时候换了聊天：不记这一轮（分析要读角色、预设、聊天这些「现在」的东西，会混进另一段聊天）
       if (chatId() !== at) return;
       const t0 = performance.now();
       try {
-        const cap = buildCapture(chatOut, structured, wiRaw, type, chatLen);
+        const cap = buildCapture(id, chatOut, structured, wiRaw, type, chatLen);
         cap.result = scaleTokens(cap.result, stTokens);
         cap.budget = budget;
+        if (usage) cap.usage = usage;
         // 原始提示词只留最新一轮（导出诊断只用最新的），旧的几轮去掉这一份
         setCaptures([cap, ...captures.value.map((x) => (x.rawChat.length ? { ...x, rawChat: [] } : x))]);
       } catch (e) {
@@ -373,6 +386,7 @@ export function installFlowCapture(): void {
       }
       slow('分析这一轮提示词', t0);
     });
+    return id;
   };
 
   // 预览不发请求，只有「提示词拼好了」这一步
@@ -386,8 +400,8 @@ export function installFlowCapture(): void {
     if (!data || !Array.isArray(data.messages)) return;
     const type = typeof data.type === 'string' && data.type ? data.type : 'quiet';
     // 扮演用户不写进聊天里的某一楼，用量那边也不跟（见 usage.ts 的 onStart）
-    if (type !== 'quiet' && type !== 'impersonate') mainPromptAt = Date.now();
-    record(data.messages, type, false);
+    const id = record(data.messages, type, false);
+    if (type !== 'quiet' && type !== 'impersonate') mainPrompt = { id, at: Date.now() };
   };
 
   // Run after every other listener (e.g. EJS templates) so we see the final text.

@@ -8,7 +8,7 @@
  *    同一个聊天里，你自己选了别的书就不再动它。
  */
 import { t } from '../i18n/i18n';
-import { ctx } from '../st/st';
+import { chatId as chatNow, ctx } from '../st/st';
 import { currentBookScopes } from '../tools/flow/capture';
 import { isPhone } from '../ui/Menu';
 import { openDrawers, sheetNoteElement } from './drawers';
@@ -89,7 +89,7 @@ function render(): void {
 let autoDoneFor = '';
 
 function autoSelect(): void {
-  const chatId = String(ctx().getCurrentChatId?.() ?? '');
+  const chatId = chatNow();
   if (!chatId || autoDoneFor === chatId) return;
   autoDoneFor = chatId;
   const groups = loadedGroups();

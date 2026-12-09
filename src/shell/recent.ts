@@ -155,7 +155,7 @@ export async function openRecentChat(r: RecentChat): Promise<void> {
   try {
     if (r.group) {
       if (c.groupId === r.group) await openGroup(r.group, r.chatId);
-      else await opening({ name: r.name }, () => openGroup(r.group, r.chatId));
+      else await opening({ name: r.name, group: r.group, chat: r.chatId }, () => openGroup(r.group, r.chatId));
       return;
     }
     const idx = c.characters.findIndex((x: Any) => x.avatar === r.avatar);
@@ -171,7 +171,7 @@ export async function openRecentChat(r: RecentChat): Promise<void> {
       if (String(ctx().getCurrentChatId?.() ?? '') !== r.chatId) await ctx().openCharacterChat(r.chatId);
     };
     // 换卡才显示「正在打开」；同一张卡里换存档很快，不用
-    if (String(c.characterId) !== String(idx) || c.groupId) await opening({ name: r.name, char: c.characters[idx] }, openChat);
+    if (String(c.characterId) !== String(idx) || c.groupId) await opening({ name: r.name, char: c.characters[idx], chat: r.chatId }, openChat);
     else await openChat();
   } catch (e) {
     console.error('[RedBird] open chat failed', e);

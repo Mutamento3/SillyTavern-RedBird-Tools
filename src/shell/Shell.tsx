@@ -15,7 +15,7 @@ import { panelOpen } from '../ui/Panel';
 import { openGlobal, sheetOpen, shellActive } from '../ui/views';
 import { DRAWERS, drawerButtonHandlers, extButtonHandlers, extDrawers, openDrawers, openExt, type DrawerKey, type ExtDrawer } from './drawers';
 import { ToolboxButton } from './EnvStatus';
-import { applyingCard, applyingPreset, waiting, type Waiting } from '../tools/env/autoapply';
+import { applyingCard, applyingPreset, arrived, waiting, type Waiting } from '../tools/env/autoapply';
 import { lookApplying } from '../look/cardLook';
 import { openPersonaPicker, personaStatus, StatusBar, worldStatus } from './StatusBar';
 import { personaThumb } from '../st/personas';
@@ -108,7 +108,7 @@ function applyBodyClasses(): void {
  */
 export function dropOpening(): void {
   const w = waiting.value;
-  if (w && !homeActive.value && (!w.avatar || currentCharacter()?.avatar === w.avatar)) waiting.value = null;
+  if (w && !homeActive.value && arrived(w)) waiting.value = null;
 }
 
 export function setShellEnabled(on: boolean): void {

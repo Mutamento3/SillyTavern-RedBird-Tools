@@ -7,9 +7,9 @@
   "css": "dist/style.css",
   "generate_interceptor": "rbtThinkInterceptor",
   "author": "RedBird",
-  "version": "0.6.59",
+  "version": "0.6.60",
   "auto_update": true,
   "homePage": "https://github.com/RebBirdTD/SillyTavern-RedBird-Tools",
-  "rbt_whats_new": "点一张卡后，顶栏马上显示它的名字和现在做到哪一步。卡很多时，首页的筛选、排序和多选更快。",
-  "rbt_whats_new_en": "After you tap a card, the top bar shows its name and the current step right away. With many cards, filtering, sorting and selecting on Home are faster."
+  "rbt_whats_new": "换设置后马上切卡，预设和模型不会再落到下一张卡上。复制的卡不再和原卡共用花费明细。",
+  "rbt_whats_new_en": "Changing a setting and switching cards right away no longer leaves the preset or model on the next card. A duplicated card no longer shares cost details with the original."
 }

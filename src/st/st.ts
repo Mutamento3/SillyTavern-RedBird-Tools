@@ -30,8 +30,19 @@ export function ctx(): Any {
   return st.getContext();
 }
 
-/** 现在开着的存档（没开 = ''）。要等一会儿的操作开始时记下，结束时再比一次：不一样就是玩家换了聊天 */
-export const chatId = (): string => String(ctx().getCurrentChatId?.() ?? '');
+/**
+ * 认一段聊天用的键：聊天是谁的（角色卡的头像文件名，群聊是「g:」加群 ID）+ 存档名。
+ * 只用存档名认不出复制出来的卡：复制的卡存档名和原卡一样。name 是现在开着的卡或群里的存档名。
+ */
+export const chatKeyOf = (name: string): string => {
+  const c = ctx();
+  return `${c.groupId ? `g:${c.groupId}` : String(currentCharacter()?.avatar ?? '')}/${name}`;
+};
+/** 现在开着的聊天（没开 = ''）。要等一会儿的操作开始时记下，结束时再比一次：不一样就是玩家换了聊天 */
+export const chatId = (): string => {
+  const name = String(ctx().getCurrentChatId?.() ?? '');
+  return name ? chatKeyOf(name) : '';
+};
 
 const moduleCache = new Map<string, Promise<Any>>();
 

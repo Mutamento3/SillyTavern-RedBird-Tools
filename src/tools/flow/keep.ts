@@ -1,7 +1,7 @@
 /**
  * 花费明细的「本轮」存到浏览器里（IndexedDB），刷新、换存档再回来还能看。
  *
- * 数据（两个存储，键都是 chatId）：
+ * 数据（两个存储，键都是 chatId：st.ts 的 chatId()，卡或群 + 存档名）：
  * - rounds：{ chatId, rounds }，这个存档最近 KEEP_ROUNDS 轮自己的回复（最新一轮 + 上一轮，「比上一轮」和缓存分界要用上一轮）。
  *   插件后台调用、预览不存；原始提示词（rawChat）不存。
  * - meta：{ chatId, openedAt, size }，算空间只读这个，不用把每个存档的全文都读出来。
@@ -10,7 +10,7 @@
  * 什么时候写：本轮的轮次或用量变了之后，页面空闲时写一次（存哪个存档在变的时候就定好）。什么时候读：换到一个存档时。
  */
 import { effect } from '@preact/signals';
-import { ctx } from '../../st/st';
+import { chatId as chatNow, chatKeyOf, ctx } from '../../st/st';
 import { captures, renameCaptures, restoreCaptures, type Capture } from './capture';
 import { usageTick } from './usage';
 
@@ -28,8 +28,8 @@ let dbp: Promise<IDBDatabase | null> | null = null;
 function db(): Promise<IDBDatabase | null> {
   dbp ??= new Promise<IDBDatabase | null>((resolve) => {
     try {
-      // 第 2 版加了 meta。第 1 版（开发时的版本）的记录没有 meta、不会被淘汰：整个删掉重建
-      const req = indexedDB.open(DB, 2);
+      // 第 3 版：键从存档名改成「卡或群 + 存档名」（复制出来的卡和原卡存档名一样，会互相串）。旧记录认不出是哪张卡的：整个删掉重建
+      const req = indexedDB.open(DB, 3);
       req.onupgradeneeded = () => {
         const d = req.result;
         for (const name of [ROUNDS, META]) if (d.objectStoreNames.contains(name)) d.deleteObjectStore(name);
@@ -65,7 +65,6 @@ function tx(mode: IDBTransactionMode, body: (rounds: IDBObjectStore, meta: IDBOb
 }
 
 const mine = (c: Capture): boolean => c.genType !== 'quiet' && c.genType !== 'preview';
-const chatNow = (): string => String(ctx().getCurrentChatId?.() ?? '');
 const strip = (list: Capture[]): string => JSON.stringify(list.map(({ id: _id, rawChat: _raw, ...rest }) => rest));
 /** 一份轮次的签名：时间 + 用量（轮次内容不会变，只有用量会被原地改，比如插件后台调用记进来） */
 const sigOf = (list: { time: Date | string; usage?: unknown }[]): string => list.map((c) => `${new Date(c.time).getTime()}:${JSON.stringify(c.usage ?? null)}`).join('|');
@@ -135,10 +134,11 @@ export function installKeep(): void {
   const open = () => { const id = chatNow(); if (id) void load(id); };
   c.eventSource.on(c.eventTypes.CHAT_CHANGED, open);
   open();
-  // 删了存档：它的记录（里面有整份提示词）也删掉
+  // 删了存档（现在开着的卡或群的）：它的记录（里面有整份提示词）也删掉
   const drop = (name: unknown) => {
-    const id = String(name ?? '').replace(/\.jsonl$/, '');
-    if (!id) return;
+    const file = String(name ?? '').replace(/\.jsonl$/, '');
+    if (!file) return;
+    const id = chatKeyOf(file);
     saved.delete(id);
     void tx('readwrite', (rs, ms) => { rs.delete(id); ms.delete(id); });
   };
@@ -147,9 +147,9 @@ export function installKeep(): void {
   // 酒馆先用新名字重新打开聊天、再发这个事件，所以挪完再读一次
   const rename = async (e: unknown) => {
     const d = (e ?? {}) as { oldFileName?: unknown; newFileName?: unknown };
-    const from = String(d.oldFileName ?? '').replace(/\.jsonl$/, '');
-    const to = String(d.newFileName ?? '').replace(/\.jsonl$/, '');
-    if (!from || !to || from === to) return;
+    const [a, b] = [d.oldFileName, d.newFileName].map((x) => String(x ?? '').replace(/\.jsonl$/, ''));
+    if (!a || !b || a === b) return;
+    const from = chatKeyOf(a), to = chatKeyOf(b);
     renameCaptures(from, to);
     const sig = saved.get(from);
     saved.delete(from);

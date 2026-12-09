@@ -13,11 +13,11 @@ import { t } from '../../i18n/i18n';
 import { signal } from '@preact/signals';
 import { presetScriptLine } from '../scripts/notice';
 import { ctx, currentCharacter, loaded, settings, toast, type Any } from '../../st/st';
-import { cardInfo, findChar, extStatus, importCardWorld, installedExtensions, presetApi, presetNames, requiredExtensions } from '../cards/cards';
+import { cardInfo, currentPresetName, findChar, extStatus, importCardWorld, installedExtensions, presetApi, presetNames, requiredExtensions } from '../cards/cards';
 import { refreshEnv } from './env';
 import { activeConnection, apiConnected, currentModel, modelLabel, modelsApply, sameModel, type ModelChoice } from '../model';
 import { openDrawer } from '../../shell/drawers';
-import { bookOwners, globalRegex, globalWorlds, modelFor, moveTo, owed, ownBooks, liveValue, overriddenKeys, profileOf, recordBaseline, wear } from './setup';
+import { bookOwners, globalRegex, globalWorlds, inTurn, modelFor, moveTo, owed, ownBooks, liveValue, overriddenKeys, profileOf, recordBaseline, wear } from './setup';
 
 export interface PluginNeed { id: string; name: string; status: 'disabled' | 'missing' }
 
@@ -110,9 +110,6 @@ function targetsOf(plan: ApplyPlan, withModel: boolean): Record<string, unknown>
   return t;
 }
 
-/** 换卡时还在后台换的模型：离卡前要等它换完，不然离卡换回的值会被它盖掉。 */
-let modelJob: Promise<void> = Promise.resolve();
-
 /**
  * 换上这张卡的设置。`deferModel` 时先把预设、世界书、正则换好就返回（换卡时酒馆在等这一步才显示聊天），
  * 模型放到后面再换：换模型要连 API、等模型列表，手机上要一两秒，而显示聊天用不到它。
@@ -145,11 +142,12 @@ export async function applyPlan(plan: ApplyPlan, opts: { deferModel?: boolean; o
   for (const r of plan.regexOn) if (done.has(`r:${r.id}`)) changes.push(t('打开全局正则「{name}」', { name: r.name }));
   refreshEnv();
   if (opts.deferModel) {
-    // 不等它：让酒馆先把聊天显示出来
-    modelJob = (async () => {
+    // 不等它：让酒馆先把聊天显示出来。排在队里：这期间玩家切了卡或在角色档案里改了，先做那些
+    void inTurn(async () => {
       let more: string[] = [];
       try {
-        const m = plan.model;
+        // 排到的时候再定换成哪个：玩家可能刚在角色档案里换了预设或模型
+        const m = modelsApply() ? modelFor(plan.avatar, currentPresetName()) : undefined;
         if (m && !moved() && !sameModel(m, currentModel())) {
           const ok = (await wear(plan.avatar, { model: m })).length > 0;
           more = ok ? [t('模型换成 {model}', { model: modelLabel(m) })] : [t('没能换成模型 {model}', { model: modelLabel(m) })];
@@ -161,7 +159,7 @@ export async function applyPlan(plan: ApplyPlan, opts: { deferModel?: boolean; o
       }
       if (more.length && !moved()) refreshEnv();
       opts.onModel?.(more);
-    })();
+    });
   }
   return changes;
 }
@@ -177,15 +175,6 @@ export async function enablePluginsAndReload(ids: string[]): Promise<void> {
 
 let lastAvatar: string | null = null;
 let switchSeq = 0;
-/** 一次只换一张：后来的那次等前面的（离卡、进卡、后台换模型）都做完再开始。 */
-let queue: Promise<void> = Promise.resolve();
-
-/** 等正在换的卡（离卡、进卡、后台换模型）都做完再做 job，免得两边同时换模型（启动时的迁移用）。 */
-export function afterSwitches(job: () => Promise<void>): Promise<void> {
-  const j = queue.then(async () => { await modelJob; await job(); });
-  queue = j.catch(() => {});
-  return j;
-}
 
 /** Called on chat change. 进卡：换上这张卡的（上一张卡换上的一起换回）。回首页、进群聊：换回全局。 */
 export function autoApplyOnSwitch(openStatus: () => void): Promise<void> {
@@ -197,8 +186,8 @@ export function autoApplyOnSwitch(openStatus: () => void): Promise<void> {
   const my = ++switchSeq;
   // 现在就设，不等排到自己：顶栏的进度条从点下去一直走到换完，中间不断（见 Shell.tsx 的 progress）
   applyingCard.value = char?.name ?? null;
-  const job = queue.then(async () => {
-    await modelJob;
+  // 一次只换一张：后来的那次等前面的（离卡、进卡、后台换模型、玩家手动改的）都做完再开始（setup.ts 的 inTurn）
+  return inTurn(async () => {
     if (!char) {
       if (settings().baseline) await moveTo(null, {}, [], { inChatLoad: true });
       return;
@@ -207,20 +196,27 @@ export function autoApplyOnSwitch(openStatus: () => void): Promise<void> {
     await applyForCard(char, openStatus);
     // 先结束的那次不能把后来那张卡的进度条清掉
   }).finally(() => { if (my === switchSeq) { applyingCard.value = null; chatLoaded(); } });
-  queue = job.catch(() => {});
-  return job;
 }
 
-/** 玩家正在等的事：打开一张卡或一个群聊。loaded = 酒馆已经读完聊天（之后是换预设、酒馆和插件各自准备）。 */
-export interface Waiting { id: number; name: string; avatar?: string; loaded: boolean }
+/**
+ * 玩家正在等的事：打开一张卡（avatar）或一个群聊（group），chat 是指定要开的那个存档（没指定就是它上次的存档）。
+ * loaded = 酒馆已经读完聊天（之后是换预设、酒馆和插件各自准备）。
+ */
+export interface Waiting { id: number; name: string; avatar?: string; group?: string; chat?: string; loaded: boolean }
 export const waiting = signal<Waiting | null>(null);
+/** 酒馆现在开着的就是等的那一个。连点两张卡时，前一张卡的事件不能推进、撤掉后一张卡的提示。 */
+export function arrived(w: Waiting): boolean {
+  const c = ctx();
+  const here = w.group ? String(c.groupId ?? '') === w.group : String(currentCharacter()?.avatar ?? '') === w.avatar;
+  return here && (!w.chat || String(c.getCurrentChatId?.() ?? '') === w.chat);
+}
 /**
  * 顶栏「正在打开」的那行小字从「正在读取聊天」往下走。和「正在换成预设」同一拍设（applyForCard），
  * 不在刚收到酒馆的事件时设：中间隔十几毫秒，会先闪一下「酒馆和插件正在准备聊天」。
  */
 function chatLoaded(): void {
   const w = waiting.value;
-  if (w && !w.loaded) waiting.value = { ...w, loaded: true };
+  if (w && !w.loaded && arrived(w)) waiting.value = { ...w, loaded: true };
 }
 /** 后开始的那次接手界面上的提示：先结束的只清自己的（看 id） */
 let waitSeq = 0;
@@ -232,9 +228,9 @@ const afterPaint = () => new Promise<void>((r) => { requestAnimationFrame(() => 
  * 打开一张卡或一个群聊（job）。点了以后酒馆要忙几秒、页面不动，所以先把「正在打开谁」画出来，再让酒馆开始。
  * 画在哪见 Shell.tsx 的 OpeningWho。
  */
-export async function opening<T>(who: { name: string; char?: Any }, job: () => Promise<T>): Promise<T> {
+export async function opening<T>(who: { name: string; char?: Any; group?: string; chat?: string }, job: () => Promise<T>): Promise<T> {
   const id = ++waitSeq;
-  waiting.value = { id, name: who.name, avatar: who.char?.avatar, loaded: false };
+  waiting.value = { id, name: who.name, avatar: who.char?.avatar, group: who.group, chat: who.chat, loaded: false };
   await afterPaint();
   try { return await job(); } finally { if (waiting.value?.id === id) waiting.value = null; }
 }

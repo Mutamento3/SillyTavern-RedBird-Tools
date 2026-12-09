@@ -5,7 +5,7 @@
 import { t } from '../../i18n/i18n';
 import { signal } from '@preact/signals';
 import { diffVars, referenceTerms, type VarChange } from '../../core/vars';
-import { ctx, type Any } from '../../st/st';
+import { chatId as chatNow, ctx, type Any } from '../../st/st';
 import { currentBookScopes } from '../flow/capture';
 
 export interface FloorVars {
@@ -85,7 +85,7 @@ let sourceCache: { chatId: string; sources: TextSource[] } | null = null;
 
 export async function loadTextSources(force = false): Promise<TextSource[]> {
   const c = ctx();
-  const chatId = String(c.getCurrentChatId?.() ?? '');
+  const chatId = chatNow();
   if (!force && sourceCache?.chatId === chatId) return sourceCache.sources;
   const scopes = currentBookScopes();
   const books = new Set<string>([...scopes.character, ...scopes.chat, ...scopes.persona, ...scopes.global]);

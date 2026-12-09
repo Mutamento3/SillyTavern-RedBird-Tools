@@ -37,7 +37,7 @@ import { SheetHost } from './shell/Sheet';
 import { ImportDialog } from './ui/ImportDialog';
 import { Shell, dropOpening, initShellState, leaveShell, setShellEnabled, shellOn } from './shell/Shell';
 import { installCardsWatch, migrateRegexOwners } from './tools/cards/cards';
-import { afterSwitches, autoApplyOnSwitch } from './tools/env/autoapply';
+import { autoApplyOnSwitch } from './tools/env/autoapply';
 import { installEnvWatch, refreshEnv } from './tools/env/env';
 import { migrateAll, migrateGlobalModel, migratePresetModels } from './tools/env/setup';
 import { refreshStatus } from './shell/EnvStatus';
@@ -275,7 +275,7 @@ async function init(): Promise<void> {
   // 以前给全局正则选的「属于」：移进选好的卡和预设（要等角色列表和预设读完）
   ctx().eventSource.on(ctx().eventTypes.APP_READY, () => { void migrateRegexOwners().catch((e) => console.error('[RedBird] regex owner migration failed', e)); });
   // 以前给预设记的「推荐模型」写进预设文件，变成预设专用模型（要等预设读完）；再把 0.6.52 另记的全局模型换上 API 面板
-  ctx().eventSource.on(ctx().eventTypes.APP_READY, () => { void migratePresetModels().then(() => afterSwitches(migrateGlobalModel)).catch((e) => console.error('[RedBird] model migration failed', e)); });
+  ctx().eventSource.on(ctx().eventTypes.APP_READY, () => { void migratePresetModels().then(migrateGlobalModel).catch((e) => console.error('[RedBird] model migration failed', e)); });
 
   configureViews({
     openInDock: (v) => openPanel(v),

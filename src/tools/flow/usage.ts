@@ -6,11 +6,11 @@
  * - 写进消息是在 MESSAGE_RECEIVED 里（酒馆等它跑完才存档），所以不用为它多存一次聊天。
  * - 收到每一段字时只比一下长度；页面每秒改一次字，只在生成时。小红鸟不动，只有那一行字上扫一道光（CSS）。
  */
-import { effect, signal, untracked } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import { lookShown } from '../../look/look';
 import { floorStats, fmtDuration, fmtMoney, parseUsage, phaseOf, readSide, readTiming, readUsage, sideCost, splitClock, usageFrom, type FloorStat, type GenClock, type ReplyUsage } from '../../core/usage';
 import { cacheBreak, type Price } from '../../core/costSplit';
-import { captures, flowFocus, mainPromptAt } from './capture';
+import { captures, flowFocus, mainPrompt, setRoundUsage } from './capture';
 import { openView } from '../../ui/views';
 import { fmtTokens } from '../../ui/common';
 import { USAGE_COPY as T } from '../../ui/copy';
@@ -52,6 +52,10 @@ interface Gen {
   clock: GenClock;
   /** 这一轮的正文请求已经认领了（后面的请求算插件在后台发的） */
   claimed: boolean;
+  /** 正文请求那一轮的编号（capture.ts 给的）：用量按它挂。0 = 请求还没发 */
+  round: number;
+  /** 正文请求发出去了，回复还没读完 */
+  inFlight: boolean;
   usage: Promise<ReplyUsage | null> | null;
   textLen: number;
   thinkLen: number;
@@ -59,6 +63,8 @@ interface Gen {
   type: string;
   /** 开始时聊天有几楼：这之后出现的 AI 楼才是这一轮写的 */
   startLen: number;
+  /** 「继续」：开始时这一楼已经有的正文（接口不给用量时，只数这次新写的） */
+  base: string;
   /** 玩家点了停止 */
   stopped: boolean;
   /** 发送那部分约多少钱（第一次估价时算；undefined = 还没算，null = 算不了） */
@@ -90,12 +96,16 @@ function lastAi(): number {
   return -1;
 }
 
-/** 写进消息，也写进现在这个回复版本（换版本时跟着走）。 */
-function setExtra(message: Any, key: string, value: unknown): void {
-  message.extra ??= {};
-  const sw = message.swipe_info?.[message.swipe_id ?? 0];
+/**
+ * 写进这一楼的第 sid 个回复版本（不说就是正显示的那一版）。
+ * 这一版正显示着，也写进消息本身：酒馆换版本时两边互相抄。翻到别的版本去了，就只写它自己那一版。
+ */
+function setExtra(message: Any, key: string, value: unknown, sid: number = message.swipe_id ?? 0): void {
+  const shown = (message.swipe_id ?? 0) === sid;
+  if (shown) message.extra ??= {};
+  const sw = message.swipe_info?.[sid];
   if (sw) sw.extra ??= {};
-  for (const target of [message.extra, sw?.extra]) {
+  for (const target of [shown ? message.extra : null, sw?.extra]) {
     if (!target) continue;
     if (value === undefined) delete target[key];
     else target[key] = value;
@@ -188,13 +198,13 @@ function wrapFetch(): void {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input?.url ?? '';
     if (!GEN_URL.test(url)) return p;
     // 酒馆说是正文的那个请求准备好之后的第一个请求算正文；之前和之后的（总结、配图标签、回复建议…）算插件在后台发的
-    const main = cur && !cur.claimed && mainPromptAt >= cur.clock.start ? cur : null;
-    if (main) main.claimed = true;
+    const main = cur && !cur.claimed && mainPrompt.at >= cur.clock.start ? cur : null;
+    if (main) { main.claimed = true; main.round = mainPrompt.id; }
     const plugin = main ? '' : callerPlugin();
     const t0 = Date.now();
     const at = chatId();
     const usage = p.then(readFrom, () => null);
-    if (main) main.usage = usage;
+    if (main) { main.usage = usage; main.inFlight = true; void usage.then(() => { main.inFlight = false; }); }
     else void usage.then((u) => { if (u) addSide(u, plugin, Date.now() - t0, at); });
     return p;
   } as typeof fetch;
@@ -202,9 +212,10 @@ function wrapFetch(): void {
 
 function onStart(type: string, params: Any, dryRun: boolean): void {
   if (dryRun || params?.quiet_prompt || type === 'quiet' || type === 'impersonate') return;
-  finished = null;
   const now = Date.now();
-  cur = { clock: { start: now, thinkAt: null, writeAt: null, lastAt: now }, claimed: false, usage: null, textLen: 0, thinkLen: 0, endAt: null, type, startLen: ctx().chat?.length ?? 0, stopped: false, expired: false, hiddenAt: null, send: undefined, ...lastReply() };
+  const chat: Any[] = ctx().chat ?? [];
+  const base = type === 'continue' ? String(chat[chat.length - 1]?.mes ?? '') : '';
+  cur = { clock: { start: now, thinkAt: null, writeAt: null, lastAt: now }, claimed: false, round: 0, inFlight: false, usage: null, textLen: 0, thinkLen: 0, endAt: null, type, startLen: chat.length, base, stopped: false, expired: false, hiddenAt: null, send: undefined, ...lastReply() };
   if (ticker) clearInterval(ticker);
   ticker = setInterval(paintRow, 1000);
   paintRow();
@@ -265,21 +276,6 @@ function onEnd(): void {
   setTimeout(() => { if (cur === g && !g.expired) { g.expired = true; paintRow(); } }, 5000);
 }
 
-/**
- * 刚写完、还没挂到「这一轮」上的回复用量。这一轮的记录要等页面空闲才建（最多 1.5 秒），回复快时比回复写完还晚：
- * 先放这里，回复写完和这一轮建好，谁后到谁来挂（attach）。
- */
-let finished: { floor: number; start: number; rec: ReplyUsage } | null = null;
-
-function attach(): void {
-  const f = finished;
-  const cap = f && captures.value.find((c) => c.targetFloor === f.floor && c.genType !== 'preview' && c.time.getTime() >= f.start - 2000);
-  if (!cap) return;
-  finished = null;
-  cap.usage = f.rec;
-  captures.value = [...captures.value];
-}
-
 async function onReceived(id: unknown, type: unknown): Promise<void> {
   const g = cur;
   if (!g || type === 'first_message' || type === 'impersonate') return;
@@ -290,6 +286,8 @@ async function onReceived(id: unknown, type: unknown): Promise<void> {
   if (!m || m.is_user || !(i >= g.startLen || ['swipe', 'regenerate', 'continue'].includes(g.type))) return;
   cur = null;
   stopTicker();
+  // 这一轮写的是这一版：用量晚到时玩家可能已经翻到别的版本了
+  const sid: number = m.swipe_id ?? 0;
   const end = g.endAt ?? Date.now();
   // 用量通常已经读好了；最多等 1 秒，别让酒馆存档等太久。没等到的稍后补上再存
   const timeout = new Promise<'late'>((r) => setTimeout(() => r('late'), 1000));
@@ -298,17 +296,24 @@ async function onReceived(id: unknown, type: unknown): Promise<void> {
   const write = (u: ReplyUsage | null, side?: ReplyUsage['side']) => {
     // 重新生成时酒馆会把上一版的附加信息带过来：插件在后台花的从零记（用量晚到时留着这期间记下的）
     const rec: ReplyUsage = { ...(u ?? blankUsage()), ...split, ...(g.stopped ? { stopped: true } : {}), ...(side ? { side } : {}) };
-    setExtra(m, 'rbt_usage', rec);
+    setExtra(m, 'rbt_usage', rec, sid);
     // 也挂到这一轮抓到的提示词上（花费明细要用）
-    finished = { floor: i, start: g.clock.start, rec };
-    attach();
-    if (!rec.output) countReply(rec, m, i, at);
+    if (g.round) setRoundUsage(g.round, rec);
+    return rec;
   };
+  const first = write(got === 'late' ? null : got);
+  // 接口没给用量（或者还没到）：趁这一版的正文还在这一楼上，先数出来
+  if (!first.output) countReply(first, m, i, at, g.base);
   if (got === 'late') {
-    write(null);
     // 晚到时已经换了聊天：只改那条消息的记录，不画也不存（第 i 楼和存档都是另一段聊天的了）
-    void g.usage!.then((u) => { if (!u) return; write(u, (m.extra?.rbt_usage as ReplyUsage | undefined)?.side); if (chatId() === at) { renderOne(i); saveSoon(); } });
-  } else write(got);
+    void g.usage!.then((u) => {
+      if (!u) return;
+      // 这期间插件在后台花的记在这一版上：还显示着就在消息上，翻走了就在酒馆抄过去的那一份里
+      const kept = ((m.swipe_id ?? 0) === sid ? m.extra : m.swipe_info?.[sid]?.extra)?.rbt_usage as ReplyUsage | undefined;
+      write(u, kept?.side);
+      if (chatId() === at) { renderOne(i); saveSoon(); }
+    });
+  }
   renderOne(i);
 }
 
@@ -316,9 +321,13 @@ async function onReceived(id: unknown, type: unknown): Promise<void> {
  * 接口没给用量：趁这一版刚写完，用酒馆的分词器数正文和思考，记进这一轮的记录。
  * 不在显示时数：那时这一楼可能已经换成别的版本了。
  */
-function countReply(rec: ReplyUsage, m: Any, i: number, at: string): void {
-  const count = (s: string): Promise<number> => (s ? Promise.resolve(ctx().getTokenCountAsync?.(s)).then((v) => (typeof v === 'number' ? v : 0)) : Promise.resolve(0));
-  void Promise.all([count(String(m.mes ?? '')), count(String(m.extra?.reasoning ?? ''))]).then(([text, think]) => {
+function countReply(rec: ReplyUsage, m: Any, i: number, at: string, base: string): void {
+  // 数不出来（酒馆没给数字）就不记，不能记成 0
+  const count = (s: string): Promise<number> => (s ? Promise.resolve(ctx().getTokenCountAsync?.(s)).then((v) => { if (typeof v !== 'number') throw new Error('no token count'); return v; }) : Promise.resolve(0));
+  const mes = String(m.mes ?? '');
+  // 「继续」：只数这次新写的
+  const text = base && mes.startsWith(base) ? mes.slice(base.length) : mes;
+  void Promise.all([count(text), count(String(m.extra?.reasoning ?? ''))]).then(([text, think]) => {
     rec.counted = { out: text + think, think };
     captures.value = [...captures.value];
     if (chatId() === at) { renderOne(i); saveSoon(); }
@@ -406,7 +415,8 @@ function paintRow(): void {
     // 有的失败（比如没连上接口）不发「生成结束」：停止按钮不在了就当结束了。
     // 插件在回复前先找 AI 时，它一结束停止按钮会消失一下、再出来：连着两次没看到才算
     if (generating()) g.hiddenAt = null;
-    else if (now - g.clock.start > 1500 && now - (g.hiddenAt ??= now) >= 1500) { onEnd(); return; }
+    // 正文请求还没回来就不算：不是流式时，插件的后台生成一结束，停止按钮就收起来了
+    else if (!g.inFlight && now - g.clock.start > 1500 && now - (g.hiddenAt ??= now) >= 1500) { onEnd(); return; }
   }
   // 放进聊天、对齐 ☰ 都要量位置。酒馆还在往聊天里加消息时量，浏览器得马上把整段聊天排一遍，加完又排一遍。
   // 等到下一帧：那时浏览器本来就要排，一帧里叫多少次也只做一次
@@ -580,8 +590,6 @@ export function installUsage(): void {
   });
   es.on(et.GENERATION_STOPPED, onStop);
   es.on(et.MESSAGE_RECEIVED, onReceived);
-  // 这一轮的记录比回复晚建好时，建好的那一刻挂上用量
-  effect(() => { void captures.value; untracked(attach); });
   // 玩家的消息在生成开始后才加进聊天：马上把小鸟挪回最下面
   for (const ev of [et.USER_MESSAGE_RENDERED, et.MESSAGE_SENT]) if (ev) es.on(ev, () => setTimeout(paintRow, 0));
   for (const ev of [et.CHARACTER_MESSAGE_RENDERED, et.USER_MESSAGE_RENDERED, et.MESSAGE_SWIPED, et.MESSAGE_UPDATED, et.MESSAGE_EDITED]) {
