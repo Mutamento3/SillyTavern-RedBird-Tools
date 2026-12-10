@@ -61,10 +61,10 @@ function groupTitle(g: SentGroup): string {
  * 找不到触发词（被别的条目带出来、正则关键词、黏性、向量匹配）= 本轮触发。
  */
 const WI_TAG = { constant: t('常驻'), keyword: t('关键词触发'), other: t('本轮触发') };
-const wiTag = (w: WIInfo): string => (w.constant ? WI_TAG.constant : w.matchedKeys.length ? WI_TAG.keyword : WI_TAG.other);
+export const wiTag = (w: WIInfo): string => (w.constant ? WI_TAG.constant : w.matchedKeys.length ? WI_TAG.keyword : WI_TAG.other);
 
 /** 这一组 / 这一条后面的小标签：常驻、关键词触发、本轮触发（一组里都一样才标）、新增、修改 */
-function tagsOf(items: SentItem[]): string[] {
+export function tagsOf(items: SentItem[]): string[] {
   const tags: string[] = [];
   const wi = items.map((it) => (it.wi ? wiTag(it.wi) : ''));
   if (wi[0] && wi.every((x) => x === wi[0])) tags.push(wi[0]);
@@ -87,7 +87,7 @@ function groupNote(g: SentGroup, nextFloor: number | undefined): string {
 }
 
 /** 「预设 · 文风」；名字就是来源名时（用户人设）不重复写 */
-const fullName = (it: SentItem) => (it.label === PART_NAME[it.part] ? it.label : `${PART_NAME[it.part]} · ${it.label}`);
+export const fullName = (it: SentItem) => (it.label === PART_NAME[it.part] ? it.label : `${PART_NAME[it.part]} · ${it.label}`);
 
 function Tags({ tags }: { tags: string[] }) {
   // 世界书那几个标签以外的（新增、修改）标成 new

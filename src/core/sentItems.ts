@@ -33,6 +33,9 @@ export interface SentItem {
   tokens: number;
   floor?: number;
   wi?: WIInfo;
+  /** 这一条在发给接口的哪条消息里：角色（system / user / assistant；跨了不同角色的消息写成「system/user」）和第几条（从 1 数，[第一条, 最后一条]） */
+  role: string;
+  msg: [number, number];
   /** 和上一轮比；没有上一轮时都是 same */
   status: ItemStatus;
 }
@@ -89,7 +92,7 @@ function rawItems(messages: AttributedMessage[], wi: WIInfo[]): (Omit<SentItem, 
   const wiByKey = new Map(wi.map((w) => [w.key, w]));
   const out: (Omit<SentItem, 'status'> & { raw: number })[] = [];
   const seen = new Map<string, number>();
-  for (const m of messages) {
+  messages.forEach((m, mi) => {
     const segs = m.segments.filter((s) => s.tokens > 0);
     const pieces = segs.length ? segs : m.tokens > 0 ? [{ start: 0, end: m.content.length, category: m.category, label: m.label, refKey: undefined, tokens: m.tokens }] : [];
     for (const s of pieces) {
@@ -102,6 +105,8 @@ function rawItems(messages: AttributedMessage[], wi: WIInfo[]): (Omit<SentItem, 
       if (last && last.key.split(SEQ)[0] === base && last.part === part) {
         last.text += text;
         last.raw += s.tokens;
+        last.msg[1] = mi + 1;
+        if (!last.role.split('/').includes(m.role)) last.role += `/${m.role}`;
         continue;
       }
       // 同一个来源在别处又出现一次：key 加个序号，免得和上一轮对错
@@ -111,9 +116,9 @@ function rawItems(messages: AttributedMessage[], wi: WIInfo[]): (Omit<SentItem, 
       // 世界书的段名是「书名 · 条目名」：书名放到第三层写，这里只留条目名
       const name = labelText(s.label);
       const label = part === 'chat' && floor !== undefined ? t('第 {n} 楼', { n: floor }) : w && name.startsWith(`${w.book} · `) ? name.slice(w.book.length + 3) : name;
-      out.push({ key: n ? `${base}${SEQ}${n}` : base, part, label, text, raw: s.tokens, floor, tokens: 0, wi: w });
+      out.push({ key: n ? `${base}${SEQ}${n}` : base, part, label, text, raw: s.tokens, floor, tokens: 0, wi: w, role: m.role, msg: [mi + 1, mi + 1] });
     }
-  }
+  });
   return out;
 }
 

@@ -85,3 +85,17 @@ describe('buildSent', () => {
     expect(v.delta).toBe(-14);
   });
 });
+
+describe('role and message number', () => {
+  it('records which message each item is in', () => {
+    const v = buildSent({ messages: round1, wi: [wi('w1', true)], total: 45 }, null);
+    expect(v.items.map((it) => [it.role, it.msg])).toEqual([['system', [1, 1]], ['system', [2, 2]], ['system', [3, 3]], ['user', [4, 4]], ['user', [5, 5]]]);
+  });
+  it('two sources in one message share its number; one source across messages spans them', () => {
+    const v = buildSent({ messages: [
+      msg(0, [['preset', '主提示', 'aaaa', 'main'], ['character', '角色描述', 'bbbb']]),
+      { ...msg(1, [['character', '角色描述', 'cccc']]), role: 'user' },
+    ], wi: [], total: 12 }, null);
+    expect(v.items.map((it) => [it.role, it.msg])).toEqual([['system', [1, 1]], ['system/user', [1, 2]]]);
+  });
+});

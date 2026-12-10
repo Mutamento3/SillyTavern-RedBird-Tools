@@ -82,20 +82,21 @@ export function previousCapture(list: Capture[], cap: Capture): Capture | null {
 }
 
 /** 这段聊天里每条 AI 回复的平均花费和平均用时（用时记录不对的不算）。只在打开信息流时算一次。 */
+export function chatAverages(): { cost: number | null; time: number | null } {
+  let cost = 0, costN = 0, time = 0, timeN = 0;
+  for (const m of ctx().chat ?? []) {
+    if (m.is_user || m.is_system) continue;
+    const u = readUsage(m.extra);
+    if (u?.cost != null) { cost += u.cost + (sideCost(u.side) ?? 0); costN++; }
+    const tm = readTiming(m, u?.output || Number(m.extra?.token_count) || null);
+    if (tm?.ok) { time += tm.total; timeN++; }
+  }
+  return { cost: costN >= 3 ? cost / costN : null, time: timeN >= 3 ? time / timeN : null };
+}
 function useChatAverages(): { cost: number | null; time: number | null } {
   const n = ctx().chat?.length ?? 0;
   void usageTick.value;
-  return useMemo(() => {
-    let cost = 0, costN = 0, time = 0, timeN = 0;
-    for (const m of ctx().chat ?? []) {
-      if (m.is_user || m.is_system) continue;
-      const u = readUsage(m.extra);
-      if (u?.cost != null) { cost += u.cost + (sideCost(u.side) ?? 0); costN++; }
-      const tm = readTiming(m, u?.output || Number(m.extra?.token_count) || null);
-      if (tm?.ok) { time += tm.total; timeN++; }
-    }
-    return { cost: costN >= 3 ? cost / costN : null, time: timeN >= 3 ? time / timeN : null };
-  }, [n, usageTick.value]);
+  return useMemo(chatAverages, [n, usageTick.value]);
 }
 
 /** more / less：「比平均贵 {v}」这样的整句，{v} 换成差多少 */
@@ -107,7 +108,7 @@ const vsAvg = (v: number, avg: number | null, fmt: (x: number) => string, more: 
 };
 
 /** 楼层：AI 看得到哪几楼、哪些放不下、哪些隐藏了。 */
-function floorsOf(cap: Capture): { sent: number[]; unsent: { hidden: number[]; other: number[] } } {
+export function floorsOf(cap: Capture): { sent: number[]; unsent: { hidden: number[]; other: number[] } } {
   const sent = cap.result.messages.map((m) => m.chatIndex).filter((n): n is number => typeof n === 'number');
   const b = cap.budget;
   const unsent = b && !(cap.genType === 'quiet' && !sent.length) ? unsentFloors(sent, b.hidden, cap.targetFloor ?? b.chatLength) : { hidden: [], other: [] };
@@ -290,23 +291,19 @@ const isOutput = (r: CostRow) => r.kind === 'think' || r.kind === 'write';
 const isInput = (r: CostRow) => !isOutput(r) && r.kind !== 'plugin';
 const sumTokens = (list: CostRow[]) => list.reduce((n, r) => n + r.tokens, 0);
 /** 几行加起来的估算金额（按单价拆的，前面加「约」）；一行都没算出钱就空着。 */
-const sumMoney = (list: CostRow[]) => (list.some((r) => r.money != null) ? t('约 {m}', { m: money(list.reduce((n, r) => n + (r.money ?? 0), 0)) }) : '');
+export const sumMoney = (list: CostRow[]) => (list.some((r) => r.money != null) ? t('约 {m}', { m: money(list.reduce((n, r) => n + (r.money ?? 0), 0)) }) : '');
 /** 第 i 个插件的颜色：灰色一个比一个浅，和「本轮」的主题色分开。 */
 
 /** 花费卡片里的金额：比 fmtMoney 多一位（$1 以下三位），几项加起来能和总数对上。 */
 const decOf = (x: number) => (x >= 1 ? 2 : x >= 0.01 ? 3 : 4);
-const money = (x: number, d = decOf(x)) => `$${x.toFixed(d)}`;
+export const money = (x: number, d = decOf(x)) => `$${x.toFixed(d)}`;
 /** 表里的 Token 写完整数字，输入 + 回复正好等于本轮。 */
-const fmtInt = (n: number) => Math.round(n).toLocaleString('en-US');
+export const fmtInt = (n: number) => Math.round(n).toLocaleString('en-US');
 
-const perM = (x: number) => t('{v} / 百万 Token', { v: `$${+(x * 1e6).toPrecision(3)}` });
+export const perM = (x: number) => t('{v} / 百万 Token', { v: `$${+(x * 1e6).toPrecision(3)}` });
 
-function RoundCost({ cap }: { cap: Capture }) {
-  void usageTick.value;
-  const avg = useChatAverages();
-  const u = cap.usage;
-  if (cap.genType === 'preview') return <p class="rbt-sec-note">{t('预览不花钱，也不计时。')}</p>;
-  if (!u || (!u.input && !Object.keys(u.side ?? {}).length)) return <p class="rbt-sec-note">{u ? t('接口未返回用量，本轮看不到花费和 Token。') : t('写完后显示。')}</p>;
+/** 「花费」表里的数（页面和导出的文件用同一份）。 */
+export function roundCostData(cap: Capture, u: ReplyUsage) {
   const price = priceFor(u.model);
   const rows = costRows(u, sentParts(cap.result.messages, u.input, u.cached), price);
   const total = u.cost != null ? u.cost + (sideCost(u.side) ?? 0) : null;
@@ -326,6 +323,16 @@ function RoundCost({ cap }: { cap: Capture }) {
   // 总数的位数跟着最细的那一项，$0.034 + $0.069 写成 $0.103，不写 $0.10
   const totalDec = Math.max(...[total ?? 0, u.cost ?? 0, ...pluginRows.map((r) => r.money ?? 0)].filter((x) => x > 0).map(decOf), 2);
   const replyName = cap.targetFloor != null ? t('本轮（第 {n} 楼）', { n: cap.targetFloor }) : t('本轮');
+  return { price, rows, total, hasMoney, tokens, estimated, plugins, replyRows, replyMoney, inRows, outRows, inTokens, outTokens, replyTokens, pluginRows, allTokens, totalDec, replyName };
+}
+
+function RoundCost({ cap }: { cap: Capture }) {
+  void usageTick.value;
+  const avg = useChatAverages();
+  const u = cap.usage;
+  if (cap.genType === 'preview') return <p class="rbt-sec-note">{t('预览不花钱，也不计时。')}</p>;
+  if (!u || (!u.input && !Object.keys(u.side ?? {}).length)) return <p class="rbt-sec-note">{u ? t('接口未返回用量，本轮看不到花费和 Token。') : t('写完后显示。')}</p>;
+  const { price, rows, total, hasMoney, tokens, estimated, plugins, replyRows, replyMoney, inRows, outRows, inTokens, outTokens, replyTokens, pluginRows, allTokens, totalDec, replyName } = roundCostData(cap, u);
   // 占比：Token 一列占合计 Token 多少，花费一列占合计花费多少；算不出的花费照常写「—」
   const pct = showPct.value;
   const sumNum = (list: CostRow[]) => (list.some((r) => r.money != null) ? list.reduce((n, r) => n + (r.money ?? 0), 0) : null);
@@ -626,10 +633,10 @@ function FloorStrip({ total, sent, hidden }: { total: number; sent: number[]; hi
 
 /** 用时不到 10 秒写一位小数（1.7 秒），不然 360 Token ÷ 2 秒 和速度对不上。 */
 // 10 秒以内都留一位小数（「1.0 秒」），同一行里几个数写法一样
-const sec = (ms: number) => (ms < 10_000 ? t('{n} 秒', { n: (ms / 1000).toFixed(1) }) : fmtDuration(ms));
+export const sec = (ms: number) => (ms < 10_000 ? t('{n} 秒', { n: (ms / 1000).toFixed(1) }) : fmtDuration(ms));
 
 /** 本轮这条回复的用时三段（取整后补差，三段加起来正好是合计）。没量到用时返回 null。 */
-function timingOf(u: ReplyUsage): { wait: number; think: number; write: number; total: number } | null {
+export function timingOf(u: ReplyUsage): { wait: number; think: number; write: number; total: number } | null {
   if (u.wait == null) return null;
   const r100 = (ms: number) => Math.round(ms / 100) * 100;
   // 合计按原始数取整（和「平均回复用时」一样）；三段各自取整后差的那一点补到最长的一段上
@@ -643,7 +650,7 @@ function timingOf(u: ReplyUsage): { wait: number; think: number; write: number; 
  * 这一轮回复写了多少 Token（思考在内）、其中思考多少：接口给的准数；
  * 接口没给（很多反代、公益站不带用量）就用写完时酒馆分词器数的（和酒馆每楼显示的 Token 数一样）。还没数完 = null。
  */
-function replyTokens(u: ReplyUsage | undefined): { out: number; think: number } | null {
+export function replyTokens(u: ReplyUsage | undefined): { out: number; think: number } | null {
   return u?.output ? { out: u.output, think: u.reasoning ?? 0 } : u?.counted ?? null;
 }
 

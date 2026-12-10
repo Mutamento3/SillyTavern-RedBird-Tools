@@ -2046,6 +2046,10 @@ html.rbt-look body.rbt-usage #chat .mes .tokenCounterDisplay { display: none !im
 /* 进第二层的按钮：整行宽、浅底细边，和链接、数据行都分得开 */
 .rbt-in-btn { width: 100%; justify-content: center; gap: 6px; margin-top: var(--rbd-s-3); min-height: 36px; }
 .rbt-in-btn i { font-size: 10px; }
+/* 花费明细整页最下面的「导出花费明细」：整行宽的按钮，下面一行说明文件里有什么 */
+.rbt-flow-export { display: flex; flex-direction: column; gap: var(--rbd-s-2); margin-top: var(--rbd-s-4); }
+.rbt-export-btn { width: 100%; justify-content: center; gap: 6px; }
+.rbt-flow-export .rbt-sec-note { text-align: center; }
 /* 输入明细标题下面：本轮、预设，左边名称右边值 */
 .rbt-sent-meta { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; margin: 0; font-size: 12.5px; }
 .rbt-sent-meta > span:nth-child(odd) { color: var(--t3); }

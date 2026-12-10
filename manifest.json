@@ -7,9 +7,9 @@
   "css": "dist/style.css",
   "generate_interceptor": "rbtThinkInterceptor",
   "author": "RedBird",
-  "version": "0.6.62",
+  "version": "0.6.63",
   "auto_update": true,
   "homePage": "https://github.com/RebBirdTD/SillyTavern-RedBird-Tools",
-  "rbt_whats_new": "聊天往上翻以后，输入框上方有「↓」，点一下回到最新消息。手机上最新一条消息的右上角也有「⋯」了。",
-  "rbt_whats_new_en": "Scroll up in a chat and a ↓ appears above the message box. Tap it to jump to the latest message. On phones, the latest message now has ⋯ at the top right too."
+  "rbt_whats_new": "花费明细最下面新增「导出花费明细」：把这一轮发给 AI 的全部内容、花费、用时和整个存档每一楼的统计存成一个文本文件，可以直接发给 AI 排查问题。",
+  "rbt_whats_new_en": "Costs now has an Export costs button at the bottom. It saves this turn's full input, cost, timing and per-message stats for the whole chat as one text file you can send to an AI to troubleshoot."
 }

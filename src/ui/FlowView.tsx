@@ -9,10 +9,12 @@ import { lookShown } from '../look/look';
 import { Banner, Big, WholeChatGroup, WholeChatPage, ContextSection, ContextZoom, OutputSection, RoundCostSection, TimeSection, UnitToggle, bannerFor, cacheBreak, previousCapture, roundTitle, showPct, vsLast } from './FlowRound';
 import { USAGE_COPY as U } from './copy';
 import { SentItemPage, SentList, wiInfo } from './FlowSent';
+import { useFloors } from './FlowChat';
+import { exportFlow, roundExportTitle, type FlowExport } from './flowExport';
 import { t } from '../i18n/i18n';
 
 /** 「第 23 楼（AI 回复）」：这一轮写的是哪一楼、谁写的 */
-function floorText(c: Capture): string {
+export function floorText(c: Capture): string {
   if (c.genType === 'preview') return t('下一轮（预览，未发送）');
   const who: Record<string, string> = { swipe: t('AI 回复 · 重新生成'), regenerate: t('AI 回复 · 重新生成'), continue: t('AI 回复 · 继续'), impersonate: t('用户 · AI 代写') };
   const by = who[c.genType] ?? t('AI 回复');
@@ -115,6 +117,22 @@ function ShowInChat() {
   );
 }
 
+/** 整页最下面：把这一页有的都存成一个文本文件（本轮的明细和全文、存档总览、每一楼的统计）。什么记录都没有时不显示。 */
+function ExportFlow(x: FlowExport) {
+  const floors = useFloors();
+  if (!x.cap && !floors.length) return null;
+  return (
+    <div class="rbt-flow-export">
+      <button type="button" class="rbt-btn rbt-export-btn" onClick={() => { void exportFlow(x); }}>
+        <i class="fa-solid fa-file-export" aria-hidden="true" /> {t('导出花费明细')}
+      </button>
+      <p class="rbt-sec-note">{x.cap
+        ? t('保存为文本文件：{what}和输入内容全文、存档总览、每一楼的统计。可以发给 AI 排查问题。', { what: roundExportTitle(x.cap) })
+        : t('保存为文本文件：存档总览、每一楼的统计。可以发给 AI 排查问题。')}</p>
+    </div>
+  );
+}
+
 export function FlowView() {
   // 只看当前存档的轮次（换了存档，上一个存档的本轮不显示在这里）
   const chatId = currentChat.value;
@@ -173,6 +191,7 @@ export function FlowView() {
         </div>
         <WholeChatGroup onOpen={() => go('chat')} />
         <ShowInChat />
+        <ExportFlow cap={null} sent={null} list={list} notes={[]} />
       </div>
     );
   }
@@ -180,6 +199,7 @@ export function FlowView() {
   const { result } = cap;
   const globalWI = result.totals.wi_global;
   const globalBooks = [...new Set(cap.wi.filter((e) => e.category === 'wi_global').map((e) => e.book))];
+  const globalNote = t('全局世界书「{books}」也发给了 AI，约 {n} tokens。不是这张卡用的话，请把它关掉。', { books: globalBooks.join(t('、')), n: globalWI });
   // 第三层：某一条的全文
   const item = page === 'item' && sent ? sent.items.find((it) => it.key === itemKey) : undefined;
   if (item) {
@@ -249,7 +269,7 @@ export function FlowView() {
       )}
       <Banner data={banner} onOpenSent={() => go('sent')} />
       {globalWI > 0 && (
-        <div class="rbt-warn">{t('全局世界书「{books}」也发给了 AI，约 {n} tokens。不是这张卡用的话，请把它关掉。', { books: globalBooks.join(t('、')), n: globalWI })}</div>
+        <div class="rbt-warn">{globalNote}</div>
       )}
       <RoundCostSection cap={cap} />
       {sent && <ContextSection cap={cap} v={sent} onOpenSent={() => go('sent')} />}
@@ -258,6 +278,10 @@ export function FlowView() {
       </div>
       <WholeChatGroup onOpen={() => go('chat')} />
       <ShowInChat />
+      <ExportFlow cap={cap} sent={sent} list={list} notes={[
+        ...(banner ? [banner.title, ...banner.body, ...(banner.howTo ?? [])] : []),
+        ...(globalWI > 0 ? [globalNote] : []),
+      ]} />
     </div>
   );
 }
