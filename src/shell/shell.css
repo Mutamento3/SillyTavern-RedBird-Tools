@@ -358,10 +358,16 @@ button.rbt-ver.new:hover { background: color-mix(in srgb, var(--rbd-text1, #888)
 /* 正在看的这条：中性灰（用文字色调出来，深浅主题都看得见），比悬停深一档，不用主题色（主题色留给按钮） */
 .rbt-recent-row.current { background: color-mix(in srgb, var(--rbd-text1, #ececf1) 8%, transparent); }
 .rbt-recent-avatar { width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; object-fit: cover; }
-.rbt-recent-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.rbt-recent-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
 .rbt-recent-line1 { display: flex; align-items: baseline; gap: 6px; }
 .rbt-recent-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .rbt-recent-time { flex-shrink: 0; font-size: 11px; color: var(--rbd-text3, #6b707a); }
+/* 「最近」每一行：卡名后面跟存档名。卡名最多占六成，剩下的给存档名，放不下各自省略 */
+.rbt-recent-item .rbt-recent-name { flex: 0 1 auto; max-width: 62%; }
+/* 颜色和卡名一样（不加粗、小一号），下面那行预览是次要色：两行一眼能分开 */
+.rbt-recent-save { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+/* 没有预览时第二行留空，行高不变 */
+.rbt-recent-preview:empty::before { content: '\00a0'; }
 .rbt-recent-preview {
   overflow: hidden;
   text-overflow: ellipsis;

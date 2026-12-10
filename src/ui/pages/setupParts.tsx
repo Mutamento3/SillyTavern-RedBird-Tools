@@ -17,8 +17,7 @@ import { entriesText, rereadEntries } from '../../tools/worldCounts';
 import { openDrawer } from '../../shell/drawers';
 import { working } from '../../st/busy';
 import { bindPersona, boundPersonas, personaTick, unbindPersona, watchPersonas } from './parts';
-import { createPersona, lockChatPersona, personaDesc, personaIds, personaLabel, personaName, personaThumb, personaTitle } from '../../st/personas';
-import { shortSaveName } from '../../shell/recent';
+import { lockChatPersona, personaIds, personaLabel, personaName, personaThumb, personaTitle } from '../../st/personas';
 import { editRegex } from './GlobalPage';
 import { GLOBAL_TAB_LABELS, openDetail, openGlobal, useFocusSection, type Detail } from '../views';
 import { Toggle } from '../common';
@@ -38,23 +37,23 @@ export function Pill({ kind, img }: { kind: PillKind; img?: string }) {
 }
 
 
-export interface Opt { key: string; title: string; sub?: string; /** 选项右边的小东西（比如美化的色块） */ trail?: ComponentChildren; /** 分组：和上一个不同时，前面加一个小标题 */ group?: string; lead?: string; /** lead 是横图（背景）：长方形，不是圆头像 */ wideLead?: boolean; selected?: boolean; disabled?: boolean; onPick: () => void }
+export interface Opt { key: string; title: string; sub?: string; /** 选项右边另一个按钮（比如人设的「编辑」）：和选项并排，不在选项按钮里面 */ side?: ComponentChildren; /** 选项右边的小东西（比如美化的色块） */ trail?: ComponentChildren; /** 分组：和上一个不同时，前面加一个小标题 */ group?: string; lead?: string; /** lead 是横图（背景）：长方形，不是圆头像 */ wideLead?: boolean; selected?: boolean; disabled?: boolean; onPick: () => void }
 
 /**
  * 一行：左边小字名字，右边整行是框（全名换行、标签在右、箭头图标）。点框弹出选择框：
  * 电脑上盖在下面的内容上；手机上从底部弹出（点外面关掉）。选项多（超过 8 个）时上面有搜索框。
  * 选择框里：top（「全局」和「让所有卡都用」，都是关于全局的，放最上面不用往下翻）→ head（「卡名专用」小标题）+ options → bottom（去面板的按钮）。
  */
-export function PickRow({ k, title, placeholder, value, sub, lead, pill, thumb, disabled, busy, open, onToggle, onClose, above, top, head, options, bottom, cls }: {
+export function PickRow({ k, title, placeholder, value, sub, lead, pill, thumb, disabled, busy, open, onToggle, onClose, top, head, options, bottom, cls }: {
   k: string; title?: string; placeholder?: string; value: ComponentChildren; sub?: string; lead?: string; pill?: ComponentChildren; thumb?: string; disabled?: boolean;
   /** 正在换：箭头换成转圈，框不变淡（变淡 + 还是旧的值，看着像卡住了） */
   busy?: boolean;
   open: boolean; onToggle: () => void; onClose: () => void;
-  above?: ComponentChildren; top?: ComponentChildren; head?: string; options?: Opt[]; bottom?: ComponentChildren;
+  top?: ComponentChildren; head?: string; options?: Opt[]; bottom?: ComponentChildren;
   cls?: string;
 }) {
   return (
-    <Popup title={title ?? k} placeholder={placeholder} open={open} onClose={onClose} above={above} top={top} head={head} options={options} bottom={bottom} cls={cls}>
+    <Popup title={title ?? k} placeholder={placeholder} open={open} onClose={onClose} top={top} head={head} options={options} bottom={bottom} cls={cls}>
       <div class="rbt-pick-row">
         <span class="rbt-pick-k">{k}</span>
         <button type="button" class={`rbt-pick-box ${open ? 'open' : ''}`} disabled={disabled || busy} aria-busy={busy || undefined} aria-expanded={open} aria-haspopup="listbox" onClick={onToggle}>
@@ -71,10 +70,8 @@ export function PickRow({ k, title, placeholder, value, sub, lead, pill, thumb, 
 }
 
 /** 点一个按钮（children）弹出的选择框，PickRow、「＋ 附加世界书」、首页的排序和筛选共用。 */
-export function Popup({ title, placeholder, open, onClose, above, top, head, options, bottom, wide, cls, fixed, children }: {
+export function Popup({ title, placeholder, open, onClose, top, head, options, bottom, wide, cls, fixed, children }: {
   title: string; placeholder?: string; open: boolean; onClose: () => void;
-  /** 标题下面、不跟着列表滚动的一块（比如人设的「本卡 | 本存档」） */
-  above?: ComponentChildren;
   top?: ComponentChildren; head?: string; options?: Opt[]; bottom?: ComponentChildren;
   /** 选择框和按钮左边对齐（PickRow 里是和框对齐） */
   wide?: boolean;
@@ -124,12 +121,11 @@ export function Popup({ title, placeholder, open, onClose, above, top, head, opt
         <div class="rbt-menu-scrim" onClick={onClose} />
         <div class="rbt-menu" role="listbox" aria-label={title} ref={sheetRef}>
           <div class="rbt-menu-title">{title}<button type="button" class="rbt-iconbtn" aria-label={t('关闭')} onClick={onClose}><i class="fa-solid fa-xmark" /></button></div>
-          {above}
           {(options?.length ?? 0) > 8 && <input class="text_pole rbt-input rbt-menu-search" placeholder={placeholder ?? t('搜{title}名字', { title })} value={q} onInput={(e) => setQ((e.currentTarget as HTMLInputElement).value)} />}
           <div class="rbt-menu-scroll">
             {!q.trim() && top}
             {head && <>{!q.trim() && top && <MenuLine />}<MenuHead>{head}</MenuHead></>}
-            {list.map((o, i) => [o.group && o.group !== list[i - 1]?.group && <MenuHead key={`g:${o.group}`}>{o.group}</MenuHead>, <MenuOpt key={o.key} title={o.title} sub={o.sub} lead={o.lead} wideLead={o.wideLead} trail={o.trail} selected={o.selected} disabled={o.disabled} onPick={o.onPick} />])}
+            {list.map((o, i) => [o.group && o.group !== list[i - 1]?.group && <MenuHead key={`g:${o.group}`}>{o.group}</MenuHead>, <MenuOpt key={o.key} title={o.title} sub={o.sub} lead={o.lead} wideLead={o.wideLead} trail={o.trail} side={o.side} selected={o.selected} disabled={o.disabled} onPick={o.onPick} />])}
             {q.trim() && !list.length && <div class="rbt-menu-empty">{t('没有找到「{q}」', { q: q.trim() })}</div>}
             {!q.trim() && bottom}
           </div>
@@ -139,8 +135,8 @@ export function Popup({ title, placeholder, open, onClose, above, top, head, opt
   );
 }
 
-export function MenuOpt({ title, sub, lead, wideLead, trail, selected, disabled, onPick }: { title: ComponentChildren; sub?: string; lead?: string; wideLead?: boolean; trail?: ComponentChildren; selected?: boolean; disabled?: boolean; onPick: () => void }) {
-  return (
+export function MenuOpt({ title, sub, lead, wideLead, trail, side, selected, disabled, onPick }: { title: ComponentChildren; sub?: string; lead?: string; wideLead?: boolean; trail?: ComponentChildren; side?: ComponentChildren; selected?: boolean; disabled?: boolean; onPick: () => void }) {
+  const opt = (
     <button type="button" role="option" aria-selected={!!selected} aria-disabled={disabled || undefined} disabled={disabled} class={`rbt-menu-opt ${selected ? 'cur' : ''}`} onClick={onPick}>
       <span class="rbt-menu-tick">{selected && <i class="fa-solid fa-check" aria-hidden="true" />}</span>
       {lead && <img class={`rbt-pick-lead ${wideLead ? 'wide' : ''}`} src={lead} alt="" />}
@@ -148,6 +144,7 @@ export function MenuOpt({ title, sub, lead, wideLead, trail, selected, disabled,
       {trail}
     </button>
   );
+  return side ? <div class="rbt-menu-row">{opt}{side}</div> : opt;
 }
 export const MenuHead = ({ children }: { children: ComponentChildren }) => <div class="rbt-menu-head">{children}</div>;
 const MenuLine = () => <div class="rbt-menu-line" />;
@@ -353,107 +350,83 @@ export function PersonaSetupSection({ info }: { info: CardInfo }) {
   const cur = live ? String(loaded.personas?.user_avatar ?? '') : bound[0] ?? def;
   // 这段聊天锁定的人设（酒馆的「锁定到这个聊天」）：比本卡专用、全局都优先
   const locked = live ? String(c.chatMetadata?.persona ?? '') : '';
+  // 现在这个人设是给谁用的：酒馆按 本存档 → 本卡 → 全局 的顺序取第一个有的
   const kind: PillKind = locked && locked === cur ? 'chat' : bound.length ? 'card' : 'global';
   // 本卡的人设：这张卡没锁定的聊天用它
   const cardLevel = bound[0] ?? def;
-  const chatId = live ? String(c.getCurrentChatId?.() ?? '') : '';
-  const chatName = chatId ? shortSaveName(chatId, info.name) : '';
-  // 菜单改的是哪一层：打开时这段聊天锁定了就先显示「本存档」
-  const [scope, setScope] = useState<'card' | 'chat'>('card');
-  const openMenu = () => { if (open !== 'p') setScope(locked ? 'chat' : 'card'); toggle('p'); };
   // 等这一块展开、滚到位，再打开选择框（选择框按那一行的位置摆）
   useEffect(() => {
     if (!want) return;
-    const t = setTimeout(() => { pickPersona.value = false; if (open !== 'p') openMenu(); }, 300);
+    const t = setTimeout(() => { pickPersona.value = false; if (open !== 'p') toggle('p'); }, 300);
     return () => clearTimeout(t);
   }, [want]);
-  const use = async (id: string | null) => {
+  // 把人设 id 用在 to 这一层。本存档：只锁定这段聊天，本卡绑的不动。本卡 / 全局：这段聊天单独设的取消，跟着本卡或全局。
+  // global = 用现有的全局人设（id 不用）；asGlobal = 把 id 设成全局人设，这张卡跟着全局
+  const apply = async (to: 'global' | 'asGlobal' | 'card' | 'chat', id: string) => {
     close();
-    const before = bound.slice();
-    const was = String(loaded.personas?.user_avatar ?? '');
-    // 选「全局」= 解开这张卡绑的人设；选一个 = 绑上它（酒馆没开「一张卡连多个人设」时会换掉原来的）
-    if (id) bindPersona(id, info.avatar); else for (const b of before) unbindPersona(b, info.avatar);
-    const to = id ?? def;
-    // 这段聊天锁定了人设：只改本卡，眼前这段聊天不换
-    if (live && !locked && to && to !== was) await loaded.personas?.setUserAvatar?.(to);
-    personaTick.value++;
-    if (before.length && !before.includes(id ?? '')) {
-      toast('success', id ? t('已把「{card}」的人设换成「{name}」。点这里撤销。', { card: info.name, name: personaName(id) }) : t('「{card}」的人设改回全局了。点这里撤销。', { card: info.name }), APP_NAME, {
-        timeOut: 8000,
-        onclick: async () => { if (id) unbindPersona(id, info.avatar); for (const b of before) bindPersona(b, info.avatar); if (live && !locked && was) await loaded.personas?.setUserAvatar?.(was); personaTick.value++; },
-      });
-    }
-  };
-  const lock = async (id: string | null) => {
-    close();
-    try { await lockChatPersona(id, cardLevel); } catch (e) { toast('error', t('没能换人设。请再试一次。（{msg}）', { msg: (e as Error).message })); }
-    personaTick.value++;
-  };
-  // 复制现在这个人设：给这张卡用（绑上）或只给这段聊天用（锁定），然后打开新人设的页面改
-  const copyFor = async (src: string, where: 'card' | 'chat') => {
-    close();
-    const to = where === 'card' ? `${personaName(src)} · ${info.name}` : t('{name} 副本', { name: personaName(src) });
+    const before = { def, bound: bound.slice(), locked, was: String(loaded.personas?.user_avatar ?? '') };
+    // 这段聊天接下来用的人设
+    const now = to === 'global' ? def : id;
     try {
-      const id = await createPersona({ name: to, description: personaDesc(src), from: src });
-      if (where === 'card') {
-        bindPersona(id, info.avatar);
-        if (live && !locked) await loaded.personas?.setUserAvatar?.(id);
-        toast('success', locked ? t('已复制成「{name}」，这张卡的其他聊天用它。', { name: to }) : t('已复制成「{name}」，「{card}」现在用它。', { name: to, card: info.name }));
-      } else {
-        await lockChatPersona(id);
-        toast('success', t('已复制成「{name}」，这段聊天现在用它。', { name: to }));
+      if (to === 'chat') await lockChatPersona(id);
+      else {
+        if (to === 'asGlobal') { pu.default_persona = id; c.saveSettingsDebounced(); }
+        // 全局 = 解开这张卡绑的人设；本卡 = 绑上它（酒馆没开「一张卡连多个人设」时会换掉原来的）
+        if (to === 'card') bindPersona(id, info.avatar); else for (const b of bound) unbindPersona(b, info.avatar);
+        if (live) await lockChatPersona(null, now);
       }
-      personaTick.value++;
-      openGlobal('personas');
-      openDetail({ kind: 'persona', id }, GLOBAL_TAB_LABELS.personas);
-    } catch (e) { toast('error', t('没能复制人设。请再试一次。（{msg}）', { msg: (e as Error).message })); }
-  };
-  const newFor = (d: Detail) => { close(); openGlobal('personas'); openDetail(d, GLOBAL_TAB_LABELS.personas); };
-  // 编辑现在这个人设：打开全局工具箱里它的页面（不用先换成正在用的；不常用的设置在那页的「高级设置 ↗」里）
-  const edit = () => { close(); if (cur) newFor({ kind: 'persona', id: cur }); else openDrawer('persona'); };
-  const chatScope = live && scope === 'chat';
-  const makeDefault = (id: string) => {
-    close();
-    const prevDef = def;
-    const before = bound.slice();
-    pu.default_persona = id;
-    for (const b of before) unbindPersona(b, info.avatar);
-    c.saveSettingsDebounced();
+    } catch (e) { toast('error', t('没能换人设。请再试一次。（{msg}）', { msg: (e as Error).message })); }
     personaTick.value++;
-    toast('success', t('所有卡都用「{name}」了。点这里撤销。', { name: personaName(id) }), APP_NAME, {
-      onclick: () => { pu.default_persona = prevDef; for (const b of before) bindPersona(b, info.avatar); c.saveSettingsDebounced(); personaTick.value++; }, timeOut: 8000,
+    if (to === 'chat') return;
+    // 取消了原来单独设的东西才提示，点提示原样改回去
+    const lost = before.locked && before.locked !== now;
+    const cardChanged = before.bound.length > 0 && !before.bound.includes(to === 'card' ? id : '');
+    if (to !== 'asGlobal' && !lost && !cardChanged) return;
+    toast('success', to === 'asGlobal' ? t('已把全局人设换成「{name}」。点这里撤销。', { name: personaLabel(id) })
+      : lost ? t('这段聊天不再单独用「{old}」。点这里撤销。', { old: personaLabel(before.locked) })
+      : to === 'card' ? t('已把「{card}」的人设换成「{name}」。点这里撤销。', { card: info.name, name: personaLabel(id) }) : t('「{card}」的人设改回全局了。点这里撤销。', { card: info.name }),
+    APP_NAME, {
+      timeOut: 8000,
+      onclick: async () => {
+        if (pu.default_persona !== before.def) { pu.default_persona = before.def; c.saveSettingsDebounced(); }
+        for (const b of boundPersonas(info.avatar)) unbindPersona(b, info.avatar);
+        for (const b of before.bound) bindPersona(b, info.avatar);
+        if (live) await lockChatPersona(before.locked || null, before.was);
+        personaTick.value++;
+      },
     });
   };
+  const goto = (d: Detail) => { close(); openGlobal('personas'); openDetail(d, GLOBAL_TAB_LABELS.personas); };
+  // 编辑现在这个人设：打开全局工具箱里它的页面（不常用的设置在那页的「高级设置 ↗」里）
+  const edit = () => { close(); if (cur) goto({ kind: 'persona', id: cur }); else openDrawer('persona'); };
+  // 这张卡没单独设、用的就是全局人设
+  const isGlobal = kind === 'global' && cur === def;
+  // 「设为…」的一项：把现在用的人设设到那一层；已经在那一层就只关掉
+  const setOpt = (on: boolean, to: 'asGlobal' | 'card' | 'chat', title: string, sub: string) => (
+    <MenuOpt title={title} sub={sub} selected={on} disabled={!cur} onPick={() => { if (on) close(); else void apply(to, cur); }} />
+  );
   return (
     <FoldSection title={t('用户人设')} summary={cur ? personaLabel(cur) : t('没有人设')} defaultOpen want={want} action={<PanelBtn label={t('编辑人设')} onClick={edit} />}>
       <PickRow k={t('人设')} value={cur ? personaName(cur) : t('没有人设')} sub={cur ? personaTitle(cur) || undefined : undefined} lead={cur ? personaThumb(cur) : undefined}
-        pill={<Pill kind={kind} img={thumbnailUrl(info.avatar)} />} open={open === 'p'} onToggle={openMenu} onClose={close}
-        above={live && <div class="rbt-menu-scope">
-          <div class="rbt-tabs" role="tablist">
-            <button type="button" role="tab" aria-selected={!chatScope} class={chatScope ? '' : 'active'} onClick={() => setScope('card')}>{t('本卡')}</button>
-            <button type="button" role="tab" aria-selected={chatScope} class={chatScope ? 'active' : ''} onClick={() => setScope('chat')}>{t('本存档')}</button>
-          </div>
-          <small>{chatScope ? t('只改现在这段聊天「{name}」。这张卡的其他聊天和新聊天，还用本卡的人设。', { name: chatName }) : locked ? t('这张卡的其他聊天都用它，以后新开的也是。') : t('这张卡的所有聊天都用它，以后新开的也是。')}</small>
-        </div>}
-        top={chatScope
-          ? <MenuOpt title={t('跟着本卡')} sub={cardLevel ? t('现在是：{name}', { name: personaLabel(cardLevel) }) : undefined} selected={!locked} onPick={() => { void lock(null); }} />
-          : <>
-            <MenuOpt title={t('全局')} lead={def ? personaThumb(def) : undefined} sub={def ? t('和其他卡一样：{name}', { name: personaLabel(def) }) : t('酒馆里还没设默认人设，会沿用上次用的')} selected={!bound.length} onPick={() => { void use(null); }} />
-            {bound.length === 1 && <MenuAll name={personaName(bound[0])} onPick={() => makeDefault(bound[0])} />}
-          </>}
-        head={chatScope ? t('本存档专用') : t('{name}专用', { name: info.name })}
-        options={all.map((id) => chatScope
-          ? { key: id, title: personaName(id), sub: personaTitle(id) || undefined, lead: personaThumb(id), selected: locked === id, onPick: () => { void lock(id); } }
-          : { key: id, title: personaName(id), sub: personaTitle(id) || undefined, lead: personaThumb(id), selected: bound.includes(id), onPick: () => { void use(id); } })}
-        bottom={<>
+        pill={<Pill kind={kind} img={thumbnailUrl(info.avatar)} />} open={open === 'p'} onToggle={() => toggle('p')} onClose={close}
+        top={<>
+          {/* 把现在用的人设（选择框上写着的那个）设到哪一层 */}
+          {setOpt(isGlobal, 'asGlobal', t('设为全局人设'), t('所有没单独设人设的卡都用'))}
+          {setOpt(kind === 'card', 'card', t('设为本卡专用'), t('这张卡的所有聊天都用'))}
+          {live && setOpt(kind === 'chat', 'chat', t('设为本存档专用'), t('只有这段聊天用'))}
           <MenuLine />
-          {chatScope
-            ? <MenuAct icon="fa-plus" title={t('给本存档新建人设')} onPick={() => newFor({ kind: 'persona-new', forChat: chatId })} />
-            : <MenuAct icon="fa-plus" title={t('给「{name}」新建人设', { name: info.name })} onPick={() => newFor({ kind: 'persona-new', forCard: info.avatar })} />}
-          {cur && <MenuAct icon="fa-copy" title={chatScope ? t('复制「{name}」给本存档用', { name: personaName(cur) }) : t('复制「{name}」给「{card}」用', { name: personaName(cur), card: info.name })} sub={t('在原来的基础上改，不影响「{name}」', { name: personaName(cur) })} onPick={() => { void copyFor(cur, chatScope ? 'chat' : 'card'); }} />}
-          <MenuFoot label={t('编辑人设')} onClick={edit} />
-        </>} />
-      {locked && <div class="rbt-pick-hint">{t('只有这段聊天用「{name}」。', { name: personaName(locked) })}{cardLevel ? t('这张卡的其他聊天用「{name}」。', { name: personaName(cardLevel) }) : ''}</div>}
+          <MenuAct icon="fa-plus" title={t('新建人设')} onPick={() => goto({ kind: 'persona-new', ...(kind === 'chat' ? { forChat: String(c.getCurrentChatId?.() ?? '') } : { forCard: info.avatar }) })} />
+          {/* 不单独设，跟着全局人设走（这张卡连的、这段聊天锁定的都解开） */}
+          <MenuOpt title={def ? t('使用全局人设：{name}', { name: personaLabel(def) }) : t('使用全局人设')} sub={def ? undefined : t('酒馆里还没设默认人设，会沿用上次用的')} lead={def ? personaThumb(def) : undefined}
+            selected={isGlobal} onPick={() => { if (isGlobal) close(); else void apply('global', ''); }} />
+        </>}
+        // 点一个人设：换成它，设在哪一层不变；原来跟着全局的话算本卡专用（和预设、模型一样）
+        options={all.map((id) => ({
+          key: id, title: personaName(id), sub: personaTitle(id) || undefined, lead: personaThumb(id), selected: !isGlobal && id === cur,
+          onPick: () => { void apply(kind === 'global' ? 'card' : kind, id); },
+          side: <button type="button" class="rbt-iconbtn" title={t('编辑「{name}」', { name: personaLabel(id) })} aria-label={t('编辑「{name}」', { name: personaLabel(id) })} onClick={() => goto({ kind: 'persona', id })}><i class="fa-solid fa-pen" /></button>,
+        }))} />
+      {kind === 'chat' && cardLevel && <div class="rbt-pick-hint">{t('这张卡的其他聊天用「{name}」。', { name: personaLabel(cardLevel) })}</div>}
     </FoldSection>
   );
 }

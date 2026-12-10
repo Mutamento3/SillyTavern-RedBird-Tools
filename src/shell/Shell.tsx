@@ -263,9 +263,11 @@ function RecentRow({ r, current }: { r: RecentChat; current: boolean }) {
       <span class="rbt-recent-main">
         <span class="rbt-recent-line1">
           <span class="rbt-recent-name">{r.name}</span>
+          {/* 存档名：和顶栏同一个写法。同一张卡的几个存档靠它分清 */}
+          <span class="rbt-recent-save">{shortSaveName(r.chatId, r.name)}</span>
           <span class="rbt-recent-time">{shortTime(r.time)}</span>
         </span>
-        <span class="rbt-recent-preview">{r.preview || prettyChatName(r.chatId, r.name)}</span>
+        <span class="rbt-recent-preview">{r.preview}</span>
       </span>
     </button>
     <button type="button" class="rbt-recent-more" title={t('置顶、所有存档、删除')} aria-label={t('更多')} aria-haspopup="menu" onClick={(e) => { e.stopPropagation(); recentMenu(r, e.currentTarget as HTMLElement); }}>

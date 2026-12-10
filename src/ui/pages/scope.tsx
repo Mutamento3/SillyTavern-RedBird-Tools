@@ -1,5 +1,5 @@
 /**
- * 正则、脚本、模型标签的三个分段「全局 N / 预设自带 N / 角色卡自带 N」：一次只看一段，一栏从上到下。
+ * 正则、脚本标签的三个分段「全局 N / 预设自带 N / 角色卡自带 N」：一次只看一段，一栏从上到下。
  * 电脑和手机一样。选了哪段按标签记住：点进详情再返回还是原来那段。
  */
 import type { ComponentChildren } from 'preact';
@@ -12,17 +12,14 @@ const remembered = signal<Record<string, Seg>>({});
 /** 从别处跳过来时先选好分段（比如预设脚本的通知 → 「预设自带」） */
 export function showSeg(id: string, seg: Seg): void { remembered.value = { ...remembered.value, [id]: seg }; }
 
-export function ScopePage({ id, lead, nowCount, presetCount, cardCount, labels, now, presets, cards, focus }: {
+export function ScopePage({ id, lead, nowCount, presetCount, cardCount, now, presets, cards, focus }: {
   /** 记住选了哪段用的名字（正则 / 脚本各一个） */
   id: string;
   /** 分段上面一行字，说清这页管的是什么（脚本页：标签叫「脚本」，这里写全名） */
   lead?: string;
-  /** 不传就不写数量（模型页的全局只有一个） */
-  nowCount?: number;
+  nowCount: number;
   presetCount: number;
   cardCount: number;
-  /** 分段名不是「全局 / 预设自带 / 角色卡自带」时传（模型页：全局 / 预设专用 / 角色卡专用），后面照样跟数量 */
-  labels?: [string, string, string];
   now: ComponentChildren;
   presets: ComponentChildren;
   cards: ComponentChildren;
@@ -30,11 +27,10 @@ export function ScopePage({ id, lead, nowCount, presetCount, cardCount, labels, 
   focus?: boolean;
 }) {
   const seg = focus ? 'now' : remembered.value[id] ?? 'now';
-  const [l0, l1, l2] = labels ?? [t('全局'), t('预设自带'), t('角色卡自带')];
   const all: { id: Seg; label: string }[] = [
-    { id: 'now', label: nowCount === undefined ? l0 : `${l0} ${nowCount}` },
-    { id: 'presets', label: `${l1} ${presetCount}` },
-    { id: 'cards', label: `${l2} ${cardCount}` },
+    { id: 'now', label: `${t('全局')} ${nowCount}` },
+    { id: 'presets', label: `${t('预设自带')} ${presetCount}` },
+    { id: 'cards', label: `${t('角色卡自带')} ${cardCount}` },
   ];
   return (
     <div class="rbt-page">

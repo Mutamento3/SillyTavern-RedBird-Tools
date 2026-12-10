@@ -638,9 +638,7 @@ body.rbt-resizing #sheld { transition: none !important; }
 .rbt-plugin-row > .rbt-env-main { flex: 1; }
 /* 名字整块能点：点了在下面展开「我的备注」 */
 .rbt-plugin-name { min-height: 36px; justify-content: center; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.rbt-plugin-by { font-weight: 400; font-size: 12px; color: var(--t3); }
 .rbt-plugin-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rbt-plugin-row .rbt-plugin-up, .rbt-plugin-row .rbt-plugin-set { margin-left: 0; }
 .rbt-plugin-more .rbt-source-line { margin-top: 0; }
 
 /* ===== 变量：重点是"在跟踪什么、现在是多少"；变化只是一个小点 + 灰字原值 ===== */
@@ -704,6 +702,8 @@ body.rbt-resizing #sheld { transition: none !important; }
 .rbt-navrow:hover { background: var(--g2h); }
 .rbt-navrow:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .rbt-navrow-img { flex: none; width: 28px; height: 28px; border-radius: 50%; object-fit: cover; object-position: 50% 20%; }
+/* 没有头像的行：头像的位置放图标 */
+.rbt-navrow-ic { display: grid; place-items: center; background: var(--g3); color: var(--t2); font-size: 12px; }
 .rbt-navrow-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .rbt-navrow-title { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rbt-navrow-sub { font-size: 11.5px; color: var(--t3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -713,6 +713,10 @@ body.rbt-resizing #sheld { transition: none !important; }
 
 /* 小标签：中性底色，tone 只加一个彩色小点 */
 .rbt-tag { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 999px; background: var(--g3); color: var(--t2); font-size: 11px; white-space: nowrap; }
+/* 专用模型的标签（预设库每行、模型页每行）：蓝色，放在小字最前面，太长时省略 */
+.rbt-tag-model { max-width: 100%; margin-right: 6px; vertical-align: middle; color: var(--accent); background: var(--accent-soft); }
+.rbt-tag-model > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rbt-tag-model > i { font-size: 9px; }
 .rbt-tag[class*='tone-']::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--t3); }
 .rbt-tag.tone-ok::before { background: var(--ok); }
 .rbt-tag.tone-warn::before { background: var(--warnc); }
@@ -1033,12 +1037,8 @@ input.rbt-cb.rbt-cb[type='checkbox']:focus-visible { outline: 2px solid var(--rb
 @media (max-width: 1000px) { .rbt-row-edit { width: 36px; height: 36px; font-size: 13px; } }
 .rbt-env-item .rbt-row-edit, .rbt-sub-item .rbt-row-edit { margin-left: auto; }
 .rbt-env-item .rbt-row-edit + .rbt-env-toggle, .rbt-sub-item .rbt-row-edit + .rbt-env-toggle { margin-left: 4px; }
-/* 插件有新版本：「更新」靠右，挨着开关 */
-.rbt-env-item .rbt-plugin-up { margin-left: auto; flex: none; }
-.rbt-plugin-up + .rbt-env-toggle { margin-left: 8px; }
-.rbt-env-item .rbt-plugin-set { margin-left: auto; flex: none; }
-.rbt-plugin-up + .rbt-plugin-set { margin-left: 8px; }
-.rbt-plugin-set + .rbt-env-toggle { margin-left: 8px; }
+/* 右边的更新、设置、⋯ 之间只用这一行自己的间距（6px） */
+.rbt-env-item :is(.rbt-plugin-up, .rbt-plugin-set) { flex: none; }
 /* 插件一行不折行：名字和作者让出位置，「更新」和开关总在同一行最右边 */
 .rbt-plugin .rbt-env-item { flex-wrap: nowrap; }
 .rbt-plugin .rbt-env-item > small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1381,6 +1381,8 @@ html.rbt-en #rbt_settings .rbt-set-text > small { white-space: normal; }
 
 /* 角色档案：在宽窗口（全局工具箱）里也是一列，宽度和聊天工具箱里差不多，看起来是同一个页面 */
 .rbt-card-page { max-width: 640px; }
+/* 聊天工具箱里不限宽：平板宽度下面板是整页，限宽会让「角色档案」只占左边一条，右边空着，和「花费明细」「变量」不一样宽 */
+.rbt-panel .rbt-card-page { max-width: none; }
 /* 手机上「‹ 返回」好点一些 */
 @media (max-width: 1000px) { .rbt-back { min-height: 36px; padding-right: 8px; } }
 
@@ -1401,19 +1403,11 @@ html.rbt-en #rbt_settings .rbt-set-text > small { white-space: normal; }
 /* 文件夹之间、文件夹和下面散着的那几行之间，和行与行之间一样的细线 */
 .rbt-folder + .rbt-folder, :is(.rbt-navrow, .rbt-pickrow) + .rbt-folder { border-top: 1px solid var(--hair); }
 .rbt-folder + :is(.rbt-navrow, .rbt-pickrow)::before { content: ""; position: absolute; top: 0; left: var(--rbd-s-2); right: var(--rbd-s-2); border-top: 1px solid var(--hair); }
-/* 「名字相近」：列表最上面的一行小字。放在卡片里，没有底色，和下面各行的名字左对齐 */
-.rbt-series-tip {
-  display: flex; align-items: center; gap: var(--rbd-s-2); width: 100%; min-height: 36px; padding: 0;
-  border: 0; background: none;
-  color: var(--rbd-text2, var(--t2)); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer;
-}
-.rbt-series-tip:hover { color: var(--t1); }
-.rbt-series-tip-row { display: flex; align-items: center; gap: var(--rbd-s-2); }
-.rbt-series-tip-row > .rbt-series-tip { flex: 1; min-width: 0; width: auto; }
-.rbt-series-tip-row > .rbt-btn { flex: none; }
-.rbt-series-tip > i { color: #f0a43a; }
-.rbt-series-tip-go { margin-left: auto; color: var(--rbd-accent, #0a84ff); white-space: nowrap; }
-.rbt-series-tip-go i { font-size: 10px; }
+/* 「名字相近」：搜索框下面的一块提示，带底色，右边两个按钮（和展开后每一组的样子一样） */
+.rbt-series-tip > span > i { margin-right: 4px; color: #f0a43a; }
+.rbt-series-tip > .rbt-row { margin: 0 0 0 auto; flex-wrap: nowrap; }
+/* 提示条在卡片里：上下间距交给卡片自己的间距 */
+.rbt-hint.rbt-series-tip, .rbt-series-suggest > .rbt-hint { margin: 0; }
 .rbt-series-suggest { display: flex; flex-direction: column; gap: var(--rbd-s-2); }
 
 /* 删除一律用垃圾桶，不用骷髅（酒馆的删除角色、删除人设、删除存档按钮用 fa-skull）。只换这几个按钮的图标，卡片消息里画的骷髅不动 */
@@ -1641,6 +1635,10 @@ html.rbt-en .rbt-pick-k { padding-top: 8px; }
 .rbt-menu-t small { display: block; font-size: 11.5px; color: var(--t3); }
 .rbt-menu-head { padding: 6px 12px 2px 32px; font-size: 12px; color: var(--t3); }
 .rbt-menu-line { height: 1px; margin: 4px 0; background: var(--hair); }
+/* 选项右边另一个按钮（人设的「编辑」）：和选项并排，不放在选项按钮里面 */
+.rbt-menu-row { display: flex; align-items: center; }
+.rbt-menu-row > .rbt-menu-opt { flex: 1; min-width: 0; width: auto; }
+.rbt-menu-row > .rbt-iconbtn { flex: none; margin-right: 8px; }
 .rbt-menu-all .rbt-menu-tick { color: var(--t2); }
 .rbt-menu-foot { padding: 6px 8px 4px; }
 .rbt-menu-foot .rbt-btn { width: 100%; justify-content: center; }
@@ -1799,12 +1797,6 @@ html.rbt-en .rbt-pick-k { padding-top: 8px; }
 .rbt-persona-av { display: flex; align-items: flex-end; gap: var(--rbd-s-3); }
 .rbt-persona-av img { width: 120px; height: 180px; border-radius: var(--rbd-r-l, 12px); object-fit: cover; object-position: 50% 15%; flex: none; }
 .rbt-form-row.rbt-wrap { flex-wrap: wrap; }
-/* 人设菜单顶上的「本卡 | 本存档」和下面一句说明（不跟着列表滚动） */
-.rbt-menu-scope { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 6px; border-bottom: 1px solid var(--hair); }
-.rbt-menu-scope .rbt-tabs { display: flex; width: 100%; }
-.rbt-menu-scope .rbt-tabs button { flex: 1; min-height: 32px; font-size: 13px; }
-.rbt-menu-scope small { font-size: 12px; line-height: 1.5; color: var(--t3); }
-@media (max-width: 999px) { .rbt-menu-scope .rbt-tabs button { min-height: 38px; } }
 /* 分区标题后面紧跟的小标签（美化库的「推荐」） */
 .rbt-card-section-title > .rbt-tag { margin-left: 8px; vertical-align: 2px; }
 /* 「推荐」不是状态，不要状态标签的小圆点 */

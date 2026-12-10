@@ -126,10 +126,12 @@ export function CheckRow({ label, detail, checked, onChange }: { label: Componen
  * 可点的一行。规则：整行可点、悬停整行变亮；结尾 › = 在工具箱里打开详情，↗ = 去酒馆面板或网页。
  * 不可点的东西不用这个组件，也不用彩色文字。
  */
-export function NavRow({ title, sub, img, trailing, external, onClick, hint }: {
+export function NavRow({ title, sub, img, icon, trailing, external, onClick, hint }: {
   title: ComponentChildren;
   sub?: ComponentChildren;
   img?: string;
+  /** 没有头像的行在头像的位置放一个图标（和有头像的行排在一份列表里时对齐） */
+  icon?: string;
   trailing?: ComponentChildren;
   external?: boolean;
   onClick: () => void;
@@ -138,6 +140,7 @@ export function NavRow({ title, sub, img, trailing, external, onClick, hint }: {
   return (
     <button type="button" class="rbt-navrow" onClick={onClick} title={hint}>
       {img && <img class="rbt-navrow-img" src={img} alt="" loading="lazy" />}
+      {!img && icon && <span class="rbt-navrow-img rbt-navrow-ic"><i class={`fa-solid ${icon}`} /></span>}
       <span class="rbt-navrow-main">
         <span class="rbt-navrow-title">{title}</span>
         {sub && <span class="rbt-navrow-sub">{sub}</span>}

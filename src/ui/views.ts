@@ -19,7 +19,7 @@ export const VIEW_LABELS: Record<ViewId, string> = {
   global: t('全局工具箱'),
 };
 
-export const GLOBAL_TABS: GlobalTab[] = ['cards', 'presets', 'models', 'personas', 'worlds', 'regex', 'looks', 'plugins', 'scripts', 'backup'];
+export const GLOBAL_TABS: GlobalTab[] = ['cards', 'models', 'presets', 'personas', 'worlds', 'regex', 'looks', 'plugins', 'scripts', 'backup'];
 export const GLOBAL_TAB_LABELS: Record<GlobalTab, string> = {
   cards: t('角色@@标签'),
   presets: t('预设@@标签'),

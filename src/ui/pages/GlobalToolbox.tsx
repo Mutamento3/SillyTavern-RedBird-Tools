@@ -144,11 +144,12 @@ function SeriesSuggestions({ kind, names }: { kind: SourceKind; names: string[] 
   };
   if (!open) {
     return (
-      <div class="rbt-series-tip-row">
-        <button type="button" class="rbt-series-tip" onClick={() => setOpen(true)}>
-          <i class="fa-solid fa-lightbulb" /> {t('有 {n} 组名字相近，可以各放进一个文件夹', { n: list.length })} <span class="rbt-series-tip-go">{t('查看')} <i class="fa-solid fa-chevron-down" /></span>
-        </button>
-        <button type="button" class="rbt-btn rbt-btn-small rbt-btn-quiet" onClick={dismissAll}>{t('忽略')}</button>
+      <div class="rbt-hint rbt-row-between rbt-series-tip">
+        <span><i class="fa-solid fa-lightbulb" /> {t('有 {n} 组名字相近，可以各放进一个文件夹', { n: list.length })}</span>
+        <span class="rbt-row">
+          <button type="button" class="rbt-btn rbt-btn-small" onClick={dismissAll}>{t('忽略')}</button>
+          <button type="button" class="rbt-btn rbt-btn-small rbt-btn-primary" onClick={() => setOpen(true)}>{t('查看')}</button>
+        </span>
       </div>
     );
   }
@@ -231,7 +232,7 @@ function FolderList({ kind, names: allNames, title, search, hint, back, sub, tra
   /** Index of the filter selected when the list opens. */
   defaultFilter?: number;
   back: string;
-  sub: (n: string) => string;
+  sub: (n: string) => preact.ComponentChildren;
   trail?: (n: string) => preact.ComponentChildren;
   /** 不能删的（比如正在用的），返回原因。 */
   locked?: (n: string) => string | null;
@@ -310,8 +311,8 @@ function FolderList({ kind, names: allNames, title, search, hint, back, sub, tra
         <button type="button" class="rbt-btn rbt-btn-small" onClick={org.start}>{t('管理')}</button>
       </>
     )}>
-      {!managing && <SeriesSuggestions kind={kind} names={allNames} />}
       <ListSearch q={q} setQ={setQ} count={allNames.length} placeholder={search} />
+      {!managing && <SeriesSuggestions kind={kind} names={allNames} />}
       {filters && !searching && (
         <div class="rbt-vseg rbt-list-filter" role="tablist">
           {filters.map((f, i) => <button key={f.label} type="button" class={fi === i ? 'active' : ''} onClick={() => setFi(i)}>{f.label} {allNames.filter(f.test).length}</button>)}
@@ -510,7 +511,9 @@ function PresetsPage() {
               const rec = ov.byPreset.get(n);
               const rx = presetRegexCount(n);
               const m = modelsApply() ? presetModel(n) : null;
-              return [v.author && t('作者 {name}', { name: v.author }), v.version && t('版本 {v}', { v: v.version }), m && t('模型 {name}', { name: m.model }), rec?.length && t('{n} 张卡专用', { n: rec.length }), rx && t('{n} 条正则', { n: rx })].filter(Boolean).join(' · ');
+              const rest = [v.author && t('作者 {name}', { name: v.author }), v.version && t('版本 {v}', { v: v.version }), rec?.length && t('{n} 张卡专用', { n: rec.length }), rx && t('{n} 条正则', { n: rx })].filter(Boolean).join(' · ');
+              // 预设专用模型做成标签放在最前面：换到这个预设会换模型，要一眼看得出
+              return m ? <><ModelTag m={m} />{rest}</> : rest;
             }}
             trail={(n) => (n === cur ? <Tag tone="accent">{t('正在用')}</Tag> : n === global ? <Tag>{t('全局')}</Tag> : null)}
             locked={(n) => (n === cur ? t('正在用') : n === global ? t('全局预设') : null)}
@@ -524,8 +527,17 @@ function PresetsPage() {
 
 // ------------------------------------------------------------ models ---
 
+/** 专用模型的标签（预设库每行、模型页每行）：链接 + 插头图标，蓝色。悬停写全 API 和模型 */
+function ModelTag({ m }: { m: ModelChoice }) {
+  return <span class="rbt-tag rbt-tag-model" title={t('专用模型：{name}', { name: modelLabel(m) })}><i class="fa-solid fa-link" /><i class="fa-solid fa-plug" /><span>{m.model}</span></span>;
+}
+
+type ModelFilter = 'all' | 'presets' | 'cards';
+/** 模型页的专用模型列表筛到哪一类。记着：点进详情再返回还是原来那类 */
+const modelFilter = signal<ModelFilter>('all');
+
 /**
- * 模型：和正则页一样分三段「全局 / 预设专用 N / 角色卡专用 N」，最上面一行写优先顺序。
+ * 模型：一页。上面是全局模型，下面一份专用模型列表（预设的、角色卡的），可以筛。最上面一行写优先顺序。
  * 换卡时的顺序：角色卡专用模型 > 预设专用模型 > 全局模型（见 setup.ts modelFor）。点一行打开那张卡或那个预设。
  */
 function ModelsPage() {
@@ -536,23 +548,32 @@ function ModelsPage() {
   const profiles = settings().profiles;
   const cards: { avatar: string; name: string; model: ModelChoice }[] = (ctx().characters ?? []).filter((ch: Any) => profiles[ch.avatar]?.model).map((ch: Any) => ({ avatar: String(ch.avatar), name: String(ch.name), model: profiles[ch.avatar]!.model! }));
   const presets = presetNames().map((n) => ({ name: n, m: presetModel(n) })).filter((p) => p.m);
+  const f = modelFilter.value;
+  const filters: [ModelFilter, string, number][] = [['all', t('全部'), presets.length + cards.length], ['presets', t('预设'), presets.length], ['cards', t('角色卡'), cards.length]];
+  const sub = (m: ModelChoice) => <><ModelTag m={m} />{SOURCE_LABEL[m.source] ?? m.source}</>;
+  const rows = [
+    ...(f !== 'cards' ? presets.map((p) => <NavRow key={`p:${p.name}`} icon={GLOBAL_TAB_ICONS.presets} title={p.name} sub={sub(p.m!)} onClick={() => openDetail({ kind: 'preset', name: p.name }, back)} />) : []),
+    ...(f !== 'presets' ? cards.map((c) => <NavRow key={`c:${c.avatar}`} img={thumbnailUrl(c.avatar)} title={c.name} sub={sub(c.model)} onClick={() => openDetail({ kind: 'card', avatar: c.avatar }, back)} />) : []),
+  ];
   return (
-    <ScopePage id="models" lead={t('进卡时用哪个模型：角色卡专用模型 → 预设专用模型 → 全局模型，排在前面的优先。')}
-      labels={[t('全局'), t('预设专用'), t('角色卡专用')]} presetCount={presets.length} cardCount={cards.length}
-      now={<GlobalModelSection />}
-      presets={
-        <Section title={t('预设专用模型')} hint={t('换到这些预设时，换成这个模型。没设专用模型的卡也用它')}>
-          {!presetBindsConnection() ? <small class="rbt-muted">{t('酒馆关着「将预设与 API 配置绑定」，换预设时不换模型。')}</small>
-            : !presets.length ? <small class="rbt-muted">{t('没有预设设了专用模型。在预设详情里可以设。')}</small>
-            : presets.map((p) => <NavRow key={p.name} title={p.name} sub={modelLabel(p.m!)} onClick={() => openDetail({ kind: 'preset', name: p.name }, back)} />)}
-        </Section>
-      }
-      cards={
-        <Section title={t('角色卡专用模型')} hint={t('进这些卡时，换成卡自己的模型')}>
-          {!cards.length ? <small class="rbt-muted">{t('没有角色卡设了专用模型。在角色档案或「角色」标签里可以设。')}</small>
-            : cards.map((c) => <NavRow key={c.avatar} img={thumbnailUrl(c.avatar)} title={c.name} sub={modelLabel(c.model)} onClick={() => openDetail({ kind: 'card', avatar: c.avatar }, back)} />)}
-        </Section>
-      } />
+    <div class="rbt-page">
+      <p class="rbt-page-lead">{t('进卡时用哪个模型：角色卡专用模型 → 预设专用模型 → 全局模型，排在前面的优先。')}</p>
+      <div class="rbt-page-cols">
+        <div class="rbt-page-group"><GlobalModelSection /></div>
+        <div class="rbt-page-group">
+          <Section title={t('专用模型')} hint={t('换到下面的预设、进下面的角色卡时，换成它的专用模型')}>
+            <div class="rbt-vseg rbt-list-filter" role="tablist">
+              {filters.map(([id, label, n]) => <button key={id} type="button" role="tab" aria-selected={f === id} class={f === id ? 'active' : ''} onClick={() => { modelFilter.value = id; }}>{label} {n}</button>)}
+            </div>
+            {rows}
+            {!rows.length && f === 'all' && <small class="rbt-muted">{t('没有专用模型。在预设详情、角色档案或「角色」标签里可以设。')}</small>}
+            {!rows.length && f === 'cards' && <small class="rbt-muted">{t('没有角色卡设了专用模型。在角色档案或「角色」标签里可以设。')}</small>}
+            {!rows.length && f === 'presets' && presetBindsConnection() && <small class="rbt-muted">{t('没有预设设了专用模型。在预设详情里可以设。')}</small>}
+            {f !== 'cards' && !presetBindsConnection() && <small class="rbt-muted">{t('酒馆关着「将预设与 API 配置绑定」，换预设时不换模型。')}</small>}
+          </Section>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -723,7 +744,8 @@ function PersonaNew({ forCard, forChat }: { forCard?: string; forChat?: string }
         toast('success', t('已创建「{name}」，这段聊天现在用它。', { name: n }));
       } else if (card) {
         bindPersona(id, card.avatar);
-        if (currentCharacter()?.avatar === card.avatar) await loaded.personas?.setUserAvatar?.(id);
+        // 正在聊这张卡：眼前这段聊天也用它（这段聊天单独设的人设取消）
+        if (currentCharacter()?.avatar === card.avatar) await lockChatPersona(null, id);
         toast('success', t('已创建「{name}」，「{card}」现在用它。', { name: n, card: card.name }));
       } else toast('success', t('已创建「{name}」。', { name: n }));
       personaTick.value++;

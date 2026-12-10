@@ -399,8 +399,9 @@ export function PluginList() {
               <Toggle checked={on} onChange={(v) => setWant({ ...want, [e.id]: v })} title={t('启用或停用「{name}」', { name: e.name })} />
             </span>
             <button type="button" class="rbt-env-main rbt-plugin-name" aria-expanded={notesFor === e.id} title={t('查看我的备注')} onClick={() => setNotesFor(notesFor === e.id ? null : e.id)}>
-              <span class="rbt-env-name">{e.name}{src.author && <small class="rbt-plugin-by"> by {src.author}</small>}</span>
-              {note && <small class="rbt-muted rbt-plugin-note">{note}</small>}
+              <span class="rbt-env-name">{e.name}</span>
+              {/* 名字下面一行小字：作者，后面跟备注的第一行 */}
+              {(src.author || note) && <small class="rbt-muted rbt-plugin-note">{[src.author && `by ${src.author}`, note].filter(Boolean).join(' · ')}</small>}
             </button>
             {((e.id in want && want[e.id] !== e.enabled) || st === 'updated') && <Chip color="#f0a43a">{t('刷新后生效')}</Chip>}
             {(st === 'new' || st === 'updating') && (
