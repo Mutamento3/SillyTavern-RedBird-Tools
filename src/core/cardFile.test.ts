@@ -30,6 +30,13 @@ describe('PNG cards', () => {
     expect(summarizeCard(cardFromPng(bytes))?.name).toBe('新');
   });
 
+  it('reads cards SillyTavern reads: keyword in any case, URL-safe or unpadded base64', () => {
+    const urlSafe = b64(v2).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    expect(summarizeCard(cardFromPng(png({ Chara: b64(v2) })))?.name).toBe('回响之城');
+    expect(summarizeCard(cardFromPng(png({ chara: urlSafe })))?.name).toBe('回响之城');
+    expect(summarizeCard(cardFromPng(png({ chara: b64(v2).replace(/(.{60})/g, '$1\n') })))?.name).toBe('回响之城');
+  });
+
   it('returns nothing for a non-PNG or a PNG without card data', () => {
     expect(cardFromPng(new Uint8Array([1, 2, 3]))).toBeNull();
     expect(cardFromPng(png({ Comment: 'hi' }))).toBeNull();

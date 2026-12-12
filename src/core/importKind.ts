@@ -24,6 +24,8 @@ export function detectJson(j: unknown): ImportKind {
   // 美化（酒馆的界面主题）：有名字，再加上主题颜色或自定义 CSS
   if (typeof o.name === 'string' && ('main_text_color' in o || 'blur_tint_color' in o || 'custom_css' in o)) return 'theme';
   if ('prompts' in o || 'prompt_order' in o || 'chat_completion_source' in o || 'openai_max_tokens' in o) return 'preset';
+  // 老格式的卡（TavernAI v1、Pygmalion）：酒馆也能导入。有角色名，再加上描述、性格或开场白之一
+  if ((typeof o.name === 'string' || typeof o.char_name === 'string') && ['description', 'personality', 'char_persona', 'char_greeting'].some((k) => k in o)) return 'character';
   return 'unknown';
 }
 

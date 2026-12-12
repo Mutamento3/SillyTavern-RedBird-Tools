@@ -14,6 +14,9 @@ describe('detectJson', () => {
   });
   it('recognises character cards (v1 and v2/v3)', () => {
     expect(detectJson({ name: 'A', first_mes: 'hi' })).toBe('character');
+    expect(detectJson({ name: 'A', description: '一个人', personality: '' })).toBe('character');
+    expect(detectJson({ char_name: 'A', char_persona: '', char_greeting: 'hi' })).toBe('character');
+    expect(detectJson({ name: 'Quick replies', qrList: [] })).toBe('unknown');
     expect(detectJson({ spec: 'chara_card_v3', data: { first_mes: 'hi', character_book: { entries: [] } } })).toBe('character');
   });
   it('does not take a card with an embedded book for a worldbook', () => {

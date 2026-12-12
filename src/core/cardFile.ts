@@ -20,7 +20,8 @@ export function pngTextChunks(bytes: Uint8Array): Record<string, string> {
     if (type === 'tEXt') {
       let z = start;
       while (z < end && bytes[z] !== 0) z++;
-      const key = String.fromCharCode(...bytes.subarray(start, z));
+      // 和酒馆一样：关键字不分大小写（有的工具写成 "Chara"）
+      const key = String.fromCharCode(...bytes.subarray(start, z)).toLowerCase();
       let text = '';
       for (let i = z + 1; i < end; i++) text += String.fromCharCode(bytes[i]);
       out[key] = text;
@@ -31,8 +32,11 @@ export function pngTextChunks(bytes: Uint8Array): Record<string, string> {
   return out;
 }
 
+/** 和酒馆（Node 的 Buffer）一样宽松：认 URL 安全的 - 和 _，跳过空白和其他杂字符，缺的 = 补上。 */
 function base64Json(b64: string): unknown {
-  const bin = atob(b64.trim());
+  let s = b64.replace(/-/g, '+').replace(/_/g, '/').replace(/[^A-Za-z0-9+/]/g, '');
+  if (s.length % 4 === 1) s = s.slice(0, -1);
+  const bin = atob(s + '='.repeat((4 - (s.length % 4)) % 4));
   const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
   return JSON.parse(new TextDecoder().decode(bytes));
 }
@@ -63,7 +67,7 @@ const obj = (v: unknown): Obj => (v && typeof v === 'object' ? (v as Obj) : {});
 export function summarizeCard(j: unknown): CardSummary | null {
   const o = obj(j);
   const d = obj(o.data);
-  const name = String(d.name ?? o.name ?? '').trim();
+  const name = String(d.name ?? o.name ?? o.char_name ?? '').trim();
   if (!name) return null;
   const book = obj(d.character_book ?? o.character_book);
   const entries = book.entries;
