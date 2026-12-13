@@ -177,6 +177,10 @@ html.rbt-look body {
   background-color: var(--rbd-canvas);
   -webkit-font-smoothing: antialiased;
 }
+/* 有背景图时 iPhone 顶上的状态栏要接近黑色。iPhone 取的是顶栏的底色：完全透明时它沿用上一次的颜色，
+   不透明度低于 75% 时把它叠在页面背景色上。所以顶栏铺一层 2% 的黑（看不出来），页面背景设成接近黑色
+   （被背景图盖住，看不到），叠出来就是接近黑色。只在三栏界面：原版界面的顶栏是酒馆自己的 */
+html.rbt-look.rbt-has-bg body.rbt-shell { background-color: #0b0b0d; }
 /* 聊天区和输入区留一点透明，让背景图透出来（不加模糊，见上面）。没设背景图时透出来的是 body 的同一个底色，看起来不变 */
 html.rbt-look :is(#chat, #form_sheld) { background-color: color-mix(in srgb, var(--rbd-canvas) 82%, transparent); }
 /* 有背景图（<html> 上有 rbt-has-bg，见 bgShade.ts）：三套美化都一样，聊天区盖一层黑，
@@ -186,10 +190,11 @@ html.rbt-look :is(#chat, #form_sheld) { background-color: color-mix(in srgb, var
 html.rbt-look.rbt-has-bg :is(#chat, #form_sheld) { background-color: transparent; }
 html.rbt-look.rbt-has-bg #bg1::after { content: ''; position: absolute; inset: 0; background-color: rgba(0, 0, 0, var(--rbd-shade, 0.4)); }
 html.rbt-look.rbt-has-bg #chat {
+  /* 压在图上的次要字（时间、楼层号、顶栏的存档名、图标）：图有亮有暗，灰字比平时调亮一档，不然像按不了 */
   color-scheme: dark;
   --rbd-text1: #ececf1;
-  --rbd-text2: rgba(235, 235, 245, 0.7);
-  --rbd-text3: rgba(235, 235, 245, 0.62);
+  --rbd-text2: rgba(235, 235, 245, 0.86);
+  --rbd-text3: rgba(235, 235, 245, 0.74);
   --rbd-hairline: rgba(255, 255, 255, 0.07);
   --rbd-line: rgba(255, 255, 255, 0.1);
   --rbd-user-tint: rgba(255, 255, 255, 0.022);
@@ -387,11 +392,57 @@ html.rbt-look #form_sheld {
   padding: 4px max(12px, calc((100% - var(--rbd-read-w)) / 2)) 12px !important;
   box-sizing: border-box;
 }
+/* 手机上屏幕窄，输入栏左右只留 8px */
+html.rbt-look body.rbt-compact #form_sheld { padding-left: 8px !important; padding-right: 8px !important; }
+/* 顶栏：不模糊、不渐变，铺美化的底色，和聊天区接成一片。
+   有背景图时不铺颜色，调暗的图从顶栏一直连到聊天区（聊天不会滚到顶栏下面，字不会压在一起）。
+   没有背景图时也铺底色：酒馆自带的纯黑、纯白「背景」不算背景图，顶栏透明的话会露出一条黑或白。
+   别人的美化不这样：深色字压在偏暗的背景图上会看不清，所以还是铺颜色加渐变，见 shell.css */
+html.rbt-look body.rbt-shell .rbt-nav { background: var(--rbd-canvas); }
+html.rbt-look.rbt-has-bg body.rbt-shell .rbt-nav { background: rgba(11, 11, 13, 0.02); }
+html.rbt-look body.rbt-shell .rbt-nav::after { content: none; }
+/* 有背景图时顶栏后面是盖了暗色的图（暗多少按图的亮度算，保证浅色字看得清，见 bgShade.ts），和聊天区一样用浅色字。
+   浅色、护眼美化原来是深色字，压在暗图上看不清 */
+html.rbt-look.rbt-has-bg body.rbt-shell .rbt-nav {
+  color-scheme: dark;
+  --rbd-text1: #ececf1;
+  --rbd-text2: rgba(235, 235, 245, 0.86);
+  --rbd-text3: rgba(235, 235, 245, 0.74);
+  --rbd-bg2: rgba(255, 255, 255, 0.08);
+  --SmartThemeBodyColor: #ececf1 !important;
+}
+/* 顶栏的字和图标直接压在图上（没有底色托着）：和聊天正文一样加一圈暗光晕，托住图里局部很亮的地方 */
+html.rbt-look.rbt-has-bg body.rbt-shell .rbt-nav { text-shadow: 0 0 2px rgba(0, 0, 0, 0.8), 0 0 8px rgba(0, 0, 0, 0.5); }
+/* 酒馆在手机上给聊天区画了左、右、下三条边，输入栏背后就像多了一块托盘。自带美化里输入栏自己有圆角边框，这三条边去掉 */
+html.rbt-look #chat { border: 0; }
 html.rbt-look #send_form {
   background-color: var(--rbd-bg1);
   border-color: var(--rbd-hairline);
   border-radius: var(--rbd-r-l);
 }
+/* 有背景图时：输入栏和聊天区、顶栏一样换成深色（浅色、护眼美化原来是一个白框，压在调暗的图上很突兀）。
+   底色留一点透明，背景图隐约透出来；不加模糊（每打一个字都要重新模糊一次，手机上会卡，见上面「背景模糊」那条）。
+   要写在 .no-connection 前面：没连上 API 时的红边框要压过这里的边框 */
+html.rbt-look.rbt-has-bg #send_form {
+  color-scheme: dark;
+  --rbd-text1: #ececf1;
+  --rbd-text2: rgba(235, 235, 245, 0.86);
+  --rbd-text3: rgba(235, 235, 245, 0.74);
+  --SmartThemeBodyColor: #ececf1 !important;
+  /* 里面的快捷回复按钮、输入框等也要换成深色那套：浅色美化的按钮底是白色，放在深色输入栏里就是灰白块配浅色字 */
+  --rbd-bg2: rgba(255, 255, 255, 0.1);
+  --rbd-bg2-hover: rgba(255, 255, 255, 0.16);
+  --rbd-bg3: rgba(118, 118, 128, 0.24);
+  --rbd-fill: rgba(118, 118, 128, 0.24);
+  --rbd-fill-hover: rgba(118, 118, 128, 0.32);
+  --rbd-hairline: rgba(255, 255, 255, 0.07);
+  --rbd-line: rgba(255, 255, 255, 0.1);
+  /* !important：酒馆开「无模糊效果」时，用 !important 把输入栏底色改成主题的 UI 背景色，不然又是白框配浅色字 */
+  background-color: rgba(10, 10, 12, 0.9) !important;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+/* 「↓ 回到最新」放在输入栏里，跟着用输入栏的深色 */
+html.rbt-look.rbt-has-bg #send_form > .rbt-to-latest { background: rgba(10, 10, 12, 0.9); }
 html.rbt-look #send_form.no-connection { border-color: color-mix(in srgb, #ff453a 50%, transparent); }
 html.rbt-look #send_textarea { background-color: transparent; border-color: transparent; }
 /* 输入栏两边的图标保持一行，不要因为栏变窄就挤成两行把输入栏撑高 */

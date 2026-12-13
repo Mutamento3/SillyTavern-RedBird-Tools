@@ -157,18 +157,19 @@ export function ToolboxButton() {
   void chatTick.value;
   const char = currentCharacter();
   const issues = char ? buildSections(char).issues : 0;
+  // 只有图标：读屏用的名字和悬停提示是同一句，项数写在里面
+  const label = issues ? t('聊天工具箱：角色档案里有 {n} 项需要注意', { n: issues }) : t('聊天工具箱：角色档案、花费明细、变量');
   return (
     <button
       type="button"
       class={`rbt-gbtn compact rbt-toolbox-btn ${panelOpen.value ? 'active' : ''}`}
-      title={issues ? t('聊天工具箱：角色档案里有 {n} 项需要注意', { n: issues }) : t('聊天工具箱：角色档案、花费明细、变量')}
+      title={label}
+      aria-label={label}
       onClick={() => { panelOpen.value = !panelOpen.value; }}
     >
       <i class="fa-solid fa-toolbox fa-fw" />
-      <span class="rbt-tb-long">{t('聊天工具箱')}</span>
-      <span class="rbt-tb-short">{t('工具箱')}</span>
       {/* 写出几项，不只是一个点：手机上没有状态栏，这里是唯一能看到的地方 */}
-      {issues > 0 && <span class="rbt-tb-count" aria-label={t('{n} 项需要注意', { n: issues })}>{issues}</span>}
+      {issues > 0 && <span class="rbt-tb-count" aria-hidden="true">{issues}</span>}
     </button>
   );
 }

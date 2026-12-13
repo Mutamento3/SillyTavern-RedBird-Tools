@@ -1,6 +1,6 @@
 /**
- * 聊天往上翻了一段以后，输入区上方正中淡入一个「↓」，点了回到最新消息。
- * 按钮放在输入区（#form_sheld）里、消息外面：位置跟着输入区的高度走，不碰消息本身。
+ * 聊天往上翻了一段以后，输入栏右上方淡入一个「↓」，点了回到最新消息。
+ * 放在右边不挡正文；按钮放在输入栏（#send_form）里、消息外面：位置跟着输入栏的宽度和高度走，不碰消息本身。
  * 只在三栏界面里显示（shell.css）。
  */
 import { t } from '../i18n/i18n';
@@ -10,7 +10,7 @@ const far = (chat: HTMLElement): number => chat.clientHeight / 2;
 
 export function installToLatest(): void {
   const chat = document.getElementById('chat');
-  const form = document.getElementById('form_sheld');
+  const form = document.getElementById('send_form');
   if (!chat || !form) { setTimeout(installToLatest, 1000); return; }
   const b = document.createElement('button');
   b.type = 'button';
@@ -27,4 +27,5 @@ export function installToLatest(): void {
   chat.addEventListener('scroll', soon, { passive: true });
   // 换聊天、加载更早的消息、来了新消息：没滚动，离最底下的距离也变了
   new MutationObserver(soon).observe(chat, { childList: true });
+  soon(); // 装上时聊天可能已经停在中间
 }

@@ -7,9 +7,9 @@
   "css": "dist/style.css",
   "generate_interceptor": "rbtThinkInterceptor",
   "author": "RedBird",
-  "version": "0.6.67",
+  "version": "0.6.68",
   "auto_update": true,
   "homePage": "https://github.com/RebBirdTD/SillyTavern-RedBird-Tools",
-  "rbt_whats_new": "小标签和下拉框统一了样子，蓝色标签的字更清楚。全局工具箱的角色表里，美化或预设找不到时，会写明这张卡改用全局的。",
-  "rbt_whats_new_en": "Tags and dropdowns now share one look, and blue tags are easier to read. In the Characters table, a missing theme or preset now says the character will use the global one."
+  "rbt_whats_new": "聊天顶栏去掉了下沿的硬线，红鸟适配美化里背景图从顶栏一直连到聊天区。有背景图时，输入栏和快捷回复按钮换成深色。「↓ 回到最新」挪到输入栏右边。从 iPhone 主屏幕打开时，打字时键盘上方不再空出一大块。",
+  "rbt_whats_new_en": "The chat top bar no longer has a hard bottom edge; with the RedBird look the background runs from the top bar into the chat. With a background image, the input bar and quick reply buttons are dark. The ↓ jump-to-latest button is now at the right of the input bar. On iPhone from the home screen, there is no big gap above the keyboard while typing."
 }

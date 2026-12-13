@@ -419,11 +419,18 @@ body.rbt-shell .rbt-nav {
   box-sizing: border-box;
   color: var(--SmartThemeBodyColor);
   /* 别人的美化：look.ts 给 --rbd-canvas-solid（垫成实色的模糊色调，和左栏、面板同色）；自带美化：聊天区的颜色 */
-  background: var(--rbd-canvas-solid, var(--rbd-canvas, var(--SmartThemeBlurTintColor, #0f1013)));
-  border-bottom: 1px solid var(--rbd-hairline, color-mix(in srgb, var(--rbd-text1) 6%, transparent));
+  --rbt-nav-bg: var(--rbd-canvas-solid, var(--rbd-canvas, var(--SmartThemeBlurTintColor, #0f1013)));
+  background: var(--rbt-nav-bg);
   font-family: var(--rbd-font, inherit);
   font-size: 13px;
   transition: none;
+}
+/* 顶栏下沿不画线，往下渐变到透明，和聊天区接得顺（压在聊天最上面一小条上，不挡点击）。红鸟适配美化里换成模糊，见 look.css。
+   渐变按缓出的曲线分段（开头淡得快、结尾拖得长），只写首尾两个颜色的话，结尾会看到一道边 */
+body.rbt-shell .rbt-nav { --rbt-fade: 36px; }
+body.rbt-shell .rbt-nav::after {
+  content: ''; position: absolute; top: 100%; left: 0; right: 0; height: var(--rbt-fade); pointer-events: none;
+  background: linear-gradient(color-mix(in srgb, var(--rbt-nav-bg) 100%, transparent) 0%, color-mix(in srgb, var(--rbt-nav-bg) 73.8%, transparent) 19%, color-mix(in srgb, var(--rbt-nav-bg) 54.1%, transparent) 34%, color-mix(in srgb, var(--rbt-nav-bg) 38.2%, transparent) 47%, color-mix(in srgb, var(--rbt-nav-bg) 27.8%, transparent) 56.5%, color-mix(in srgb, var(--rbt-nav-bg) 19.4%, transparent) 65%, color-mix(in srgb, var(--rbt-nav-bg) 12.6%, transparent) 73%, color-mix(in srgb, var(--rbt-nav-bg) 7.5%, transparent) 80.2%, color-mix(in srgb, var(--rbt-nav-bg) 4.2%, transparent) 86.1%, color-mix(in srgb, var(--rbt-nav-bg) 2.1%, transparent) 91%, color-mix(in srgb, var(--rbt-nav-bg) 0.8%, transparent) 95.2%, color-mix(in srgb, var(--rbt-nav-bg) 0.2%, transparent) 98.2%, color-mix(in srgb, var(--rbt-nav-bg) 0%, transparent) 100%);
 }
 .rbt-nav-title { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
 .rbt-nav-avatar { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
@@ -447,7 +454,6 @@ body.rbt-shell .rbt-nav {
 .rbt-nav-save i { font-size: 10px; }
 .rbt-nav-save:hover { background: var(--rbd-bg2, color-mix(in srgb, var(--rbd-text1) 5%, transparent)); color: var(--SmartThemeBodyColor); }
 .rbt-nav-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
-.rbt-tb-short { display: none; }
 
 /* 导航条变窄时（右侧开着面板）：右边按钮只留图标，把位置让给角色名和存档名 */
 body.rbt-shell .rbt-nav { container-type: inline-size; }
@@ -1108,9 +1114,6 @@ body.rbt-shell #top-settings-holder .menu_button { white-space: nowrap; }
   .rbt-nav-phone .rbt-nav-actions .rbt-gbtn.compact i { font-size: 17px; }
   .rbt-nav-phone .rbt-nav-actions .rbt-gbtn > span:not(.rbt-dot) { display: none; }
   .rbt-nav-phone .rbt-dot { top: 6px; right: 6px; }
-  /* 聊天工具箱：手机上也带字（「工具箱」），只有图标认不出来 */
-  .rbt-nav-phone .rbt-nav-actions .rbt-toolbox-btn.compact { width: auto; padding: 0 10px; gap: 5px; }
-  .rbt-nav-phone .rbt-nav-actions .rbt-toolbox-btn > span.rbt-tb-short { display: inline; font-size: 14px; }
 
   /* ---- 酒馆的面板：全屏 ---- */
   body.rbt-shell #top-settings-holder #left-nav-panel,
@@ -1806,12 +1809,14 @@ body.rbt-shell .rbt-sheet-head .rbt-char-tokens.warn { color: #f0a43a; }
 /* 点自己消息的头像打开人设面板 */
 body.rbt-shell #chat .mes[is_user="true"] .avatar { cursor: pointer; }
 
-/* 工具箱按钮上「需要注意」的项数（琥珀色小圆，和状态点同色） */
+/* 工具箱按钮上「需要注意」的项数（琥珀色小圆，和状态点同色）：按钮只有图标，项数压在右上角 */
 .rbt-tb-count {
-  display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; margin-left: 2px;
+  position: absolute; top: -4px; right: -6px;
+  display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box;
   border-radius: 9px; background: #e0a040; color: #1d1d1f; font-size: 11px; font-weight: 700; line-height: 1;
 }
-.rbt-nav-phone .rbt-nav-actions .rbt-gbtn > span.rbt-tb-count { display: inline-grid; }
+body.rbt-shell .rbt-nav-actions .rbt-gbtn > span.rbt-tb-count { display: inline-grid; }
+.rbt-nav-phone .rbt-tb-count { top: 2px; right: 0; }
 
 /* 背景面板：手机上每行 3 张（酒馆给手机的默认也是 3）。
    面板里的「−」「+」会把列数存成电脑、手机共用的一个设置，在电脑上调成 5 张，手机上每张就小得没法选。
@@ -1821,19 +1826,27 @@ body.rbt-shell.rbt-compact #Backgrounds :is(#bg_menu_content, #bg_custom_content
 }
 body.rbt-shell.rbt-compact #Backgrounds :is(#bg_thumb_zoom_in, #bg_thumb_zoom_out) { display: none !important; }
 /* 手机顶栏的人设头像：和图标按钮一样大，圆形 */
-.rbt-nav-persona img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; display: block; }
+/* 头像是一整块实心圆，看起来比同样大的线条图标重：比旁边的图标（17px）只大一点 */
+.rbt-nav-persona img { width: 22px; height: 22px; margin: 0 auto; border-radius: 50%; object-fit: cover; display: block; } /* 居中：图片是块元素，不会跟着按钮的文字居中，以前偏左 3px */
 
 /* 回到最新消息（toLatest.ts）：聊天往上翻过半屏才淡入，在输入区上方正中（靠边时不好找）。不在三栏界面里不显示。
    底色用实色（bg1）再垫一圈细边和阴影：它浮在消息的字上面，透明底会看不清。
    没显示时用 visibility 藏起来：点不到、Tab 也跳过；淡出时等透明度变完再藏 */
+/* 看不见的固定元素，顶栏变色时换一个，让 iPhone 重新取状态栏颜色（见 statusBar.ts） */
+.rbt-edge-kick { position: fixed; top: 0; left: 0; width: 0; height: 0; pointer-events: none; }
 .rbt-to-latest { display: none; }
-body.rbt-shell #form_sheld > .rbt-to-latest {
-  position: absolute; bottom: calc(100% + var(--rbd-s-2)); left: 50%; transform: translateX(-50%);
+/* 添加到主屏幕打开时，酒馆在聊天区下面留出 iPhone 底部横条的高度（约 34px）。
+   打字时键盘盖住了横条，这段空白就成了输入栏和键盘之间的一大块空隙，所以打字时去掉 */
+body.rbt-shell.PWA:has(#send_textarea:focus) #sheld { padding-bottom: 0 !important; }
+/* 和输入栏右边对齐，在输入栏上方 8px（输入栏本来不是定位元素，要设成 relative，按钮才按它来摆） */
+body.rbt-shell #send_form { position: relative; }
+body.rbt-shell #send_form > .rbt-to-latest {
+  position: absolute; bottom: calc(100% + var(--rbd-s-2)); right: 0;
   display: flex; align-items: center; justify-content: center;
   width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%;
   background: var(--rbd-bg1, #1e1e21); color: var(--rbd-text2, inherit); font-size: 14px; cursor: pointer;
   box-shadow: 0 0 0 1px var(--rbd-hairline, rgba(255, 255, 255, 0.08)), 0 4px 12px rgba(0, 0, 0, 0.3);
   opacity: 0; visibility: hidden; transition: opacity 0.2s ease, visibility 0s linear 0.2s;
 }
-body.rbt-shell #form_sheld > .rbt-to-latest.on { opacity: 1; visibility: visible; transition: opacity 0.2s ease; }
-body.rbt-shell.rbt-compact #form_sheld > .rbt-to-latest { width: 40px; height: 40px; }
+body.rbt-shell #send_form > .rbt-to-latest.on { opacity: 1; visibility: visible; transition: opacity 0.2s ease; }
+body.rbt-shell.rbt-compact #send_form > .rbt-to-latest { width: 40px; height: 40px; }

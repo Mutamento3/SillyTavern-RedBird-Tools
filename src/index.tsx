@@ -15,6 +15,7 @@ import './look/look.css';
 import { LOOK_COPY } from './ui/copy';
 import { installLongTaskLog, installStartupLog, mark, slow, withTimeout } from './st/perf';
 import { applyLook, lookOn, setLook, useBuiltInLook, watchStThemeSwitch, watchSurface } from './look/look';
+import { watchStatusBar } from './look/statusBar';
 import { watchBackground } from './look/bgShade';
 import { installCardLook } from './look/cardLook';
 import { APP_NAME, ctx, preloadModules, reloadChatSafe, saveSettings, settings, toast } from './st/st';
@@ -263,6 +264,7 @@ async function init(): Promise<void> {
   watchSurface();
   // 有背景图时聊天区盖多深（红鸟自带美化）
   watchBackground();
+  watchStatusBar();
   // 卡的美化（试用）：和记了美化的卡聊天时，整个界面换成那套美化
   installCardLook();
   await preloadModules();
