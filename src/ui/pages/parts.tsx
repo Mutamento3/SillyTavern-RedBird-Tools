@@ -20,7 +20,8 @@ import {
   type ExtStatus,
   findChar,
 } from '../../tools/cards/cards';
-import { Chip } from '../common';
+import { Tag } from '../common';
+import { Select } from './setupParts';
 import { SourceLine } from '../SourceEditor';
 import { sourceFor, sourcesTick, updateSource, type SourceKind } from '../../tools/sources';
 import { openDrawer } from '../../shell/drawers';
@@ -192,7 +193,7 @@ export function CardHeader({ info, embedded }: { info: CardInfo; embedded?: bool
             </details>
           ) : <div class="rbt-muted">{t('版本：{v}', { v: firstLine })}</div>
         )}
-        {info.tags.length > 0 && <div class="rbt-chips">{info.tags.map((t) => <Chip key={t}>{t}</Chip>)}</div>}
+        {info.tags.length > 0 && <div class="rbt-chips">{info.tags.map((t) => <Tag key={t}>{t}</Tag>)}</div>}
       </div>
       <div class="rbt-card-head-actions">
         {!info.isCurrent && <button type="button" class="rbt-btn rbt-btn-small rbt-btn-primary" title={t('打开和「{name}」的聊天', { name: info.name })} onClick={() => { void withCardOpen(info, () => {}); }}>{t('去聊天')}</button>}
@@ -257,7 +258,7 @@ export function SourceSection({ info, bare }: { info: CardInfo; bare?: boolean }
           <div class="rbt-chips">
             {info.contacts.map((c, i) => (c.kind === 'url'
               ? <a key={i} href={c.value} target="_blank" rel="noopener noreferrer">{c.value}</a>
-              : <Chip key={i} title={t('从卡的作者信息里找到的')}>{CONTACT_LABEL[c.kind]} {c.value}</Chip>))}
+              : <Tag key={i} title={t('从卡的作者信息里找到的')}>{CONTACT_LABEL[c.kind]} {c.value}</Tag>))}
             {info.autoSource && <a href={info.autoSource} target="_blank" rel="noopener noreferrer">{info.autoSource}</a>}
           </div>
         </div>
@@ -416,7 +417,7 @@ export function ExtSection({ info, bare }: { info: CardInfo; bare?: boolean }) {
         return (
           <div key={`${l.req.name}${i}`}>
           <div class="rbt-link-row">
-            <Chip color={chip.color}>{chip.text}</Chip>
+            <Tag color={chip.color}>{chip.text}</Tag>
             <span class="rbt-env-name">{st.match?.name ?? l.req.name}</span>
             {l.auto && <small class="rbt-muted">{l.reason}</small>}
             {st.status === 'missing' && l.req.url && <a href={l.req.url} target="_blank" rel="noopener noreferrer">{t('安装地址')}</a>}
@@ -427,11 +428,8 @@ export function ExtSection({ info, bare }: { info: CardInfo; bare?: boolean }) {
         );
       })}
       <div class="rbt-form-row">
-        <select class="text_pole rbt-select" value={pick} onChange={(e) => setPick((e.currentTarget as HTMLSelectElement).value)}>
-          <option value="">{t('添加需要的插件…')}</option>
-          {installed.filter((e) => !listed.has(e.id)).map((e) => <option key={e.id} value={e.id}>{e.enabled ? e.name : t('{name}（未启用）', { name: e.name })}</option>)}
-          <option value="__other">{t('没装的插件（手动填写）…')}</option>
-        </select>
+        <Select title={t('添加需要的插件…')} value={pick} placeholder={t('添加需要的插件…')} onChange={setPick}
+          options={[...installed.filter((e) => !listed.has(e.id)).map((e) => ({ value: e.id, label: e.enabled ? e.name : t('{name}（未启用）', { name: e.name }) })), { value: '__other', label: t('没装的插件（手动填写）…') }]} />
         {pick && pick !== '__other' && <button class="rbt-btn" onClick={add}>{t('添加')}</button>}
       </div>
       {pick === '__other' && (

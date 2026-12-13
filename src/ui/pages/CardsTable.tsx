@@ -101,9 +101,9 @@ function unbindTheme(r: Row): void {
   undoable(was, () => setCardTheme(r.avatar, r.name, was));
 }
 
-/** 美化的灰字：删掉了就不会换。 */
+/** 美化找不到时的小字：这张卡会用全局美化。 */
 function themeNote(r: Row): string | undefined {
-  return r.themeMissing ? t('美化不可用，保留当前美化。') : undefined;
+  return r.themeMissing ? t('找不到这个美化，这张卡会用全局美化。') : undefined;
 }
 
 function unbindPersonaUndo(r: Row, id: string, name: string): void {
@@ -223,8 +223,8 @@ function ListCell({ r, k }: { r: Row; k: ListKey }) {
 function PresetCell({ r }: { r: Row }) {
   const p = r.profile?.preset;
   if (!p) return <AddPick r={r} k="preset" />;
-  if (r.presetMissing) return <Pill text={p.name} tone="warn" sub={t('预设不可用，保留当前预设。')} onRemove={() => unbindPreset(r)} />;
-  if (r.presetOtherApi) return <Pill text={p.name} sub={t('预设适用于「{api}」，当前接口不匹配。', { api: apiLabel(p.api) })} onRemove={() => unbindPreset(r)} />;
+  if (r.presetMissing) return <Pill text={p.name} tone="warn" sub={t('找不到这个预设，这张卡会用全局预设。')} onRemove={() => unbindPreset(r)} />;
+  if (r.presetOtherApi) return <Pill text={p.name} sub={t('这个预设是「{api}」用的，现在连的是「{now}」，这张卡会用全局预设。', { api: apiLabel(p.api), now: apiLabel(presetApi()) })} onRemove={() => unbindPreset(r)} />;
   return <Pill text={p.name} onRemove={() => unbindPreset(r)} />;
 }
 

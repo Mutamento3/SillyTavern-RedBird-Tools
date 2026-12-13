@@ -56,7 +56,7 @@ import { LOOK_COPY, LOOK_NAME } from '../copy';
 import { mesLayoutOn, setMesLayout } from '../../shell/mesActions';
 import { compact, shellOn } from '../../shell/Shell';
 import { PresetScriptsSection, ScriptsPage } from './ScriptsPage';
-import { MenuHead, MenuOpt, ModelForm, PickRow, Popup, type Opt } from './setupParts';
+import { MenuHead, MenuOpt, ModelForm, PickRow, Popup, Select, type Opt } from './setupParts';
 import { MoreMenu } from '../Menu';
 import { quoteNames, t } from '../../i18n/i18n';
 import {
@@ -594,10 +594,8 @@ function PersonasPage() {
       <div class="rbt-page-cols">
         <div class="rbt-page-group">
           <Section title={t('全局人设')} hint={t('没设专用人设的卡都用它')}>
-            <select class="text_pole rbt-select" value={def} disabled={busy} onChange={(e) => { void pick((e.currentTarget as HTMLSelectElement).value); }}>
-              {!def && <option value="">{t('还没设')}</option>}
-              {all.map((id) => <option key={id} value={id}>{personaLabel(id)}</option>)}
-            </select>
+            <Select title={t('全局人设')} value={def} disabled={busy} placeholder={t('还没设')} onChange={(id) => { void pick(id); }}
+              options={all.map((id) => ({ value: id, label: personaLabel(id) }))} />
             {held && now.avatar !== def && <small class="rbt-muted">{t('「{card}」用自己的「{persona}」。在这里换的全局人设，离开这张卡后生效。', { card: currentCharacter()?.name ?? '', persona: now.name })}</small>}
           </Section>
         </div>
@@ -1122,17 +1120,13 @@ function LooksPage() {
                   {/* 有背景图时聊天区盖多暗：自动按图的亮度调，看着花就往暗里调 */}
                   <div class="rbt-frow rbt-look-frow">
                     <span class="rbt-frow-k">{t('背景图调暗')}</span>
-                    <select class="text_pole rbt-select" value={bgShade.value} onChange={(e) => setBgShade((e.currentTarget as HTMLSelectElement).value as typeof bgShade.value)}>
-                      {BG_SHADES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
-                    </select>
+                    <Select title={t('背景图调暗')} value={bgShade.value} onChange={setBgShade} options={BG_SHADES.map((x) => ({ value: x.id, label: x.label }))} />
                   </div>
                   {/* 手机屏幕本来就窄，正文总是铺满，这一项只在电脑上有用 */}
                   {!compact.value && (
                     <div class="rbt-frow rbt-look-frow">
                       <span class="rbt-frow-k">{t('阅读宽度')}</span>
-                      <select class="text_pole rbt-select" value={readWidth.value} onChange={(e) => setReadWidth((e.currentTarget as HTMLSelectElement).value as 'normal' | 'wide' | 'full')}>
-                        {READ_WIDTHS.map((w) => <option key={w.id} value={w.id}>{w.label}</option>)}
-                      </select>
+                      <Select title={t('阅读宽度')} value={readWidth.value} onChange={setReadWidth} options={READ_WIDTHS.map((w) => ({ value: w.id, label: w.label }))} />
                     </div>
                   )}
                 </>
@@ -1151,7 +1145,7 @@ function LooksPage() {
         <div class="rbt-page-group">
           <Section title={t('美化库')} lintSpacing="ok">
             {!org && (
-              <Section sub title={LOOK_NAME} tag={<span class="rbt-tag rbt-tag-rec">{t('推荐')}</span>} hint={LOOK_COPY.libPitch}>
+              <Section sub title={LOOK_NAME} tag={<span class="rbt-tag tone-accent">{t('推荐')}</span>} hint={LOOK_COPY.libPitch}>
                 <div class="rbt-lookcards">{LOOKS.map((l) => <LookCard key={l.id} l={l} />)}</div>
               </Section>
             )}

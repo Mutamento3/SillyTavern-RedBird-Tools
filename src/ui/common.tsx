@@ -17,17 +17,9 @@ export function useTokenCount(text: string): number | null {
   return text ? n : 0;
 }
 
-export function Chip(props: { color?: string; title?: string; children: ComponentChildren; class?: string }) {
-  return (
-    <span class={`rbt-chip ${props.color ? 'has-color' : ''} ${props.class ?? ''}`} title={props.title} style={props.color ? { '--chip': props.color } : undefined}>
-      {props.children}
-    </span>
-  );
-}
-
 export function CategoryChip({ category, children }: { category: Category; children?: ComponentChildren }) {
   const meta = CATEGORY_META[category];
-  return <Chip color={meta.color}>{children ?? meta.label}</Chip>;
+  return <Tag color={meta.color}>{children ?? meta.label}</Tag>;
 }
 
 export function RoleBadge({ role }: { role: string }) {
@@ -165,7 +157,12 @@ export function NavRow({ title, sub, img, icon, trailing, external, onClick, hin
   );
 }
 
-/** A small neutral tag (e.g. 正在用 / 全局开着). `tone` only adds a coloured dot. */
-export function Tag({ children, tone }: { children: ComponentChildren; tone?: 'ok' | 'warn' | 'bad' | 'accent' }) {
-  return <span class={`rbt-tag ${tone ? `tone-${tone}` : ''}`}>{children}</span>;
+/** 工具箱唯一的小标签。`tone`：accent 是蓝色；ok / warn / bad 和 `color` 在前面加一个彩色小圆点。 */
+export function Tag({ children, tone, color, title, class: cls }: { children: ComponentChildren; tone?: 'ok' | 'warn' | 'bad' | 'accent'; color?: string; title?: string; class?: string }) {
+  const dot = color || (tone && tone !== 'accent');
+  return (
+    <span class={`rbt-tag ${tone ? `tone-${tone}` : ''} ${dot ? 'dot' : ''} ${cls ?? ''}`} title={title} style={color ? { '--dot': color } : undefined}>
+      {children}
+    </span>
+  );
 }

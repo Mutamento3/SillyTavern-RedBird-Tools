@@ -16,6 +16,7 @@ import { normalizeUrl } from '../core/cards';
 import { charaFileName, ctx, loaded, runSlash, settings, slashQuote, stModule, toast } from '../st/st';
 import { openCard } from '../tools/env/autoapply';
 import { presetNames, skipWorldPrompt, setCardTheme, setRecommendedPreset, switchPreset, updateRecord, worldNames, archiveVersion } from '../tools/cards/cards';
+import { Select } from './pages/setupParts';
 import { KIND_LABEL, KIND_TAB, markSameName, prepareImport, runImport, type ImportItem } from '../tools/importer';
 import { updateSource } from '../tools/sources';
 import { refreshStatus } from '../shell/EnvStatus';
@@ -279,9 +280,8 @@ function SameName({ it, onChange }: { it: ImportItem; onChange: (patch: Partial<
         <CheckRow label={t('更新原来那张卡')} detail={t('聊天记录都保留。你在酒馆里改过的卡内容会被新卡盖掉。不勾就另存一张。')}
           checked={!!it.replace} onChange={(v) => onChange({ replace: v ? list[0].avatar : '' })} />
         {it.replace && list.length > 1 && (
-          <select class="text_pole rbt-input rbt-imp-which" aria-label={t('更新哪一张')} value={it.replace} onChange={(e) => onChange({ replace: (e.currentTarget as HTMLSelectElement).value })}>
-            {list.map((c) => <option key={c.avatar} value={c.avatar}>{c.label || c.avatar}</option>)}
-          </select>
+          <Select title={t('更新哪一张')} value={it.replace} cls="rbt-imp-which" onChange={(v) => onChange({ replace: v })}
+            options={list.map((c) => ({ value: c.avatar, label: c.label || c.avatar }))} />
         )}
       </div>
     </div>

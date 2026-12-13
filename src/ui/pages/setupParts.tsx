@@ -32,8 +32,8 @@ const PILL_TEXT: Record<PillKind, string> = { global: t('全局'), card: t('本�
 export function Pill({ kind, img }: { kind: PillKind; img?: string }) {
   const icon = kind === 'chat' ? <i class="fa-regular fa-message" aria-hidden="true" />
     : kind === 'preset' ? <i class="fa-solid fa-sliders" aria-hidden="true" />
-      : (kind === 'card' || kind === 'persona') && img ? <img class="rbt-pill-av" src={img} alt="" /> : null;
-  return <span class={`rbt-pill ${kind === 'global' ? 'rbt-pill-g' : 'rbt-pill-c'}`}>{icon}{PILL_TEXT[kind]}</span>;
+      : (kind === 'card' || kind === 'persona') && img ? <img src={img} alt="" /> : null;
+  return <span class={`rbt-tag ${kind === 'global' ? '' : 'tone-accent'}`}>{icon}{PILL_TEXT[kind]}</span>;
 }
 
 
@@ -132,6 +132,27 @@ export function Popup({ title, placeholder, open, onClose, top, head, options, b
         </div>
       </>)}
     </div>
+  );
+}
+
+/**
+ * 代替酒馆原生的下拉框：框的样子和 PickRow 一样（右边有箭头），点开是同一种选择框（手机上从底部弹出）。
+ * 用法和 <select> 一样：当前值、选项、选了以后回调。`end`：框靠右放时，选择框也靠右对齐。
+ */
+export function Select<T extends string | number>({ title, value, options, onChange, disabled, placeholder, end, cls }: {
+  title: string; value: T; options: { value: T; label: string; sub?: string }[]; onChange: (v: T) => void;
+  disabled?: boolean; /** 还没选的时候框里写的字 */ placeholder?: string; end?: boolean; cls?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const cur = options.find((o) => o.value === value);
+  return (
+    <Popup title={title} open={open} onClose={() => setOpen(false)} cls={`rbt-select ${end ? 'end' : ''} ${cls ?? ''}`}
+      options={options.map((o) => ({ key: String(o.value), title: o.label, sub: o.sub, selected: o.value === value, onPick: () => { setOpen(false); if (o.value !== value) onChange(o.value); } }))}>
+      <button type="button" class={`rbt-pick-box sm ${open ? 'open' : ''}`} disabled={disabled} aria-haspopup="listbox" aria-expanded={open} aria-label={title} onClick={() => setOpen(!open)}>
+        <span class={`rbt-pick-v ${cur ? '' : 'rbt-muted'}`}>{cur?.label ?? placeholder ?? ''}</span>
+        {!disabled && <i class={`fa-solid ${open ? 'fa-chevron-up' : 'fa-chevron-down'} rbt-pick-ar`} aria-hidden="true" />}
+      </button>
+    </Popup>
   );
 }
 
@@ -317,10 +338,8 @@ export function ModelForm({ initial, onUse }: { initial?: ModelChoice; onUse: (m
   const ok = name.trim().length > 0;
   return (
     <div class="rbt-menu-form">
-      <select class="text_pole rbt-select" value={source} onChange={(e) => setSource((e.currentTarget as HTMLSelectElement).value)}>
-        {!sources.includes(source) && <option value={source}>{source}</option>}
-        {sources.map((s) => <option key={s} value={s}>{SOURCE_LABEL[s]}</option>)}
-      </select>
+      <Select title={t('API')} value={source} onChange={setSource}
+        options={[...(sources.includes(source) ? [] : [{ value: source, label: source }]), ...sources.map((s) => ({ value: s, label: SOURCE_LABEL[s] }))]} />
       <input class="text_pole rbt-input" placeholder={t('模型名，和「API 设置」里的一样')} value={name} onInput={(e) => setName((e.currentTarget as HTMLInputElement).value)}
         onKeyDown={(e) => { if (e.key === 'Enter' && ok) onUse({ source, model: name.trim() }); }} />
       <button type="button" class="rbt-btn rbt-btn-small rbt-btn-primary" disabled={!ok} onClick={() => onUse({ source, model: name.trim() })}>{t('用这个')}</button>

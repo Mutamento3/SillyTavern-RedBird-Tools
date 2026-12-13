@@ -47,7 +47,8 @@ function PreviewButton({ onDone }: { onDone: () => void }) {
     </button>
   );
 }
-import { CheckRow, Chip } from './common';
+import { CheckRow, Tag } from './common';
+import { Select } from './pages/setupParts';
 
 // ------------------------------------------------- 花费、在聊天里显示 ---
 
@@ -220,7 +221,7 @@ export function FlowView() {
           {/* 标题只写这一页是什么；是哪一轮、哪个预设写在下面 */}
           <div class="rbt-sec-h">
             <b>{t('输入明细')}</b>
-            {!result.aligned && <Chip color="#c98a00" title={t('拿不到预设的结构，来源是按文字推测的')}>{t('推测')}</Chip>}
+            {!result.aligned && <Tag color="#c98a00" title={t('拿不到预设的结构，来源是按文字推测的')}>{t('推测')}</Tag>}
             <span class="rbt-push"><UnitToggle /></span>
           </div>
           {/* 一行一件事：哪一楼（谁写的）、什么时候发给 AI 的、用的哪个预设 */}
@@ -258,10 +259,9 @@ export function FlowView() {
       <div class="rbt-flow-g">
       <div class="rbt-flow-group">{t('本轮')}</div>
       <div class="rbt-toolbar">
-        <select class="text_pole rbt-select" value={cap.id} onChange={(e) => setSelectedId(Number((e.currentTarget as HTMLSelectElement).value))}>
-          {/* 只列回复和预览：插件后台调用的花费已经在「花费」表里单独列出 */}
-          {list.filter((c) => c.genType !== 'quiet' || c.id === cap.id).map((c) => <option key={c.id} value={c.id}>{roundTitle(c)}</option>)}
-        </select>
+        {/* 只列回复和预览：插件后台调用的花费已经在「花费」表里单独列出 */}
+        <Select title={t('本轮')} value={cap.id} onChange={setSelectedId}
+          options={list.filter((c) => c.genType !== 'quiet' || c.id === cap.id).map((c) => ({ value: c.id, label: roundTitle(c) }))} />
         <PreviewButton onDone={() => setSelectedId(null)} />
       </div>
       {cap.genType === 'preview' && (

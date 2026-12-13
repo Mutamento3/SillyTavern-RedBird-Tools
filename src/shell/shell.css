@@ -293,7 +293,7 @@ button.rbt-ver.new:hover { background: color-mix(in srgb, var(--rbd-text1, #888)
 }
 .rbt-gbtn i { font-size: 15px; }
 .rbt-gbtn:hover { background: var(--rbd-bg2, color-mix(in srgb, var(--rbd-text1) 5%, transparent)); color: var(--SmartThemeBodyColor); }
-.rbt-gbtn.active { background: var(--rbd-accent-soft, rgba(226, 114, 91, 0.14)); color: var(--rbd-accent, #e2725b); }
+.rbt-gbtn.active { background: var(--rbd-accent-soft, rgba(226, 114, 91, 0.14)); color: color-mix(in srgb, var(--rbd-accent, #0a84ff) 40%, var(--rbd-text1, #dcdcd2)); }
 .rbt-gbtn.compact { flex-direction: row; gap: 6px; padding: var(--rbd-s-1) var(--rbd-s-3); font-size: 13px; }
 .rbt-gbtn.compact i { font-size: 13px; }
 
@@ -355,8 +355,8 @@ button.rbt-ver.new:hover { background: color-mix(in srgb, var(--rbd-text1, #888)
   cursor: pointer;
 }
 .rbt-recent-row:hover { background: color-mix(in srgb, var(--rbd-text1, #ececf1) 5%, transparent); }
-/* 正在看的这条：中性灰（用文字色调出来，深浅主题都看得见），比悬停深一档，不用主题色（主题色留给按钮） */
-.rbt-recent-row.current { background: color-mix(in srgb, var(--rbd-text1, #ececf1) 8%, transparent); }
+/* 竖排列表里正在看的那一项（左栏当前聊天、全局工具箱左边的标签）：同一种中性灰，和按钮的灰底一样深，不用主题色 */
+.rbt-recent-row.current { background: var(--rbd-fill, color-mix(in srgb, var(--rbd-text1, #ececf1) 12%, transparent)); }
 .rbt-recent-avatar { width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; object-fit: cover; }
 .rbt-recent-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
 .rbt-recent-line1 { display: flex; align-items: baseline; gap: 6px; }
@@ -480,99 +480,6 @@ body.rbt-shell.rbt-shell-ready .rbt-nav { transition: left 0.18s ease, width 0.1
 .rbt-left-search .rbt-home-picker { flex: none; justify-content: center; width: 32px !important; height: 32px; padding: 0 !important; border-radius: var(--rbd-r-s) !important; }
 .rbt-left-search :is(.rbt-home-picker-text, .rbt-home-picker-chev) { display: none; }
 
-.rbt-char-tools { display: grid; grid-template-columns: 1fr auto; gap: 6px; padding: 0 12px 6px; flex-shrink: 0; }
-.rbt-mini-select {
-  min-width: 0;
-  height: 28px;
-  margin: 0 !important;
-  padding: 0 6px;
-  border: 0;
-  border-radius: var(--rbd-r-s);
-  background: var(--rbd-bg2, color-mix(in srgb, var(--rbd-text1) 6%, transparent));
-  color: var(--rbd-text2, #9ca1aa);
-  font: inherit;
-  font-size: 12px;
-}
-.rbt-char-lib { display: flex; gap: 4px; padding: 0 12px 4px; flex-shrink: 0; }
-.rbt-lib-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  flex: 1;
-  height: 28px;
-  border: 0;
-  border-radius: var(--rbd-r-s);
-  background: transparent;
-  color: var(--rbd-text2, #9ca1aa);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-.rbt-lib-btn.icon { flex: 0 0 30px; }
-.rbt-lib-btn:hover { background: var(--rbd-bg2, color-mix(in srgb, var(--rbd-text1) 6%, transparent)); color: var(--SmartThemeBodyColor); }
-
-.rbt-char-row { position: relative; display: flex; align-items: center; border-radius: var(--rbd-r-s); }
-.rbt-char-row:hover { background: var(--rbd-bg2, color-mix(in srgb, var(--rbd-text1) 5%, transparent)); }
-.rbt-char-row.current { background: var(--rbd-accent-soft, rgba(226, 114, 91, 0.14)); }
-.rbt-char-row.current .rbt-recent-name { color: var(--rbd-accent, #e2725b); }
-.rbt-char-open {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1;
-  min-width: 0;
-  padding: 6px 8px;
-  border: 0;
-  background: transparent;
-  color: var(--SmartThemeBodyColor);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.rbt-char-open .rbt-recent-name { display: block; }
-.rbt-char-favmark { margin-right: 4px; font-size: 10px; color: var(--rbd-accent, #e2725b); }
-.rbt-char-tags { display: flex; gap: 4px; margin-top: 2px; overflow: hidden; }
-.rbt-char-tag {
-  flex-shrink: 0;
-  max-width: 90px;
-  padding: 0 6px;
-  border-radius: var(--rbd-r-xs);
-  background: var(--rbd-bg2, color-mix(in srgb, var(--rbd-text1) 6%, transparent));
-  color: var(--rbd-text3, #6b707a);
-  font-size: 11px;
-  line-height: 17px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* 行内操作：平时隐藏，鼠标移上去才出现，浮在行的右侧 */
-.rbt-char-actions {
-  position: absolute;
-  right: 4px;
-  top: 50%;
-  display: none;
-  gap: 2px;
-  transform: translateY(-50%);
-  padding-left: 12px;
-  background: linear-gradient(90deg, transparent, var(--rbd-bg2, #1f2228) 12px);
-}
-.rbt-char-row.current .rbt-char-actions { background: linear-gradient(90deg, transparent, var(--rbd-bg2, #1f2228) 12px); }
-.rbt-char-row:hover .rbt-char-actions,
-.rbt-char-row:focus-within .rbt-char-actions { display: flex; }
-.rbt-row-act {
-  width: 26px;
-  height: 26px;
-  border: 0;
-  border-radius: var(--rbd-r-s);
-  background: transparent;
-  color: var(--rbd-text2, #9ca1aa);
-  font-size: 12px;
-  cursor: pointer;
-}
-.rbt-row-act:hover { background: var(--rbd-bg2-hover, color-mix(in srgb, var(--rbd-text1) 10%, transparent)); color: var(--SmartThemeBodyColor); }
-.rbt-row-act.on { color: var(--rbd-accent, #e2725b); }
-
 /* ============================================ 当前环境 === */
 .rbt-chip-ok { color: var(--rbd-text3, #6b707a); }
 .rbt-chip-warn { color: #e0a040; }
@@ -645,17 +552,9 @@ body.rbt-shell.rbt-shell-ready .rbt-nav { transition: left 0.18s ease, width 0.1
 }
 .rbt-sheet-rail button i { color: var(--rbd-text3, #6b7079); }
 .rbt-sheet-rail button:hover { color: var(--SmartThemeBodyColor); background: var(--rbd-bg2, color-mix(in srgb, var(--rbd-text1) 5%, transparent)); }
-.rbt-sheet-rail button.active { color: var(--SmartThemeBodyColor); font-weight: 600; background: var(--rbd-bg2-hover, color-mix(in srgb, var(--rbd-text1) 8%, transparent)); }
+.rbt-sheet-rail button.active { color: var(--SmartThemeBodyColor); font-weight: 600; background: var(--rbd-fill, color-mix(in srgb, var(--rbd-text1) 12%, transparent)); }
 .rbt-sheet-rail button.active i { color: var(--SmartThemeBodyColor); }
 
-.rbt-char-problem {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11px;
-  color: #e0a040;
-}
 .rbt-globals .rbt-gbtn span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 /* 英文的名字比中文长：左栏格子里的字小一号、少留点边，「Background」才放得下 */
 html.rbt-en .rbt-globals { padding-inline: 8px; }
@@ -885,7 +784,7 @@ body.rbt-shell.rbt-home #sheld { visibility: hidden; }
 .rbt-home-tools { display: flex; align-items: center; gap: var(--rbd-s-2); flex: none; }
 .rbt-home-manage { display: inline-flex; align-items: center; gap: 6px; font: inherit; }
 .rbt-home-manage i { font-size: 12px; }
-.rbt-home-manage.active { color: var(--rbd-accent, #0a84ff) !important; background: var(--rbd-accent-soft, rgba(10, 132, 255, 0.18)) !important; }
+.rbt-home-manage.active { color: color-mix(in srgb, var(--rbd-accent, #0a84ff) 40%, var(--rbd-text1, #dcdcd2)) !important; background: var(--rbd-accent-soft, rgba(10, 132, 255, 0.18)) !important; }
 .rbt-home-note { margin: -8px 0 20px; font-size: 13px; color: var(--rbd-text2, #9ca1aa); line-height: 1.6; }
 .rbt-linkbtn { padding: 0 2px; border: 0; background: none; color: var(--rbd-accent, #e2725b); font: inherit; cursor: pointer; }
 .rbt-home-empty { padding: 80px 0; text-align: center; color: var(--rbd-text3, #6b707a); }
@@ -1038,9 +937,10 @@ body.rbt-shell.rbt-home #sheld { visibility: hidden; }
 }
 .rbt-home-grid.list .rbt-hcard-tags { display: flex; grid-area: tags; gap: 4px; min-width: 0; text-shadow: none; }
 .rbt-home-grid.list .rbt-hcard-tag {
-  flex: none; max-width: 120px; padding: 1px 8px; border-radius: 999px;
+  /* 和工具箱的小标签（.rbt-tag）同一个尺寸，颜色用酒馆里给标签设的颜色 */
+  flex: none; max-width: 120px; padding: 1px 8px 0; border-radius: 9px; font-size: 11px; font-weight: 500;
   background: var(--tag-bg, var(--rbd-bg2-hover, color-mix(in srgb, var(--rbd-text1, #fff) 10%, transparent))); color: var(--tag-fg, var(--rbd-text2, #9ca1aa));
-  line-height: 18px; overflow: hidden; text-overflow: ellipsis;
+  line-height: 17px; overflow: hidden; text-overflow: ellipsis;
 }
 .rbt-home-grid.list .rbt-hcard-tag + .rbt-hcard-tag::before { content: none; }
 .rbt-home-grid.list .rbt-hcard-tag.more { display: block; background: none; padding: 1px 4px; color: var(--rbd-text2, #9ca1aa); }
@@ -1081,7 +981,7 @@ body.rbt-shell.rbt-home #sheld { visibility: hidden; }
 }
 .rbt-manage-count { font-size: 13px; font-weight: 600; white-space: nowrap; }
 .rbt-manage-gap { flex: 1; }
-.rbt-home-btn.active { background: var(--rbd-accent-soft, rgba(10, 132, 255, 0.18)); color: var(--rbd-accent, #0a84ff); }
+.rbt-home-btn.active { background: var(--rbd-accent-soft, rgba(10, 132, 255, 0.18)); color: color-mix(in srgb, var(--rbd-accent, #0a84ff) 40%, var(--rbd-text1, #dcdcd2)); }
 .rbt-home-btn.danger { color: #ff8a80; }
 .rbt-home-btn:disabled { opacity: 0.4; cursor: default; }
 
@@ -1127,7 +1027,7 @@ body.rbt-shell #top-settings-holder .menu_button { white-space: nowrap; }
   color: var(--rbd-text2, #9ca1aa); font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap;
 }
 .rbt-stat:hover { background: var(--rbd-bg2, color-mix(in srgb, var(--rbd-text1) 6%, transparent)); color: var(--SmartThemeBodyColor); }
-.rbt-stat.active { background: var(--rbd-accent-soft, rgba(10, 132, 255, 0.18)); color: var(--rbd-accent, #0a84ff); }
+.rbt-stat.active { background: var(--rbd-accent-soft, rgba(10, 132, 255, 0.18)); color: color-mix(in srgb, var(--rbd-accent, #0a84ff) 40%, var(--rbd-text1, #dcdcd2)); }
 .rbt-stat.warn { color: var(--SmartThemeBodyColor); }
 .rbt-stat > i:first-child { flex: none; width: 14px; font-size: 12px; text-align: center; }
 .rbt-stat-img { flex: none; width: 18px; height: 18px; border-radius: 50%; object-fit: cover; }
@@ -1189,8 +1089,6 @@ body.rbt-shell #top-settings-holder .menu_button { white-space: nowrap; }
   .rbt-recent-row { padding: var(--rbd-s-3) var(--rbd-s-2); }
   .rbt-recent-avatar { width: 38px; height: 38px; }
   .rbt-search input { height: 38px; font-size: 16px; } /* 16px：iPhone 点进输入框时不会自动放大页面 */
-  /* 全局工具箱里列表上面的搜索框，同上（要压过工具箱里输入框统一的 12.5px） */
-  .rbt-ct-search.text_pole, .rbt-list-search.text_pole { font-size: 16px !important; }
   .rbt-foot-btn { padding: 9px 8px; font-size: 13px; }
 
   /* ---- 导航条：一行 ---- */
@@ -1511,7 +1409,7 @@ body.rbt-shell #WorldInfo .rbt-wi-sum { display: none; }
   body.rbt-shell #WorldInfo:not(.rbt-wi-off) .world_entry:has(> form > .inline-drawer > .inline-drawer-header > .world_entry_thin_controls) .WIEntryTitleAndStatus { grid-column: 3 / -1; grid-row: 1; min-width: 0; display: flex; align-items: center !important; gap: 6px; }
   body.rbt-shell #WorldInfo:not(.rbt-wi-off) .world_entry:has(> form > .inline-drawer > .inline-drawer-header > .world_entry_thin_controls) .WIEntryTitleAndStatus > * { margin: 0 !important; }
   body.rbt-shell #WorldInfo:not(.rbt-wi-off) .world_entry:has(> form > .inline-drawer > .inline-drawer-header > .world_entry_thin_controls) .WIEntryTitleAndStatus > .flex-container { flex: 1 1 auto; min-width: 0; }
-  body.rbt-shell #WorldInfo:not(.rbt-wi-off) .world_entry:has(> form > .inline-drawer > .inline-drawer-header > .world_entry_thin_controls) textarea[name="comment"] { width: 100% !important; height: 36px !important; min-height: 36px !important; resize: none !important; overflow: hidden; white-space: nowrap; font-size: 15px !important; font-weight: 600; line-height: 1.4 !important; padding-top: 7px !important; padding-bottom: 7px !important; }
+  body.rbt-shell #WorldInfo:not(.rbt-wi-off) .world_entry:has(> form > .inline-drawer > .inline-drawer-header > .world_entry_thin_controls) textarea[name="comment"] { width: 100% !important; height: 36px !important; min-height: 36px !important; resize: none !important; overflow: hidden; white-space: nowrap; font-size: 16px !important; font-weight: 600; line-height: 1.4 !important; padding-top: 7px !important; padding-bottom: 7px !important; }
   body.rbt-shell #WorldInfo:not(.rbt-wi-off) .world_entry:has(> form > .inline-drawer > .inline-drawer-header > .world_entry_thin_controls) select[name="entryStateSelector"] { height: 36px !important; min-height: 36px !important; }
   body.rbt-shell #WorldInfo:not(.rbt-wi-off) .world_entry:has(> form > .inline-drawer > .inline-drawer-header > .world_entry_thin_controls) .rbt-wi-sum {
     grid-column: 1 / -1; grid-row: 2; display: block; padding: 0 2px 0 4px;
@@ -1547,9 +1445,9 @@ body.rbt-shell #WorldInfo .rbt-wi-sum { display: none; }
   body.rbt-shell #WorldInfo:not(.rbt-wi-off) .world_entry:has(> form > .inline-drawer > .inline-drawer-header > .world_entry_thin_controls) .world_entry_edit .world_entry_form_control { flex: 1 1 100% !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; }
   body.rbt-shell #WorldInfo:not(.rbt-wi-off) .world_entry:has(> form > .inline-drawer > .inline-drawer-header > .world_entry_thin_controls) .world_entry_edit .world_entry_form_control > label,
   body.rbt-shell #WorldInfo:not(.rbt-wi-off) .world_entry:has(> form > .inline-drawer > .inline-drawer-header > .world_entry_thin_controls) .world_entry_edit .world_entry_form_control > small { display: block; margin: 0 0 6px !important; font-size: 12px !important; color: var(--rbd-text3, #8a8f98); text-align: left !important; }
-  body.rbt-shell #WorldInfo:not(.rbt-wi-off) .world_entry:has(> form > .inline-drawer > .inline-drawer-header > .world_entry_thin_controls) :is(input.text_pole, select.text_pole) { height: 36px !important; min-height: 36px; font-size: 15px !important; }
-  body.rbt-shell #WorldInfo:not(.rbt-wi-off) .world_entry:has(> form > .inline-drawer > .inline-drawer-header > .world_entry_thin_controls) :is(textarea.keyprimarytextpole, textarea.keysecondarytextpole) { min-height: 36px !important; padding-top: 7px !important; padding-bottom: 7px !important; font-size: 15px !important; }
-  body.rbt-shell #WorldInfo:not(.rbt-wi-off) .world_entry:has(> form > .inline-drawer > .inline-drawer-header > .world_entry_thin_controls) textarea[name="content"] { min-height: 180px; font-size: 15px !important; }
+  body.rbt-shell #WorldInfo:not(.rbt-wi-off) .world_entry:has(> form > .inline-drawer > .inline-drawer-header > .world_entry_thin_controls) :is(input.text_pole, select.text_pole) { height: 36px !important; min-height: 36px; font-size: 16px !important; }
+  body.rbt-shell #WorldInfo:not(.rbt-wi-off) .world_entry:has(> form > .inline-drawer > .inline-drawer-header > .world_entry_thin_controls) :is(textarea.keyprimarytextpole, textarea.keysecondarytextpole) { min-height: 36px !important; padding-top: 7px !important; padding-bottom: 7px !important; font-size: 16px !important; }
+  body.rbt-shell #WorldInfo:not(.rbt-wi-off) .world_entry:has(> form > .inline-drawer > .inline-drawer-header > .world_entry_thin_controls) textarea[name="content"] { min-height: 180px; font-size: 16px !important; }
   /* 「更多设置」里的两排小设置（包含组 / 组权重 / 黏性 / 冷却 / 延迟，角色绑定 / 生成类型）：手机上一行两个，不挤成五等分 */
   body.rbt-shell #WorldInfo:not(.rbt-wi-off) .world_entry:has(> form > .inline-drawer > .inline-drawer-header > .world_entry_thin_controls) .world_entry_edit > .flex-container.flexGap10 > * { flex: 1 1 calc(50% - 6px) !important; min-width: 0 !important; }
   body.rbt-shell #WorldInfo:not(.rbt-wi-off) .world_entry:has(> form > .inline-drawer > .inline-drawer-header > .world_entry_thin_controls) .world_entry_edit > .flex-container.flexGap10 > .flex4 { flex-basis: 100% !important; }

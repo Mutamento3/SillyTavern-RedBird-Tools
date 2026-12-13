@@ -3,6 +3,7 @@
  * 按第一层分组列出所有变量的当前值；这一轮变了的，前面一个小点、值高亮、下面灰字写原来的值。
  * 点一行展开：变量说明、哪些世界书 / 预设条目用到它。可以切换楼层看当时的值。
  */
+import { Select } from './pages/setupParts';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { matchSearch } from '../core/text';
 import { flattenVars, formatValue, type Leaf, type VarChange } from '../core/vars';
@@ -175,13 +176,8 @@ export function VarsView() {
               ? nChanged ? boldNum(t('本轮变了 {n} 个'), nChanged, 'rbt-accent') : t('本轮没有变化')
               : t('这是初始值')}
           </span>
-          <select class="text_pole rbt-select rbt-vfloor" value={current.floor.index} title={t('看某一楼当时的变量')} onChange={(e) => setSelected(Number((e.currentTarget as HTMLSelectElement).value))}>
-            {[...diffs].reverse().map((d, i) => (
-              <option key={d.floor.index} value={d.floor.index}>
-                {[i === 0 ? t('最新') : '', t('第 {n} 楼', { n: d.floor.index }), d.prev ? (d.changes.length ? t('变了 {n} 个', { n: d.changes.length }) : '') : t('初始值')].filter(Boolean).join(' · ')}
-              </option>
-            ))}
-          </select>
+          <Select title={t('看某一楼当时的变量')} value={current.floor.index} end cls="rbt-vfloor" onChange={setSelected}
+            options={[...diffs].reverse().map((d, i) => ({ value: d.floor.index, label: [i === 0 ? t('最新') : '', t('第 {n} 楼', { n: d.floor.index }), d.prev ? (d.changes.length ? t('变了 {n} 个', { n: d.changes.length }) : '') : t('初始值')].filter(Boolean).join(' · ') }))} />
         </div>
         {!latest && <small class="rbt-muted">{t('正在看第 {n} 楼当时的值。', { n: current.floor.index })}<button type="button" class="rbt-linkbtn" onClick={() => setSelected(null)}>{t('回到最新')}</button></small>}
         {readers.length > 0 && <small class="rbt-muted">{readers.length > 2

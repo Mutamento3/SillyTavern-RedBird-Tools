@@ -10,11 +10,11 @@ import { bookOwners, globalValue, heldByCard, keepForOwner, setGlobal, trueGloba
 import { currentBookScopes } from '../../tools/flow/capture';
 import { extButtonHandlers, extDrawers, openDrawer } from '../../shell/drawers';
 import { envReport, refreshEnv, type EnvItem, type EnvSubItem } from '../../tools/env/env';
-import { Chip, CheckMark, Toggle } from '../common';
+import { CheckMark, Tag, Toggle } from '../common';
 import { sourceFor } from '../../tools/sources';
 import { ListSearch, matchText, NotesSection, OK, Section, useOrganize } from './parts';
 import { checkPluginUpdates, deletePlugin, pluginStates, updatePlugins } from '../../tools/update';
-import { Popup, type Opt } from './setupParts';
+import { Popup, Select, type Opt } from './setupParts';
 import { MoreMenu } from '../Menu';
 import type { ComponentChildren } from 'preact';
 import { quoteNames, t } from '../../i18n/i18n';
@@ -46,7 +46,7 @@ export function ItemRow({ item, action, more }: { item: EnvItem; action?: Compon
   const body = (
     // 带「⋯」的一行（全局正则）：开关放在名字左边，和插件那一行一样，一眼看出开关的是哪一条
     <div class={`rbt-env-item ${item.enabled ? '' : 'off'} ${more ? 'rbt-toggle-first' : ''}`}>
-      {!more && <Chip>{KIND_LABEL[item.kind]}</Chip>}
+      {!more && <Tag>{KIND_LABEL[item.kind]}</Tag>}
       {more ? (
         <span class="rbt-env-main"><span class="rbt-env-name">{item.name}</span>{item.detail && <small class="rbt-muted">{item.detail}</small>}</span>
       ) : (
@@ -315,15 +315,13 @@ export function PresetPicker() {
   return (
     <>
     <div class="rbt-form-row">
-      <select class="text_pole rbt-select" value={global} disabled={busy} onChange={async (e) => {
-        const name = (e.currentTarget as HTMLSelectElement).value;
-        if (!name || name === global) return;
-        setBusy(true);
-        try { await setGlobal('preset', name); } finally { setBusy(false); refreshEnv(); }
-      }}>
-        {!names.includes(global) && <option value={global}>{global}</option>}
-        {names.map((n) => <option key={n} value={n}>{n}</option>)}
-      </select>
+      <Select title={t('全局预设')} value={global} disabled={busy}
+        options={[...(names.includes(global) ? [] : [global]), ...names].map((n) => ({ value: n, label: n }))}
+        onChange={async (name) => {
+          if (!name) return;
+          setBusy(true);
+          try { await setGlobal('preset', name); } finally { setBusy(false); refreshEnv(); }
+        }} />
       <button class="rbt-btn" onClick={() => openDrawer('preset')}>{t('编辑预设')}</button>
     </div>
     {held && cur !== global && <small class="rbt-muted">{t('「{held}」用自己的「{cur}」。在这里换的全局预设，离开这张卡后生效。', { held, cur })}</small>}
@@ -403,7 +401,7 @@ export function PluginList() {
               {/* 名字下面一行小字：作者，后面跟备注的第一行 */}
               {(src.author || note) && <small class="rbt-muted rbt-plugin-note">{[src.author && `by ${src.author}`, note].filter(Boolean).join(' · ')}</small>}
             </button>
-            {((e.id in want && want[e.id] !== e.enabled) || st === 'updated') && <Chip color="#f0a43a">{t('刷新后生效')}</Chip>}
+            {((e.id in want && want[e.id] !== e.enabled) || st === 'updated') && <Tag color="#f0a43a">{t('刷新后生效')}</Tag>}
             {(st === 'new' || st === 'updating') && (
               <button type="button" class="rbt-btn rbt-btn-small rbt-plugin-up" disabled={st === 'updating'} onClick={() => { void updatePlugins([e]); }}>{st === 'updating' ? t('正在更新…') : t('更新')}</button>
             )}

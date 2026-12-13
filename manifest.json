@@ -7,9 +7,9 @@
   "css": "dist/style.css",
   "generate_interceptor": "rbtThinkInterceptor",
   "author": "RedBird",
-  "version": "0.6.66",
+  "version": "0.6.67",
   "auto_update": true,
   "homePage": "https://github.com/RebBirdTD/SillyTavern-RedBird-Tools",
-  "rbt_whats_new": "有些 PNG 角色卡用酒馆能导入，用「导入文件」却显示「这张图片里没有角色卡」。现在这些卡能正常导入了，老格式的 JSON 角色卡也能认出来。",
-  "rbt_whats_new_en": "Some PNG character cards that SillyTavern can import were shown in Import as \"This image has no character card in it.\" These cards now import, and old-format JSON character cards are recognized too."
+  "rbt_whats_new": "小标签和下拉框统一了样子，蓝色标签的字更清楚。全局工具箱的角色表里，美化或预设找不到时，会写明这张卡改用全局的。",
+  "rbt_whats_new_en": "Tags and dropdowns now share one look, and blue tags are easier to read. In the Characters table, a missing theme or preset now says the character will use the global one."
 }
