@@ -425,6 +425,13 @@ function paintRow(): void {
 
 let placing = 0;
 
+/**
+ * TauriTavern 开了「聊天 DOM 虚拟化」：聊天里直接放的只能是 TT 管的楼层，放别的东西虚拟化就会停
+ * （TT 的 docs/API/ChatSurface.md）。这时小红鸟放到聊天外面、输入栏正上方。这个开关改了 TT 会重新加载页面，查一次就够
+ */
+let ttBounded: boolean | undefined;
+const outsideChat = () => ttBounded ??= (window as Any).__TAURITAVERN__?.api?.chatSurface?.isManagedOwnershipRequired?.() === true;
+
 function placeRow(): void {
   const t0 = performance.now();
   const g = cur;
@@ -432,7 +439,7 @@ function placeRow(): void {
   let text: string;
   let state: string;
   if (!birdOn()) {
-    document.querySelectorAll(`#chat .${LIVE}`).forEach((x) => x.remove());
+    document.querySelectorAll(`.${LIVE}`).forEach((x) => x.remove());
     return;
   }
   if (g && !g.endAt) {
@@ -452,7 +459,7 @@ function placeRow(): void {
     text = m && !m.is_user && !m.is_system && document.querySelector(`#chat > .mes[mesid="${i}"]`) ? doneText(m) : '';
     state = readUsage(m?.extra)?.stopped ? 'stopped' : 'done';
   }
-  let row = document.querySelector<HTMLElement>(`#chat .${LIVE}`);
+  let row = document.querySelector<HTMLElement>(`.${LIVE}`);
   if (!text) { row?.remove(); slow('小红鸟那一行', t0); return; }
   if (!row) {
     row = document.createElement('div');
@@ -465,7 +472,15 @@ function placeRow(): void {
   const chat = document.getElementById('chat');
   const msgs = chat?.querySelectorAll(':scope > .mes');
   const lastMes = msgs?.[msgs.length - 1];
-  if (chat && (lastMes ? row.previousElementSibling !== lastMes : row.parentElement !== chat)) {
+  const below = document.getElementById('form_sheld');
+  if (outsideChat()) {
+    // 放进来聊天区就矮一行：本来看着最底下的话，放完还滚到底
+    if (below && row.nextElementSibling !== below) {
+      const atBottom = !!chat && chat.scrollHeight - chat.scrollTop - chat.clientHeight < 160;
+      below.before(row);
+      if (chat && atBottom) chat.scrollTop = chat.scrollHeight;
+    }
+  } else if (chat && (lastMes ? row.previousElementSibling !== lastMes : row.parentElement !== chat)) {
     // 本来就看着最底下的话，挪完也滚到底，不然它在输入框下面看不到
     const atBottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 160;
     if (lastMes) lastMes.after(row); else chat.append(row);
@@ -596,9 +611,11 @@ export function installUsage(): void {
     if (ev) es.on(ev, (id: unknown) => setTimeout(() => renderOne(Number(id)), 0));
   }
   if (et.MESSAGE_DELETED) es.on(et.MESSAGE_DELETED, () => setTimeout(renderAll, 50));
+  // 换聊天、关掉聊天：TT 虚拟化时小红鸟在聊天外面，不会跟着旧消息一起被清掉，重新看一遍该不该留
+  if (et.CHAT_CHANGED) es.on(et.CHAT_CHANGED, () => setTimeout(paintRow, 0));
   // 输入框出现、变宽变窄（打开页面时输入框比聊天晚显示、窗口大小、手机电脑布局、换美化）：小红鸟重新对齐 ☰
   const form = document.getElementById('send_form');
-  if (form) new ResizeObserver(() => { if (document.querySelector(`#chat > .${LIVE}`)) paintRow(); }).observe(form);
+  if (form) new ResizeObserver(() => { if (document.querySelector(`.${LIVE}`)) paintRow(); }).observe(form);
   // 消息放进聊天时画上那一行：换聊天、「显示更多」，还有别的插件或 TT 把滚出去的楼层拿掉又放回来（不发事件）
   const chatEl = document.getElementById('chat');
   if (chatEl) new MutationObserver((list) => {
@@ -612,8 +629,9 @@ export function installUsage(): void {
   // 换了美化（红鸟适配美化 ↔ 别人做的）：每楼那一行和小红鸟换位置
   let shownBefore = lookShown();
   effect(() => { if (lookShown() !== shownBefore) { shownBefore = lookShown(); renderAll(); } });
-  // 点每一楼的用量那一行、或者小红鸟那一行：打开聊天工具箱的「花费明细」，看这一楼那一轮
-  document.getElementById('chat')?.addEventListener('click', (e) => {
+  // 点每一楼的用量那一行、或者小红鸟那一行：打开聊天工具箱的「花费明细」，看这一楼那一轮。
+  // 听 #sheld（聊天和输入栏的外层）：TT 虚拟化时小红鸟在聊天外面
+  document.getElementById('sheld')?.addEventListener('click', (e) => {
     const hit = (e.target as Element | null)?.closest?.(`.${LINE}, .${LIVE}`);
     if (!hit) return;
     const mes = hit.closest('.mes[mesid]');

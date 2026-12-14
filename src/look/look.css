@@ -182,14 +182,15 @@ html.rbt-look body {
    （被背景图盖住，看不到），叠出来就是接近黑色。只在三栏界面：原版界面的顶栏是酒馆自己的 */
 html.rbt-look.rbt-has-bg body.rbt-shell { background-color: #0b0b0d; }
 /* 聊天区和输入区留一点透明，让背景图透出来（不加模糊，见上面）。没设背景图时透出来的是 body 的同一个底色，看起来不变 */
-html.rbt-look :is(#chat, #form_sheld) { background-color: color-mix(in srgb, var(--rbd-canvas) 82%, transparent); }
+html.rbt-look :is(#chat, #form_sheld, #sheld > .rbt-gen) { background-color: color-mix(in srgb, var(--rbd-canvas) 82%, transparent); }
 /* 有背景图（<html> 上有 rbt-has-bg，见 bgShade.ts）：三套美化都一样，聊天区盖一层黑，
    深浅按图的亮度算（--rbd-shade，30%–70%，暗图盖 30%，亮图盖得多），
    正文换成深色那套的浅色字，加一圈暗光晕托住图里局部很亮的地方。没有背景图时上面那条不变。 */
 /* 黑色盖在背景图那一层上，图画到哪就盖到哪：只盖聊天区和输入区的话，iOS 上图比这两块大，左右和底下会露出没盖的图 */
-html.rbt-look.rbt-has-bg :is(#chat, #form_sheld) { background-color: transparent; }
+html.rbt-look.rbt-has-bg :is(#chat, #form_sheld, #sheld > .rbt-gen) { background-color: transparent; }
 html.rbt-look.rbt-has-bg #bg1::after { content: ''; position: absolute; inset: 0; background-color: rgba(0, 0, 0, var(--rbd-shade, 0.4)); }
-html.rbt-look.rbt-has-bg #chat {
+/* TT 虚拟化时小红鸟那一行在聊天外面（见 usage.ts outsideChat），也压在图上 */
+html.rbt-look.rbt-has-bg :is(#chat, #sheld > .rbt-gen) {
   /* 压在图上的次要字（时间、楼层号、顶栏的存档名、图标）：图有亮有暗，灰字比平时调亮一档，不然像按不了 */
   color-scheme: dark;
   --rbd-text1: #ececf1;
@@ -211,7 +212,7 @@ html.rbt-look.rbt-has-bg #chat {
   --SmartThemeUnderlineColor: #ececf1 !important;
   --SmartThemeQuoteColor: var(--rbd-quote-onbg, #f5f5f7) !important;
 }
-html.rbt-look.rbt-has-bg #chat .mes :is(.mes_text, .TH-streaming, .name_text, .mes_reasoning) { text-shadow: 0 0 2px rgba(0, 0, 0, 0.8), 0 0 8px rgba(0, 0, 0, 0.5); }
+html.rbt-look.rbt-has-bg :is(#chat .mes :is(.mes_text, .TH-streaming, .name_text, .mes_reasoning), #sheld > .rbt-gen) { text-shadow: 0 0 2px rgba(0, 0, 0, 0.8), 0 0 8px rgba(0, 0, 0, 0.5); }
 html.rbt-look ::selection { background-color: color-mix(in srgb, var(--rbd-accent) 40%, transparent); }
 
 /* ---------- 3. 顶栏和面板 ---------- */
@@ -397,13 +398,13 @@ html.rbt-look body.rbt-compact #form_sheld { padding-left: 8px !important; paddi
 /* 顶栏：不模糊、不渐变，铺美化的底色，和聊天区接成一片。
    有背景图时不铺颜色，调暗的图从顶栏一直连到聊天区（聊天不会滚到顶栏下面，字不会压在一起）。
    没有背景图时也铺底色：酒馆自带的纯黑、纯白「背景」不算背景图，顶栏透明的话会露出一条黑或白。
-   别人的美化不这样：深色字压在偏暗的背景图上会看不清，所以还是铺颜色加渐变，见 shell.css */
+   别人的美化不这样：深色字压在偏暗的背景图上会看不清，所以还是铺实色，下沿一刀切，见 shell.css */
+/* 首页不是聊天，下面是美化的实色底色，顶栏也铺底色、用美化原来的字色，和首页接成一片 */
 html.rbt-look body.rbt-shell .rbt-nav { background: var(--rbd-canvas); }
-html.rbt-look.rbt-has-bg body.rbt-shell .rbt-nav { background: rgba(11, 11, 13, 0.02); }
-html.rbt-look body.rbt-shell .rbt-nav::after { content: none; }
+html.rbt-look.rbt-has-bg body.rbt-shell:not(.rbt-home) .rbt-nav { background: rgba(11, 11, 13, 0.02); }
 /* 有背景图时顶栏后面是盖了暗色的图（暗多少按图的亮度算，保证浅色字看得清，见 bgShade.ts），和聊天区一样用浅色字。
    浅色、护眼美化原来是深色字，压在暗图上看不清 */
-html.rbt-look.rbt-has-bg body.rbt-shell .rbt-nav {
+html.rbt-look.rbt-has-bg body.rbt-shell:not(.rbt-home) .rbt-nav {
   color-scheme: dark;
   --rbd-text1: #ececf1;
   --rbd-text2: rgba(235, 235, 245, 0.86);
@@ -412,7 +413,7 @@ html.rbt-look.rbt-has-bg body.rbt-shell .rbt-nav {
   --SmartThemeBodyColor: #ececf1 !important;
 }
 /* 顶栏的字和图标直接压在图上（没有底色托着）：和聊天正文一样加一圈暗光晕，托住图里局部很亮的地方 */
-html.rbt-look.rbt-has-bg body.rbt-shell .rbt-nav { text-shadow: 0 0 2px rgba(0, 0, 0, 0.8), 0 0 8px rgba(0, 0, 0, 0.5); }
+html.rbt-look.rbt-has-bg body.rbt-shell:not(.rbt-home) .rbt-nav { text-shadow: 0 0 2px rgba(0, 0, 0, 0.8), 0 0 8px rgba(0, 0, 0, 0.5); }
 /* 酒馆在手机上给聊天区画了左、右、下三条边，输入栏背后就像多了一块托盘。自带美化里输入栏自己有圆角边框，这三条边去掉 */
 html.rbt-look #chat { border: 0; }
 html.rbt-look #send_form {

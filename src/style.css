@@ -1752,9 +1752,13 @@ html.rbt-look body.rbt-usage #chat .mes .tokenCounterDisplay { display: none !im
 .mesAvatarWrapper > .rbt-mes-usage span::after { content: attr(data-short); font-size: calc(var(--mainFontSize, 15px) * 0.8); }
 .mesAvatarWrapper > .rbt-mes-usage span + span::before { content: none; }
 /* 点它打开「花费明细」 */
-#chat .rbt-mes-usage, #chat .rbt-gen { cursor: pointer; }
+#chat .rbt-mes-usage, .rbt-gen { cursor: pointer; }
 .rbt-gen { display: flex; align-items: center; gap: 8px; margin: 2px 0; font-size: 13px; line-height: 1.5; color: var(--rbd-text2, color-mix(in srgb, var(--SmartThemeBodyColor) 66%, transparent)); font-variant-numeric: tabular-nums; }
-#chat > .rbt-gen { padding-top: 6px; padding-bottom: 6px; box-sizing: border-box; }
+#chat > .rbt-gen, #sheld > .rbt-gen { padding-top: 6px; padding-bottom: 6px; box-sizing: border-box; }
+/* TT 虚拟化时在聊天外面、输入栏正上方（见 usage.ts outsideChat）：不被聊天区挤扁 */
+#sheld > .rbt-gen { flex: none; margin: 0; }
+/* 和聊天区同一个底色（酒馆的 #chat 就是这么铺的），不然直接压在背景图上 */
+#sheld > .rbt-gen { background-color: var(--SmartThemeChatTintColor); backdrop-filter: blur(var(--SmartThemeBlurStrength)); -webkit-backdrop-filter: blur(var(--SmartThemeBlurStrength)); }
 .rbt-gen-bird { display: inline-block; flex: none; color: #e5484d; font-size: 15px; }
 /* 小鸟不动；字上有一道浅色的光从左扫到右（像 Claude 的「思考中」）。只是这一小行在重画，不影响正文 */
 .rbt-gen > span {

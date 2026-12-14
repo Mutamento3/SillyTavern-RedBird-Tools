@@ -425,13 +425,6 @@ body.rbt-shell .rbt-nav {
   font-size: 13px;
   transition: none;
 }
-/* 顶栏下沿不画线，往下渐变到透明，和聊天区接得顺（压在聊天最上面一小条上，不挡点击）。红鸟适配美化里换成模糊，见 look.css。
-   渐变按缓出的曲线分段（开头淡得快、结尾拖得长），只写首尾两个颜色的话，结尾会看到一道边 */
-body.rbt-shell .rbt-nav { --rbt-fade: 36px; }
-body.rbt-shell .rbt-nav::after {
-  content: ''; position: absolute; top: 100%; left: 0; right: 0; height: var(--rbt-fade); pointer-events: none;
-  background: linear-gradient(color-mix(in srgb, var(--rbt-nav-bg) 100%, transparent) 0%, color-mix(in srgb, var(--rbt-nav-bg) 73.8%, transparent) 19%, color-mix(in srgb, var(--rbt-nav-bg) 54.1%, transparent) 34%, color-mix(in srgb, var(--rbt-nav-bg) 38.2%, transparent) 47%, color-mix(in srgb, var(--rbt-nav-bg) 27.8%, transparent) 56.5%, color-mix(in srgb, var(--rbt-nav-bg) 19.4%, transparent) 65%, color-mix(in srgb, var(--rbt-nav-bg) 12.6%, transparent) 73%, color-mix(in srgb, var(--rbt-nav-bg) 7.5%, transparent) 80.2%, color-mix(in srgb, var(--rbt-nav-bg) 4.2%, transparent) 86.1%, color-mix(in srgb, var(--rbt-nav-bg) 2.1%, transparent) 91%, color-mix(in srgb, var(--rbt-nav-bg) 0.8%, transparent) 95.2%, color-mix(in srgb, var(--rbt-nav-bg) 0.2%, transparent) 98.2%, color-mix(in srgb, var(--rbt-nav-bg) 0%, transparent) 100%);
-}
 .rbt-nav-title { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
 .rbt-nav-avatar { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
 .rbt-nav-name { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
