@@ -48,12 +48,13 @@ function averageColor(url: string): Promise<number[] | null> {
 }
 
 /**
- * 「背景图调暗」的三档。自动只看亮度，看不出图里线条、明暗对比很强的地方（字落在上面会花），
- * 所以让玩家在自动的基础上再盖深一点。
+ * 「背景图调暗」的四档，从浅到深。自动只看亮度，看不出图里线条、明暗对比很强的地方（字落在上面会花），
+ * 所以可以在自动的基础上再盖深一点；想多看图的，也可以盖浅一点（亮图上字的对比度会低于 4.5:1，靠暗光晕托着）。
  */
 export const BG_SHADES = [
+  { id: 'lighter', label: t('浅一点 · 图更清楚'), extra: -0.15 },
   { id: 'auto', label: t('自动（推荐）· 按图的亮度调'), extra: 0 },
-  { id: 'darker', label: t('更暗'), extra: 0.2 },
+  { id: 'darker', label: t('暗一点 · 字更清楚'), extra: 0.2 },
   { id: 'darkest', label: t('最暗'), extra: 0.4 },
 ] as const;
 export type BgShade = (typeof BG_SHADES)[number]['id'];
@@ -65,7 +66,7 @@ export function refreshShade(): void {
   const q = quoteColor(settings().quoteColor, 'dark');
   const base = lastAvg ? shadeFor(lastAvg, q ? [ON_IMAGE_TEXT, q] : [ON_IMAGE_TEXT]) : SHADE_UNKNOWN;
   const extra = BG_SHADES.find((x) => x.id === settings().bgShade)?.extra ?? 0;
-  root.style.setProperty('--rbd-shade', String(Math.min(0.9, base + extra)));
+  root.style.setProperty('--rbd-shade', String(Math.min(0.9, Math.max(0.15, base + extra))));
 }
 
 async function check(): Promise<void> {

@@ -7,9 +7,9 @@
   "css": "dist/style.css",
   "generate_interceptor": "rbtThinkInterceptor",
   "author": "RedBird",
-  "version": "0.6.69",
+  "version": "0.6.70",
   "auto_update": true,
   "homePage": "https://github.com/RebBirdTD/SillyTavern-RedBird-Tools",
-  "rbt_whats_new": "TauriTavern 开了「聊天 DOM 虚拟化」时，进聊天不再报「虚拟化已停止」：小红鸟那一行改放在输入栏正上方。别的美化的聊天顶栏下沿改回一刀切。红鸟适配美化有背景图时，首页顶栏铺美化的底色。",
-  "rbt_whats_new_en": "With TauriTavern's chat DOM virtualization on, opening a chat no longer stops virtualization: the bird status row now sits just above the input bar. With other themes, the chat top bar ends in a clean edge again. With the RedBird look and a background image, the home page top bar uses the look's colour."
+  "rbt_whats_new": "「背景图调暗」多了一档「浅一点 · 图更清楚」，四档从浅到深排。原来的「更暗」改名「暗一点」，效果不变。",
+  "rbt_whats_new_en": "Background dimming has a new “Lighter · More of the image shows” option. The four options now go from light to dark. “Darker” is now “Darker · Text is clearer” and works the same."
 }
