@@ -113,7 +113,7 @@ function rawItems(messages: AttributedMessage[], wi: WIInfo[]): (Omit<SentItem, 
       const n = seen.get(base) ?? 0;
       seen.set(base, n + 1);
       const w = part === 'wi' && s.refKey ? wiByKey.get(s.refKey) : undefined;
-      // 世界书的段名是「书名 · 条目名」：书名放到第三层写，这里只留条目名
+      // 世界书的段名是「书名 · 条目名」：书名在展开的全文上面写，这里只留条目名
       const name = labelText(s.label);
       const label = part === 'chat' && floor !== undefined ? t('第 {n} 楼', { n: floor }) : w && name.startsWith(`${w.book} · `) ? name.slice(w.book.length + 3) : name;
       out.push({ key: n ? `${base}${SEQ}${n}` : base, part, label, text, raw: s.tokens, floor, tokens: 0, wi: w, role: m.role, msg: [mi + 1, mi + 1] });

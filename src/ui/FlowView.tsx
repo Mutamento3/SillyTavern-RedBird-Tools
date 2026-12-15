@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
-import { buildSent, type SentItem } from '../core/sentItems';
+import { buildSent } from '../core/sentItems';
 import { captures, currentChat, flowFocus, previewBusy, previewNextPrompt, type Capture } from '../tools/flow/capture';
 import { ctx, toast } from '../st/st';
 import { birdOn, costOn, floorOn, setBirdOn, setCostOn, setFloorOn, setTimerOn, setTokensOn, timerOn, tokensOn, usageTick } from '../tools/flow/usage';
@@ -8,7 +8,7 @@ import { isPhone } from './Menu';
 import { lookShown } from '../look/look';
 import { Banner, Big, WholeChatGroup, WholeChatPage, ContextSection, ContextZoom, OutputSection, RoundCostSection, TimeSection, UnitToggle, bannerFor, cacheBreak, previousCapture, roundTitle, showPct, vsLast } from './FlowRound';
 import { USAGE_COPY as U } from './copy';
-import { SentItemPage, SentList, wiInfo } from './FlowSent';
+import { SentList, wiInfo } from './FlowSent';
 import { useFloors } from './FlowChat';
 import { exportFlow, roundExportTitle, type FlowExport } from './flowExport';
 import { t } from '../i18n/i18n';
@@ -139,15 +139,13 @@ export function FlowView() {
   const chatId = currentChat.value;
   const list = captures.value.filter((c) => c.chatId === chatId);
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  // 第二层：sent = 按发送顺序看全部内容（从「输入」进来），chat = 整段聊天每一楼的图；第三层：item = 某一条的全文
-  const [page, setPage] = useState<'main' | 'sent' | 'chat' | 'item'>('main');
-  // 第三层打开的是哪一条：记 key，每次从当前这一轮的列表里找（来了新的一轮，就显示新一轮里的这一条；找不到回第二层）
-  const [itemKey, setItemKey] = useState<string | null>(null);
-  // 换了存档：回到第一层，不留上一个存档选中的轮次和打开的那一条
+  // 第二层：sent = 按发送顺序看全部内容（从「输入」进来），chat = 整段聊天每一楼的图
+  const [page, setPage] = useState<'main' | 'sent' | 'chat'>('main');
+  // 换了存档：回到第一层，不留上一个存档选中的轮次
   const [shownChat, setShownChat] = useState(chatId);
-  if (shownChat !== chatId) { setShownChat(chatId); setPage('main'); setItemKey(null); setSelectedId(null); }
+  if (shownChat !== chatId) { setShownChat(chatId); setPage('main'); setSelectedId(null); }
   // 「输入内容」每一行写 Token 还是百分比：记住上次选的
-  const go = (p: 'main' | 'sent' | 'chat' | 'item') => { setPage(p); requestAnimationFrame(() => document.querySelector('.rbt-panel .rbt-flow')?.scrollIntoView({ block: 'start' })); };
+  const go = (p: 'main' | 'sent' | 'chat') => { setPage(p); requestAnimationFrame(() => document.querySelector('.rbt-panel .rbt-flow')?.scrollIntoView({ block: 'start' })); };
   const back = <button type="button" class="rbt-back" onClick={() => go('main')}><i class="fa-solid fa-chevron-left" /> {t('花费明细')}</button>;
   // 从聊天里点了某一楼的用量（或图里的「看这一轮的明细」）：回到主页面，选这一楼最近的那一轮（这次打开酒馆以后才有；没有就照常显示最近一轮）
   const focus = flowFocus.value;
@@ -201,18 +199,8 @@ export function FlowView() {
   const globalWI = result.totals.wi_global;
   const globalBooks = [...new Set(cap.wi.filter((e) => e.category === 'wi_global').map((e) => e.book))];
   const globalNote = t('全局世界书「{books}」也发给了 AI，约 {n} tokens。不是这张卡用的话，请把它关掉。', { books: globalBooks.join(t('、')), n: globalWI });
-  // 第三层：某一条的全文
-  const item = page === 'item' && sent ? sent.items.find((it) => it.key === itemKey) : undefined;
-  if (item) {
-    return (
-      <div class="rbt-flow">
-        <button type="button" class="rbt-back" onClick={() => go('sent')}><i class="fa-solid fa-chevron-left" /> {t('输入明细')}</button>
-        <section class="rbt-sec"><SentItemPage it={item} presetName={cap.presetName} /></section>
-      </div>
-    );
-  }
   // 第二层：输入明细（从「输入」卡片的「查看输入明细」或缓存提醒进来）
-  if ((page === 'sent' || page === 'item') && sent) {
+  if (page === 'sent' && sent) {
     return (
       <div class="rbt-flow">
         {back}
@@ -246,7 +234,7 @@ export function FlowView() {
             <UnitToggle />
           </div>
           <p class="rbt-sec-note rbt-sent-order">{t('从上到下是实际发送顺序。')}</p>
-          <SentList v={sent} onOpen={(it) => { setItemKey(it.key); go('item'); }} pct={showPct.value} />
+          <SentList v={sent} presetName={cap.presetName} pct={showPct.value} />
         </section>
       </div>
     );

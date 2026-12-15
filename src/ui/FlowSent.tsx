@@ -1,9 +1,9 @@
 /**
- * 花费明细里「发给 AI 的内容」的三层（数据见 core/sentItems.ts）：
+ * 花费明细里「发给 AI 的内容」的两层（数据见 core/sentItems.ts）：
  * - 第一层（输入卡片，FlowRound 的 ContextSection）：总数、比上一轮、组成条，一个链接进第二层。
  * - 第二层：同一条组成条 + 发送顺序；和上一轮开头相同的部分可走缓存，分界处画一条线「以上可走缓存，以下按全价」。
- * - 第三层：一条的全文。
- * 三层颜色、名字都用这里的 PART_COLOR / PART_NAME，和第一层的组成条对得上。
+ *   点一条，全文就在它下面展开。
+ * 两层颜色、名字都用这里的 PART_COLOR / PART_NAME，和第一层的组成条对得上。
  */
 import { useState } from 'preact/hooks';
 import { CATEGORY_META } from '../core/attribute';
@@ -98,20 +98,46 @@ function Tags({ tags }: { tags: string[] }) {
 /** 每一行右边的数：Token（带小 t）或占本轮输入的百分比，由「输入内容」标题右边的切换决定 */
 type Val = (tokens: number) => preact.ComponentChildren;
 
-function ItemRow({ it, onOpen, sub, val }: { it: SentItem; onOpen: (it: SentItem) => void; sub?: boolean; val: Val }) {
+/** 一条展开后的内容：来源、Token 数、触发词、全文，能改的给「编辑」 */
+function ItemText({ it, presetName }: { it: SentItem; presetName: string }) {
+  const w = it.wi;
+  const where = it.part === 'wi' && w ? (w.place ? t('世界书「{book}」 · 插在{place}', { book: w.book, place: w.place }) : t('世界书「{book}」', { book: w.book }))
+    : it.part === 'preset' && presetName ? t('预设「{name}」', { name: presetName })
+    : PART_NAME[it.part];
+  const canEditPreset = it.part === 'preset' && presetName && presetName === currentPresetName();
   return (
-    <button type="button" class={`rbt-sent-row ${sub ? 'sub' : ''}`} onClick={() => onOpen(it)}>
-      {!sub && <span class="rbt-sent-line" style={{ background: PART_COLOR[it.part] }} />}
-      <span class="rbt-sent-name">{sub ? it.label : fullName(it)}<Tags tags={tagsOf([it])} /></span>
-      <span class="rbt-sent-tok">{val(it.tokens)}</span>
-      <i class="fa-solid fa-chevron-right" aria-hidden="true" />
-    </button>
+    <div class="rbt-sent-item">
+      <p class="rbt-sec-note">{where} · {fmt(it.tokens)} Token</p>
+      {w && !w.constant && w.matchedKeys.length > 0 && <p class="rbt-sec-note">{t('触发词：{keys}', { keys: w.matchedKeys.slice(0, 6).join(t('、')) })}</p>}
+      <pre class="rbt-content">{it.text}</pre>
+      {(w || canEditPreset) && (
+        <div class="rbt-row rbt-sent-actions">
+          {w && <button type="button" class="rbt-btn rbt-btn-small" onClick={() => openWorldInST(w.book)}>{t('编辑世界书')} <i class="fa-solid fa-arrow-up-right-from-square" /></button>}
+          {canEditPreset && <button type="button" class="rbt-btn rbt-btn-small" onClick={() => openDrawer('preset')}>{t('编辑预设')} <i class="fa-solid fa-arrow-up-right-from-square" /></button>}
+        </div>
+      )}
+    </div>
   );
 }
 
-function GroupRow({ g, note, onOpen, val }: { g: SentGroup; note: string; onOpen: (it: SentItem) => void; val: Val }) {
+function ItemRow({ it, presetName, sub, val }: { it: SentItem; presetName: string; sub?: boolean; val: Val }) {
   const [open, setOpen] = useState(false);
-  if (g.items.length === 1 && g.part !== 'chat' && !note) return <ItemRow it={g.items[0]} onOpen={onOpen} val={val} />;
+  return (
+    <div class="rbt-sent-group">
+      <button type="button" class={`rbt-sent-row ${sub ? 'sub' : ''}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+        {!sub && <span class="rbt-sent-line" style={{ background: PART_COLOR[it.part] }} />}
+        <span class="rbt-sent-name">{sub ? it.label : fullName(it)}<Tags tags={tagsOf([it])} /></span>
+        <span class="rbt-sent-tok">{val(it.tokens)}</span>
+        <i class={`fa-solid fa-chevron-${open ? 'up' : 'down'}`} aria-hidden="true" />
+      </button>
+      {open && <ItemText it={it} presetName={presetName} />}
+    </div>
+  );
+}
+
+function GroupRow({ g, note, presetName, val }: { g: SentGroup; note: string; presetName: string; val: Val }) {
+  const [open, setOpen] = useState(false);
+  if (g.items.length === 1 && g.part !== 'chat' && !note) return <ItemRow it={g.items[0]} presetName={presetName} val={val} />;
   return (
     <div class="rbt-sent-group">
       <button type="button" class="rbt-sent-row" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -120,12 +146,12 @@ function GroupRow({ g, note, onOpen, val }: { g: SentGroup; note: string; onOpen
         <span class="rbt-sent-tok">{val(g.tokens)}</span>
         <i class={`fa-solid fa-chevron-${open ? 'up' : 'down'}`} aria-hidden="true" />
       </button>
-      {open && <div class="rbt-sent-items">{g.items.map((it) => <ItemRow key={it.key} it={it} onOpen={onOpen} sub val={val} />)}</div>}
+      {open && <div class="rbt-sent-items">{g.items.map((it) => <ItemRow key={it.key} it={it} presetName={presetName} sub val={val} />)}</div>}
     </div>
   );
 }
 
-export function SentList({ v, onOpen, pct }: { v: SentView; onOpen: (it: SentItem) => void; pct: boolean }) {
+export function SentList({ v, presetName, pct }: { v: SentView; presetName: string; pct: boolean }) {
   const val: Val = (n) => {
     if (!pct) return <>{fmt(n)}<small>t</small></>;
     const p = v.total ? (n / v.total) * 100 : 0;
@@ -145,33 +171,9 @@ export function SentList({ v, onOpen, pct }: { v: SentView; onOpen: (it: SentIte
         <div key={`${i}:${g.items[0].key}`}>
           {/* 第一组就和上一轮不同：上面没有可走缓存的部分 */}
           {i === v.cutGroup && <div class="rbt-sent-cut">{i === 0 ? t('与上一轮开头不同，全部按全价') : t('以上可走缓存，以下按全价')}</div>}
-          <GroupRow g={g} note={groupNote(g, next[i])} onOpen={onOpen} val={val} />
+          <GroupRow g={g} note={groupNote(g, next[i])} presetName={presetName} val={val} />
         </div>
       ))}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------- 第三层 ---
-
-export function SentItemPage({ it, presetName }: { it: SentItem; presetName: string }) {
-  const w = it.wi;
-  const where = it.part === 'wi' && w ? (w.place ? t('世界书「{book}」 · 插在{place}', { book: w.book, place: w.place }) : t('世界书「{book}」', { book: w.book }))
-    : it.part === 'preset' && presetName ? t('预设「{name}」', { name: presetName })
-    : PART_NAME[it.part];
-  const canEditPreset = it.part === 'preset' && presetName && presetName === currentPresetName();
-  return (
-    <div class="rbt-sent-item">
-      <h3 class="rbt-sent-title">{it.part === 'chat' ? it.label : fullName(it)}<Tags tags={tagsOf([it])} /></h3>
-      <p class="rbt-sec-note">{where} · {fmt(it.tokens)} Token</p>
-      {w && !w.constant && w.matchedKeys.length > 0 && <p class="rbt-sec-note">{t('触发词：{keys}', { keys: w.matchedKeys.slice(0, 6).join(t('、')) })}</p>}
-      <pre class="rbt-content">{it.text}</pre>
-      {(w || canEditPreset) && (
-        <div class="rbt-row rbt-sent-actions">
-          {w && <button type="button" class="rbt-btn rbt-btn-small" onClick={() => openWorldInST(w.book)}>{t('编辑世界书')} <i class="fa-solid fa-arrow-up-right-from-square" /></button>}
-          {canEditPreset && <button type="button" class="rbt-btn rbt-btn-small" onClick={() => openDrawer('preset')}>{t('编辑预设')} <i class="fa-solid fa-arrow-up-right-from-square" /></button>}
-        </div>
-      )}
     </div>
   );
 }
