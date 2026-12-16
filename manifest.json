@@ -7,9 +7,9 @@
   "css": "dist/style.css",
   "generate_interceptor": "rbtThinkInterceptor",
   "author": "RedBird",
-  "version": "0.6.71",
+  "version": "0.6.72",
   "auto_update": true,
   "homePage": "https://github.com/RebBirdTD/SillyTavern-RedBird-Tools",
-  "rbt_whats_new": "在「输入明细」里点一条，全文直接在它下面展开，再点一次收起，不再跳到另一页。位置：聊天工具箱 › 花费明细 › 查看输入明细。",
-  "rbt_whats_new_en": "In Input details, click an entry to open its full text right below it. Click again to close it. It no longer takes you to another page. Find it in Chat Toolbox › Costs › View input details."
+  "rbt_whats_new": "用「导入文件」导入预设时，不勾「导入后换成这个预设」，现在用的预设、API 和模型都不会变。以前预设会换成刚导入的那个。位置：左栏或手机首页 › 导入文件。",
+  "rbt_whats_new_en": "When you import a preset with \"Switch to this preset after import\" unchecked, your current preset, API and model now stay the same. Before, the imported preset replaced your current one. Find it in the left sidebar, or on Home on phones › Import."
 }
