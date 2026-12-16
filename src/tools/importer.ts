@@ -4,7 +4,7 @@
  * 插件用 Git 链接安装，走酒馆自己的安装流程（会先弹酒馆的第三方插件提醒）。
  */
 import { t } from '../i18n/i18n';
-import { loaded, toast } from '../st/st';
+import { ctx, loaded, toast, type Any } from '../st/st';
 import { refreshEnv } from './env/env';
 import type { GlobalTab } from '../ui/views';
 
@@ -186,38 +186,51 @@ async function waitFor(ok: () => boolean, ms: number): Promise<boolean> {
   return ok();
 }
 
-/** Wait until `get()` returns a list containing something not in `before` (or `fallback`). */
-async function waitForNew(get: () => string[], before: Set<string>, fallback: string, ms = 8000): Promise<string | null> {
-  let t0 = Date.now();
-  while (Date.now() - t0 < ms) {
-    // 酒馆弹窗在问玩家（要不要覆盖同名的…）：等玩家答完再计时
-    if (document.querySelector('dialog.popup[open]')) t0 = Date.now();
+/** Wait until `get()` returns a list containing something not in `before`. */
+async function waitForNew(get: () => string[], before: Set<string>, ms: number): Promise<string | null> {
+  for (const t0 = Date.now(); Date.now() - t0 < ms; await wait(300)) {
     const fresh = get().find((n) => !before.has(n));
     if (fresh) return fresh;
-    await wait(300);
   }
-  // Overwrote an existing one with the same name.
-  return get().includes(fallback) ? fallback : null;
+  return null;
 }
 
 /** `failed`：酒馆已经说了没导入成功（它自己弹了提示），不用再问。 */
 export interface ImportDone { item: ImportItem; name: string | null; failed?: boolean }
 
 /**
- * 交给酒馆导入，同时拿到它发给服务器的那个导入请求的回复（读不懂算 `{ error: true }`）。
- * 酒馆收到文件后会马上发这个请求；没抓到（以后的酒馆改了顺序）返回 undefined，调用方照旧等列表里出现新的。
+ * 交给酒馆导入，同时拿到它发给服务器的那个导入请求的回复（读不懂算 `{ error: true }`）。没发请求返回 undefined。
+ * `start` 返回 Promise 就等它做完（酒馆可能先弹窗问玩家，答完才发请求）；不返回的，酒馆要在这一步里马上发出请求。
+ * `name`：请求里要有这个名字才算。等玩家回答弹窗时，别的插件也可能在存预设。
  */
-async function importReply(url: RegExp, start: () => void): Promise<unknown> {
+async function importReply(url: RegExp, start: () => unknown, name = ''): Promise<unknown> {
   const orig = window.fetch;
   let reply: Promise<unknown> | undefined;
-  window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+  const watch: typeof fetch = (input, init) => {
     const res = orig(input, init);
     const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-    if (!reply && url.test(href)) reply = res.then((r) => (r.ok ? r.clone().json() : { error: true })).catch(() => ({ error: true }));
+    if (!reply && url.test(href) && (!name || String(init?.body).includes(`"name":${JSON.stringify(name)}`))) reply = res.then((r) => (r.ok ? r.clone().json() : { error: true })).catch(() => ({ error: true }));
     return res;
   };
-  try { start(); } finally { window.fetch = orig; }
+  window.fetch = watch;
+  // 等的时候别的插件又包了一层：留着它的，我们这层只是原样转发
+  try { await start(); } finally { if (window.fetch === watch) window.fetch = orig; }
   return reply;
+}
+
+/** 预设、世界书：等酒馆导完，返回存好的名字。没存下来（玩家取消、文件坏了、保存失败）返回 null，酒馆自己已经提示过。 */
+async function savedName(url: RegExp, start: () => unknown, sent?: string): Promise<string | null> {
+  const name = (await importReply(url, start, sent) as { name?: unknown } | undefined)?.name;
+  return typeof name === 'string' && name ? name : null;
+}
+
+/** 酒馆导入预设的那一步。用 jQuery 的 triggerHandler 触发，才拿得到酒馆的 Promise：弹窗答完、保存完、换上新预设才算完。 */
+function importPreset(file: File): unknown {
+  const input = document.getElementById('openai_preset_import_file') as HTMLInputElement;
+  const dt = new DataTransfer();
+  dt.items.add(file);
+  input.files = dt.files;
+  return (window as Any).jQuery(input).triggerHandler('input');
 }
 
 /**
@@ -225,10 +238,7 @@ async function importReply(url: RegExp, start: () => void): Promise<unknown> {
  * UI / cards imports (they are passed in by the dialog).
  */
 export async function runImport(items: ImportItem[], hooks: {
-  presetNames: () => string[];
-  worldNames: () => string[];
   characterAvatars: () => string[];
-  switchPreset: (n: string) => Promise<unknown>;
   /** 做完 job 后换回现在的预设，API 和模型不变 */
   keepPreset: <T>(job: () => Promise<T>) => Promise<T>;
   setWorldGlobal: (n: string) => Promise<void>;
@@ -262,29 +272,27 @@ export async function runImport(items: ImportItem[], hooks: {
   const hasExtra = (it: ImportItem) => !!(it.author.trim() || linksOf(it).length || it.notes.trim());
 
   for (const it of items.filter((i) => i.kind === 'world')) {
-    const before = new Set(hooks.worldNames());
-    try { await loaded.worldInfo?.importWorldInfo?.(it.file); } catch (e) { toast('error', t('没能导入世界书「{file}」。这个文件可能坏了，或者不是酒馆的世界书。（{msg}）', { file: it.file.name, msg: (e as Error).message }), t('导入')); }
-    const name = await waitForNew(hooks.worldNames, before, baseName(it.file), 3000);
+    let name: string | null = null;
+    try { name = await savedName(/\/api\/worldinfo\/import(?:[?#]|$)/, () => loaded.worldInfo.importWorldInfo(it.file)); } catch (e) { toast('error', t('没能导入世界书「{file}」。这个文件可能坏了，或者不是酒馆的世界书。（{msg}）', { file: it.file.name, msg: (e as Error).message }), t('导入')); }
     if (name && hasExtra(it)) hooks.saveSource('world', name, { author: it.author.trim(), links: linksOf(it), notes: it.notes.trim() });
     if (name && it.activate) await hooks.setWorldGlobal(name);
     if (name && it.toCard) toCardWorlds.push(name);
-    done.push({ item: it, name });
+    done.push({ item: it, name, failed: !name });
   }
   for (const it of items.filter((i) => i.kind === 'preset')) {
-    const before = new Set(hooks.presetNames());
+    // 酒馆只把预设导进聊天补全，现在用的是别的 API 时，换回、绑到卡上都会弄错地方
+    if (ctx().mainApi !== 'openai') { toast('error', t('预设没有导入。请先在「API 设置」里选「聊天补全」，再导入一次。'), t('导入')); break; }
     const load = async () => {
-      if (!feed('openai_preset_import_file', [it.file], 'input')) return undefined;
-      const name = await waitForNew(hooks.presetNames, before, baseName(it.file));
+      const name = await savedName(/\/api\/presets\/save(?:[?#]|$)/, () => importPreset(it.file), baseName(it.file));
       // 酒馆导入后会自己换成新预设，等它换完
       await loaded.openai?.getPresetApplicationPromise?.();
       return name;
     };
-    const name = it.activate ? await load() : await hooks.keepPreset(load);
-    if (name === undefined) { toast('error', t('预设没有导入。导入预设要先在「API 设置」里选 Chat Completion。'), t('导入')); break; }
+    let name: string | null = null;
+    try { name = it.activate ? await load() : await hooks.keepPreset(load); } catch { toast('error', t('预设「{name}」没有导入。请再导入一次。', { name: it.title }), t('导入')); }
     if (name && hasExtra(it)) hooks.saveSource('preset', name, { author: it.author.trim(), links: linksOf(it), notes: it.notes.trim() });
-    if (name && it.activate) await hooks.switchPreset(name);
     if (name && it.toCard) toCardPreset = name;
-    done.push({ item: it, name });
+    done.push({ item: it, name, failed: !name });
   }
   for (const it of items.filter((i) => i.kind === 'theme')) {
     let name = '';
@@ -323,7 +331,7 @@ export async function runImport(items: ImportItem[], hooks: {
     // 酒馆说没导入成功：它已经提示过了，接着导下一个
     if (reply !== undefined && typeof file !== 'string') { done.push({ item: it, name: null, failed: true }); continue; }
     const avatar = reply === undefined
-      ? await waitForNew(hooks.characterAvatars, before, '', 15000)
+      ? await waitForNew(hooks.characterAvatars, before, 15000)
       : await waitFor(() => hooks.characterAvatars().includes(`${file}.png`), 15000) ? `${file}.png` : null;
     if (avatar && (linksOf(it).length || it.notes.trim())) hooks.saveCardRecord(avatar, { links: linksOf(it), notes: it.notes.trim() });
     if (avatar && it.activate) lastCard = avatar;
