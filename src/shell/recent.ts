@@ -220,14 +220,23 @@ export async function deleteRecentChat(r: RecentChat): Promise<void> {
  * - 置顶：酒馆按页面加载时缓存的置顶改名，加载后在工具箱里点过的置顶会被它盖掉，所以按改名前的置顶重写一遍。
  */
 export async function renameRecentChat(r: RecentChat): Promise<void> {
+  const c = ctx();
+  // 酒馆改完名会重新载入开着的聊天（不管改的是不是它）：生成中、编辑消息时都会丢东西，先拦下（在问名字之前）
+  const busy = () => {
+    if (!c.getCurrentChatId?.()) return false;
+    if (!canSwitchChat()) return true;
+    if (document.querySelector('#chat .edit_textarea')) { toast('info', t('正在编辑消息。先保存或取消编辑，再重命名存档。')); return true; }
+    return false;
+  };
+  if (busy()) return;
   const input = await askText(t('重命名存档'), r.chatId, t('保存'));
   if (input === null) return;
   const to = cleanChatName(input);
   if (!to) { toast('error', t('存档名不能为空，也不能只有符号。')); return; }
   if (to === r.chatId) return;
-  const c = ctx();
-  const wasCurrent = isCurrentChat(r);
-  if (wasCurrent && !canSwitchChat()) return;
+  // 填名字的时候可能开始生成或打开了编辑：再查一次
+  if (busy()) return;
+  const chatOpen = !!c.getCurrentChatId?.();
   const pinsBefore = pinnedState();
   const script = await stModule('/script.js');
   if (!script?.renameGroupOrCharacterChat) { toast('error', t('没能重命名存档「{save}」。请刷新页面再试一次。', { save: prettyChatName(r.chatId, r.name) })); return; }
@@ -236,8 +245,9 @@ export async function renameRecentChat(r: RecentChat): Promise<void> {
   const onRenamed = () => { renamed = true; };
   c.eventSource?.on?.(c.eventTypes.CHAT_RENAMED, onRenamed);
   try {
-    // 改正在聊的这个：先把酒馆还没到点的自动保存做掉，不然改名后它会按旧名字再写出一个文件
-    if (wasCurrent) await c.saveChat?.();
+    // 先把酒馆还没到点的自动保存做掉：改名后酒馆会重新载入开着的聊天，没存的会丢；
+    // 改的正是开着的这个时，不存的话它还会按旧名字再写出一个文件
+    if (chatOpen) await c.saveChat?.();
     const characterId = r.group ? undefined : (c.characters ?? []).findIndex((x: Any) => x.avatar === r.avatar);
     await script.renameGroupOrCharacterChat({ characterId, groupId: r.group || undefined, oldFileName: r.chatId, newFileName: to, loader: true });
   } finally {
@@ -247,7 +257,8 @@ export async function renameRecentChat(r: RecentChat): Promise<void> {
   const char = r.group ? null : (ctx().characters ?? []).find((x: Any) => x.avatar === r.avatar);
   if (char && char.chat === r.chatId) {
     char.chat = to;
-    await fetch('/api/characters/merge-attributes', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ avatar: r.avatar, chat: to }) }).catch(() => undefined);
+    const res = await fetch('/api/characters/merge-attributes', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ avatar: r.avatar, chat: to }) }).catch(() => null);
+    if (!res?.ok) console.warn('[RedBird] could not save the renamed last chat on the card', r.avatar, res?.status);
   }
   const oldPin = { group: r.group || undefined, avatar: r.avatar || undefined, file_name: r.fileName };
   if (pinKey(oldPin) in pinsBefore) {

@@ -10,6 +10,12 @@ describe('cleanChatName', () => {
     expect(cleanChatName('a/b:c*d?"e<f>g|h\\i')).toBe('abcdefghi');
     expect(cleanChatName('  结局.  ')).toBe('结局');
   });
+  it('keeps names short enough that the server does not cut off .jsonl', () => {
+    const long = '雨'.repeat(100);
+    const out = cleanChatName(long);
+    expect(new TextEncoder().encode(`${out}.jsonl`).length).toBeLessThanOrEqual(255);
+    expect(out).toBe('雨'.repeat(80));
+  });
   it('returns empty for names the server cannot use', () => {
     expect(cleanChatName('...')).toBe('');
     expect(cleanChatName('CON')).toBe('');

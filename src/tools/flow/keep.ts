@@ -146,10 +146,13 @@ export function installKeep(): void {
   // 存档改名：记录从旧名字挪到新名字（一个事务里），内存里的轮次也改成新名字。
   // 酒馆先用新名字重新打开聊天、再发这个事件，所以挪完再读一次
   const rename = async (e: unknown) => {
-    const d = (e ?? {}) as { oldFileName?: unknown; newFileName?: unknown };
+    const d = (e ?? {}) as { oldFileName?: unknown; newFileName?: unknown; avatarId?: unknown; groupId?: unknown };
     const [a, b] = [d.oldFileName, d.newFileName].map((x) => String(x ?? '').replace(/\.jsonl$/, ''));
     if (!a || !b || a === b) return;
-    const from = chatKeyOf(a), to = chatKeyOf(b);
+    // 按被改名的那个存档是谁的来认（左栏可以改别的卡的存档），事件里没写才用现在开着的卡
+    const owner = d.groupId ? `g:${String(d.groupId)}` : d.avatarId ? String(d.avatarId) : '';
+    const keyOf = (n: string) => (owner ? `${owner}/${n}` : chatKeyOf(n));
+    const from = keyOf(a), to = keyOf(b);
     renameCaptures(from, to);
     const sig = saved.get(from);
     saved.delete(from);

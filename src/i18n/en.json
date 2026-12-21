@@ -1503,5 +1503,6 @@
   "存档名不能为空，也不能只有符号。": "The chat name can’t be empty or only symbols.",
   "没能重命名存档「{save}」。请刷新页面再试一次。": "Couldn’t rename the chat “{save}”. Refresh the page and try again.",
   "已将存档重命名为「{save}」。": "Renamed the chat to “{save}”.",
-  "删除存档…": "Delete chat…"
+  "删除存档…": "Delete chat…",
+  "正在编辑消息。先保存或取消编辑，再重命名存档。": "A message is being edited. Save or cancel the edit, then rename the chat."
 }
