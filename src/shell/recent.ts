@@ -22,8 +22,6 @@ export interface RecentChat {
   time: number;
   pinned: boolean;
   messages: number;
-  /** 存档锁定的人设（没锁是空的） */
-  persona: string;
 }
 
 export const recentChats = signal<RecentChat[]>([]);
@@ -88,7 +86,7 @@ export async function loadRecentChats(): Promise<void> {
     const res = await fetch('/api/chats/recent', {
       method: 'POST',
       headers: c.getRequestHeaders(),
-      body: JSON.stringify({ max: 200, pinned: Object.values(pins), metadata: true }),
+      body: JSON.stringify({ max: 200, pinned: Object.values(pins) }),
       cache: 'no-cache',
     });
     if (!res.ok) throw new Error(String(res.status));
@@ -112,7 +110,6 @@ export async function loadRecentChats(): Promise<void> {
         time: parseTime(r.last_mes),
         pinned: pinKey(r) in pins,
         messages: Number(r.chat_items ?? 0),
-        persona: String(r.chat_metadata?.persona ?? ''),
       });
     }
     out.sort(byPinThenTime);
