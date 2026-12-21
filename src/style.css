@@ -2047,14 +2047,16 @@ button.rbt-mbar-btn {
   color: var(--rbd-text1, var(--SmartThemeBodyColor)); font-size: 13px; font-weight: 500; white-space: nowrap;
 }
 button.rbt-mbar-btn:hover:not(:disabled), button.rbt-mbar-btn[aria-expanded='true'] { background: var(--rbd-fill-hover, color-mix(in srgb, var(--rbd-text1, #dcdcd2) 18%, transparent)); }
-button.rbt-mbar-btn i { font-size: 12px; opacity: 0.85; }
-button.rbt-mbar-btn i.rbt-mbar-chev { font-size: 9px; opacity: 0.6; }
+button.rbt-mbar-btn i { font-size: 12px; opacity: 0.85; line-height: 1; }
+/* 中文字的字形比框偏上一点，图标在框正中：字往下挪 1px、下拉箭头往上挪 1px，看起来在一条线上 */
+button.rbt-mbar-btn > span, .rbt-mbar-count { position: relative; top: 1px; line-height: 1.2; }
+button.rbt-mbar-btn i.rbt-mbar-chev { position: relative; top: -1px; font-size: 9px; opacity: 0.6; }
 button.rbt-mbar-btn.danger { color: #ff6b61; }
 button.rbt-mbar-btn.primary { background: var(--rbd-accent, #0a84ff); color: #fff; }
 button.rbt-mbar-btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--rbd-accent, #0a84ff) 88%, #fff); }
 /* ✕ 退出管理：和顶上的「退出管理」一样 */
 button.rbt-mbar-exit {
-  display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%;
+  display: grid; place-items: center; line-height: 1; flex: none; width: 32px; height: 32px; border-radius: 50%;
   background: transparent; color: var(--rbd-text2, #9ca1aa); font-size: 15px;
 }
 button.rbt-mbar-exit:hover { background: var(--rbd-fill, color-mix(in srgb, var(--rbd-text1, #dcdcd2) 12%, transparent)); color: var(--rbd-text1, #dcdcd2); }
