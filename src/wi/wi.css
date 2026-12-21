@@ -294,3 +294,25 @@ input.rbt-wi-textin { width: 220px !important; max-width: 100%; margin: 0 !impor
 }
 body.rbt-shell #WorldInfo > .rbt-sheet-head > .rbt-wi-headright:not(:empty) + .rbt-titlebar-x { margin-left: 0 !important; }
 .rbt-wi-more .rbt-wi-gl { width: auto; flex: 1 1 auto; min-width: 0; }
+/* 更多设置：多选是药丸（选上的蓝底加 ✓），跟随全局 / 是 / 否 是三段选择，时间三项一行 */
+.rbt-wi-grow-row.stack { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 0 12px; }
+.rbt-wi-grow-row.stack > .rbt-wi-gl small { margin-left: 4px; color: var(--t3); font-size: 12px; }
+.rbt-wi-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+button.rbt-wi-pill { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid transparent; background: var(--g3); color: var(--t1); font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+button.rbt-wi-pill:hover { background: var(--g2h); }
+button.rbt-wi-pill.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 55%, transparent); color: var(--accent-ink, var(--t1)); }
+button.rbt-wi-pill > i { font-size: 10px; }
+button.rbt-wi-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rbt-vseg.rbt-wi-tri { flex: none; }
+.rbt-wi-trio { gap: 16px; flex-wrap: wrap; padding: 8px 0; }
+.rbt-wi-trio > label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.rbt-wi-trio input.rbt-wi-num { width: 68px !important; }
+/* 卡片里的底板是深色的：次要关键字的输入框要比底板亮得清楚 */
+.rbt-wi-more .rbt-wi-keys { background: color-mix(in srgb, var(--t1) 12%, transparent); }
+.rbt-wi-more .rbt-wi-keys > .rbt-wi-chip { background: color-mix(in srgb, var(--t1) 18%, transparent); }
+.rbt-wi-more :is(input.text_pole, input.rbt-wi-num, .rbt-pick-box) { background: color-mix(in srgb, var(--t1) 12%, transparent) !important; }
+@media (max-width: 1000px) {
+  button.rbt-wi-pill { min-height: 36px; padding: 0 13px; }
+  .rbt-wi-grow-row:has(> .rbt-wi-ctl > .rbt-wi-tri) { flex-wrap: wrap; gap: 6px; padding: 8px 0; }
+}
+.rbt-wi-grow-row.filter > .rbt-wi-gl { flex: none; }

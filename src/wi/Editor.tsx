@@ -710,6 +710,28 @@ function OptNum({ label, value, empty, min = 0, max = 10000, onChange }: { label
   );
 }
 
+/** 跟随全局 / 是 / 否：三段选择（选项短，直接摆出来，点一下就换） */
+function TriSeg({ label, value, onChange }: { label: string; value: unknown; onChange: (v: boolean | null) => void }) {
+  const cur = triValue(value);
+  return (
+    <span class="rbt-vseg rbt-wi-tri" role="radiogroup" aria-label={label}>
+      {TRI.map((o) => <button key={o.value} type="button" role="radio" aria-checked={cur === o.value} class={cur === o.value ? 'on' : ''} onClick={() => { if (cur !== o.value) onChange(triPatch(o.value)); }}>{o.label}</button>)}
+    </span>
+  );
+}
+
+/** 多选：一个个药丸，点一下选上 / 取消。选上的蓝底加 ✓（不只靠颜色） */
+function Pills({ label, options, isOn, onToggle }: { label: string; options: [string, string][]; isOn: (v: string) => boolean; onToggle: (v: string, on: boolean) => void }) {
+  return (
+    <div class="rbt-wi-pills" role="group" aria-label={label}>
+      {options.map(([v, text]) => {
+        const on = isOn(v);
+        return <button key={v} type="button" class={'rbt-wi-pill' + (on ? ' on' : '')} aria-pressed={on} onClick={() => onToggle(v, !on)}>{on && <i class="fa-solid fa-check" aria-hidden="true" />}{text}</button>;
+      })}
+    </div>
+  );
+}
+
 /** 一行：左边名字，右边控件（和全局设置一样的排法） */
 function Row({ label, children }: { label: string; children: ComponentChildren }) {
   return <div class="rbt-wi-grow-row"><span class="rbt-wi-gl">{label}</span><span class="rbt-wi-ctl">{children}</span></div>;
@@ -738,12 +760,12 @@ function MoreSettings({ e, a }: { e: WiEntry; a: RowActs }) {
           <h4>{t('匹配')}</h4>
           <div class="rbt-wi-grp">
             <Row label={t('扫描深度')}>{unit(<OptNum label={t('扫描深度')} value={e.scanDepth} empty={t('跟随全局')} max={1000} onChange={(n) => set({ scanDepth: n })} />)}</Row>
-            <Row label={t('区分大小写')}><Select title={t('区分大小写')} value={triValue(e.caseSensitive)} options={TRI} onChange={(v) => set({ caseSensitive: triPatch(v) })} /></Row>
-            <Row label={t('匹配整个单词')}><Select title={t('匹配整个单词')} value={triValue(e.matchWholeWords)} options={TRI} onChange={(v) => set({ matchWholeWords: triPatch(v) })} /></Row>
-          </div>
-          <h4>{t('也在这些地方找关键字')}</h4>
-          <div class="rbt-wi-grp">
-            {SOURCES.map(([k, label]) => <CheckLine key={k} label={label} checked={!!e[k]} onChange={(v) => set({ [k]: v } as Partial<WiEntry>)} />)}
+            <Row label={t('区分大小写')}><TriSeg label={t('区分大小写')} value={e.caseSensitive} onChange={(v) => set({ caseSensitive: v })} /></Row>
+            <Row label={t('匹配整个单词')}><TriSeg label={t('匹配整个单词')} value={e.matchWholeWords} onChange={(v) => set({ matchWholeWords: v })} /></Row>
+            <div class="rbt-wi-grow-row stack">
+              <span class="rbt-wi-gl">{t('也在这些地方找关键字')}</span>
+              <Pills label={t('也在这些地方找关键字')} options={SOURCES as [string, string][]} isOn={(k) => !!e[k]} onToggle={(k, on) => set({ [k]: on } as Partial<WiEntry>)} />
+            </div>
           </div>
           <h4>{t('递归')}</h4>
           <div class="rbt-wi-grp">
@@ -758,26 +780,31 @@ function MoreSettings({ e, a }: { e: WiEntry; a: RowActs }) {
           <div class="rbt-wi-grp">
             <Row label={t('组名')}><input class="text_pole rbt-input rbt-wi-textin" value={String(e.group ?? '')} placeholder={t('多个组用逗号分开')} onChange={(ev) => set({ group: (ev.currentTarget as HTMLInputElement).value.trim() })} /></Row>
             <Row label={t('权重')}><NumBox label={t('权重')} value={Number(e.groupWeight ?? 100)} min={1} max={10000} onChange={(n) => set({ groupWeight: n })} /></Row>
-            <Row label={t('使用群组评分')}><Select title={t('使用群组评分')} value={triValue(e.useGroupScoring)} options={TRI} onChange={(v) => set({ useGroupScoring: triPatch(v) })} /></Row>
+            <Row label={t('使用群组评分')}><TriSeg label={t('使用群组评分')} value={e.useGroupScoring} onChange={(v) => set({ useGroupScoring: v })} /></Row>
             <CheckLine label={t('组内优先')} detail={t('同组好几条都触发时，按顺序挑（大的优先），不按权重随机抽')} checked={!!e.groupOverride} onChange={(v) => set({ groupOverride: v })} />
           </div>
-          <h4>{t('时间')}</h4>
+          <h4>{t('时间（条消息）')}</h4>
           <div class="rbt-wi-grp">
-            <Row label={t('黏性')}>{unit(<OptNum label={t('黏性')} value={e.sticky || null} empty={t('不用')} onChange={(n) => set({ sticky: n ?? 0 })} />)}</Row>
-            <Row label={t('冷却')}>{unit(<OptNum label={t('冷却')} value={e.cooldown || null} empty={t('不用')} onChange={(n) => set({ cooldown: n ?? 0 })} />)}</Row>
-            <Row label={t('延迟')}>{unit(<OptNum label={t('延迟')} value={e.delay || null} empty={t('不用')} onChange={(n) => set({ delay: n ?? 0 })} />)}</Row>
+            <div class="rbt-wi-grow-row rbt-wi-trio">
+              <label><span>{t('黏性')}</span><OptNum label={t('黏性')} value={e.sticky || null} empty={t('不用')} onChange={(n) => set({ sticky: n ?? 0 })} /></label>
+              <label><span>{t('冷却')}</span><OptNum label={t('冷却')} value={e.cooldown || null} empty={t('不用')} onChange={(n) => set({ cooldown: n ?? 0 })} /></label>
+              <label><span>{t('延迟')}</span><OptNum label={t('延迟')} value={e.delay || null} empty={t('不用')} onChange={(n) => set({ delay: n ?? 0 })} /></label>
+            </div>
           </div>
-          <h4>{t('只在这些生成时触发（都不勾 = 都触发）')}</h4>
+          <h4>{t('过滤')}</h4>
           <div class="rbt-wi-grp">
-            {GEN_TYPES.map(([v, label]) => <CheckLine key={v} label={label} checked={trig.includes(v)} onChange={(on) => set({ triggers: on ? [...trig, v] : trig.filter((x) => x !== v) })} />)}
+            <div class="rbt-wi-grow-row stack">
+              <span class="rbt-wi-gl">{t('只在这些生成时触发')}<small>{t('（都不选 = 都触发）')}</small></span>
+              <Pills label={t('只在这些生成时触发')} options={GEN_TYPES} isOn={(v) => trig.includes(v)} onToggle={(v, on) => set({ triggers: on ? [...trig, v] : trig.filter((x) => x !== v) })} />
+            </div>
+            <div class="rbt-wi-grow-row filter">
+              <span class="rbt-wi-gl">{t('角色过滤')}</span>
+              <span class="rbt-wi-ctl rbt-wi-filtersum">{filter || t('不过滤，所有角色都生效')}</span>
+              <button type="button" class="rbt-linkbtn rbt-wi-filterlink" onClick={() => { openWorldInST(a.book); setWiMode('st', titleOf(e)); }}>{t('在原版界面里改')} <i class="fa-solid fa-arrow-right" aria-hidden="true" /></button>
+            </div>
           </div>
           <h4>{t('其他')}</h4>
           <div class="rbt-wi-grp">
-            <div class="rbt-wi-grow-row">
-              <span class="rbt-wi-gl">{t('角色过滤')}</span>
-              <span class="rbt-wi-ctl rbt-wi-filtersum">{filter || t('不过滤，所有角色都生效')}</span>
-              <button type="button" class="rbt-linkbtn rbt-wi-filterlink" onClick={() => { openWorldInST(a.book); setWiMode('st', titleOf(e)); }}>{t('在酒馆原版里改')} <i class="fa-solid fa-arrow-right" aria-hidden="true" /></button>
-            </div>
             <CheckLine label={t('不受预算限制')} detail={t('超出世界书预算时也照样放进去')} checked={!!e.ignoreBudget} onChange={(v) => set({ ignoreBudget: v })} />
             <Row label={t('自动化 ID')}><input class="text_pole rbt-input rbt-wi-textin" value={String(e.automationId ?? '')} onChange={(ev) => set({ automationId: (ev.currentTarget as HTMLInputElement).value.trim() })} /></Row>
           </div>
