@@ -10,11 +10,11 @@ import { t } from '../i18n/i18n';
 import { askText, confirmText, loaded, toast } from '../st/st';
 import { Empty, ManageBar, ManageBtn, ManageSeg, pickState, Toggle, useBatch, useTokenCount, CheckRow } from '../ui/common';
 import { MoreMenu } from '../ui/Menu';
-import { MenuAct, Popup, Select } from '../ui/pages/setupParts';
+import { FoldSection, MenuAct, Popup, Select } from '../ui/pages/setupParts';
 import { IconPicker } from '../shell/Home';
 import { currentBookScopes } from '../tools/flow/capture';
 import {
-  applyAll, chance, counts, FILTERS, filterLabel, keysText, ops, POS, positionChoices, positionLabel, samePos, SORTS, sortLabel, splitKeys,
+  applyAll, chance, counts, FILTERS, filterLabel, ops, POS, positionChoices, positionLabel, samePos, SORTS, sortLabel, splitKeys,
   titleOf, triggerOf, visibleEntries, type Filter, type PosChoice, type Sort, type Trigger, type WiData, type WiEntry,
 } from './model';
 import {
@@ -188,8 +188,10 @@ export function WiEditor() {
       {total > 0 && (
         <div class="rbt-wi-colhead">
           <span class="rbt-wi-count">{searching ? t('找到 {n} 条（共 {total}）', { n: list.length, total }) : t('{total} 条 · 已开 {on}', { total, on })}</span>
+          <span class="rbt-wi-colname">{t('触发方式')}</span>
           <span class="rbt-wi-colname">{t('插入位置')}</span>
           <span class="rbt-wi-colname end">{t('顺序')}</span>
+          <span class="rbt-wi-colname end">{t('开关')}</span>
         </div>
       )}
 
@@ -278,8 +280,6 @@ const STRATEGIES = [
 /** 全局：对所有聊天都起作用。默认收起，收起时一行写出要点。 */
 function Global() {
   void wiTick.value;
-  const [open, setOpen] = useState(() => { try { return localStorage.getItem('rbt-wi-global') === '1'; } catch { return false; } });
-  const toggle = () => { setOpen(!open); remember('rbt-wi-global', open ? '0' : '1'); };
   const on = enabledBooks();
   const depth = readNum('world_info_depth');
   const budget = readNum('world_info_budget');
@@ -290,41 +290,44 @@ function Global() {
     ...(readCheck('world_info_recursive') ? [t('递归扫描')] : []),
   ].join(' · ');
   return (
-    <section class={'rbt-wi-global' + (open ? ' open' : '')}>
-      <button type="button" class="rbt-wi-global-top" aria-expanded={open} onClick={toggle}>
-        <b>{t('全局')}<span class="rbt-wi-gscope">{t('（{scope}）', { scope: t('所有聊天') })}</span></b>
-        {!open && <span class="rbt-wi-global-sum">{sum}</span>}
-        <span class="rbt-wi-grow" />
-        <i class={`fa-solid ${open ? 'fa-chevron-up' : 'fa-chevron-down'}`} aria-hidden="true" />
-      </button>
-      {open && (
+    <FoldSection title={t('全局（所有聊天）')} summary={sum}>
         <div class="rbt-wi-global-body">
-          <h4>{t('已启用的世界书')}</h4>
-          <EnabledBooks on={on} />
-          <h4>{t('扫描')}</h4>
-          <NumRow id="world_info_depth" label={t('扫描深度')} unit={t('条消息')} />
-          <CheckRow label={t('包括名称')} checked={readCheck('world_info_include_names')} onChange={(v) => writeCheck('world_info_include_names', v)} />
-          <CheckRow label={t('区分大小写')} checked={readCheck('world_info_case_sensitive')} onChange={(v) => writeCheck('world_info_case_sensitive', v)} />
-          <CheckRow label={t('匹配整个单词')} checked={readCheck('world_info_match_whole_words')} onChange={(v) => writeCheck('world_info_match_whole_words', v)} />
-          <h4>{t('预算')}</h4>
-          <NumRow id="world_info_budget" label={t('上下文百分比')} unit="%" />
-          <NumRow id="world_info_budget_cap" label={t('Token 预算上限')} zeroIsNone />
-          <CheckRow label={t('超出预算时提醒')} checked={readCheck('world_info_overflow_alert')} onChange={(v) => writeCheck('world_info_overflow_alert', v)} />
-          <h4>{t('递归')}</h4>
-          <CheckRow label={t('递归扫描')} checked={readCheck('world_info_recursive')} onChange={(v) => writeCheck('world_info_recursive', v)} />
-          <NumRow id="world_info_max_recursion_steps" label={t('最大递归深度')} zeroIsNone />
-          <h4>{t('最小激活')}</h4>
-          <NumRow id="world_info_min_activations" label={t('最小激活数')} unit={t('条')} />
-          <NumRow id="world_info_min_activations_depth_max" label={t('最大深度')} zeroIsNone />
-          <h4>{t('排序')}</h4>
-          <div class="rbt-wi-field">
-            <span class="rbt-wi-label">{t('插入策略')}</span>
-            <Select title={t('插入策略')} value={readSelect('world_info_character_strategy') || '1'} options={STRATEGIES} onChange={(v) => writeSelect('world_info_character_strategy', v)} />
+          <div class="rbt-wi-gbooks">
+            <h4>{t('已启用的世界书')}</h4>
+            <EnabledBooks on={on} />
           </div>
-          <CheckRow label={t('使用群组评分')} checked={readCheck('world_info_use_group_scoring')} onChange={(v) => writeCheck('world_info_use_group_scoring', v)} />
+          <div class="rbt-wi-ggrid">
+            <div class="rbt-wi-gcol">
+              <h4>{t('扫描')}</h4>
+              <NumRow id="world_info_depth" label={t('扫描深度')} unit={t('条消息')} />
+              <NumRow id="world_info_min_activations" label={t('至少激活')} unit={t('条')} />
+              <NumRow id="world_info_min_activations_depth_max" label={t('不够时最多扫')} unit={t('条消息')} zeroIsNone />
+            </div>
+            <div class="rbt-wi-gcol">
+              <h4>{t('匹配关键字')}</h4>
+              <CheckRow label={t('包括名称')} checked={readCheck('world_info_include_names')} onChange={(v) => writeCheck('world_info_include_names', v)} />
+              <CheckRow label={t('区分大小写')} checked={readCheck('world_info_case_sensitive')} onChange={(v) => writeCheck('world_info_case_sensitive', v)} />
+              <CheckRow label={t('匹配整个单词')} checked={readCheck('world_info_match_whole_words')} onChange={(v) => writeCheck('world_info_match_whole_words', v)} />
+              <CheckRow label={t('使用群组评分')} checked={readCheck('world_info_use_group_scoring')} onChange={(v) => writeCheck('world_info_use_group_scoring', v)} />
+            </div>
+            <div class="rbt-wi-gcol">
+              <h4>{t('预算')}</h4>
+              <NumRow id="world_info_budget" label={t('上下文百分比')} unit="%" />
+              <NumRow id="world_info_budget_cap" label={t('Token 上限')} unit="Token" zeroIsNone />
+              <div class="rbt-wi-field">
+                <span class="rbt-wi-label">{t('插入策略')}</span>
+                <Select title={t('插入策略')} value={readSelect('world_info_character_strategy') || '1'} options={STRATEGIES} onChange={(v) => writeSelect('world_info_character_strategy', v)} />
+              </div>
+              <CheckRow label={t('超出预算时提醒')} checked={readCheck('world_info_overflow_alert')} onChange={(v) => writeCheck('world_info_overflow_alert', v)} />
+            </div>
+            <div class="rbt-wi-gcol">
+              <h4>{t('递归')}</h4>
+              <CheckRow label={t('递归扫描')} checked={readCheck('world_info_recursive')} onChange={(v) => writeCheck('world_info_recursive', v)} />
+              <NumRow id="world_info_max_recursion_steps" label={t('最多递归')} unit={t('层')} zeroIsNone />
+            </div>
+          </div>
         </div>
-      )}
-    </section>
+    </FoldSection>
   );
 }
 
@@ -383,11 +386,22 @@ function Dot({ e }: { e: WiEntry }) {
   return <span class={`rbt-wi-dot ${triggerOf(e)}`} aria-hidden="true" />;
 }
 
-function subText(e: WiEntry): string {
+function trigLabel(e: WiEntry): string {
   const tr = triggerOf(e);
-  if (tr === 'constant') return t('常驻');
-  const keys = keysText(e) || t('没有关键字');
-  return tr === 'vector' ? t('向量 · {keys}', { keys }) : keys;
+  return tr === 'constant' ? t('常驻') : tr === 'vector' ? t('向量') : t('关键字');
+}
+
+/** 条目一行里标题后面的部分：电脑上分成三列（触发方式、插入位置、顺序），手机上收成标题下面一行灰字 */
+function RowMeta({ e }: { e: WiEntry }) {
+  return <>
+    <span class="rbt-wi-trig"><Dot e={e} />{trigLabel(e)}</span>
+    <span class="rbt-wi-pos">{positionLabel(e)}</span>
+    <span class="rbt-wi-order">{e.order}</span>
+  </>;
+}
+
+function PhoneMeta({ e }: { e: WiEntry }) {
+  return <span class="rbt-wi-sub"><Dot e={e} />{trigLabel(e)} · {positionLabel(e)} · {t('顺序 {n}', { n: e.order })}</span>;
 }
 
 interface RowActs { book: string; edit: (e: WiEntry, patch: Partial<WiEntry>, now?: boolean) => void; onDuplicate: () => void; onMove: (to: string, keep: boolean) => void; onDelete: () => void }
@@ -404,13 +418,12 @@ function EntryRow({ e, onOpen, ...a }: RowActs & { e: WiEntry; onOpen: () => voi
   const p = chance(e);
   return (
     <div class={'rbt-wi-row' + (e.disable ? ' off' : '')} role="listitem">
-      <Toggle checked={!e.disable} title={e.disable ? t('已关闭') : t('已开启')} onChange={(v) => a.edit(e, { disable: !v }, true)} />
       <button type="button" class="rbt-wi-main" aria-expanded={false} onClick={onOpen}>
-        <span class="rbt-wi-title"><Dot e={e} /><span class="rbt-wi-name">{titleOf(e)}</span>{p < 100 && <span class="rbt-wi-prob">{p}%</span>}</span>
-        <span class="rbt-wi-sub">{subText(e)}<span class="rbt-wi-m"> · {positionLabel(e)} · {t('顺序 {n}', { n: e.order })}</span></span>
+        <span class="rbt-wi-title"><span class="rbt-wi-name">{titleOf(e)}</span>{p < 100 && <span class="rbt-wi-prob">{p}%</span>}</span>
+        <PhoneMeta e={e} />
       </button>
-      <span class="rbt-wi-pos">{positionLabel(e)}</span>
-      <span class="rbt-wi-order">{e.order}</span>
+      <RowMeta e={e} />
+      <Toggle checked={!e.disable} title={e.disable ? t('已关闭') : t('已开启')} onChange={(v) => a.edit(e, { disable: !v }, true)} />
     </div>
   );
 }
@@ -437,11 +450,11 @@ function PickRowItem({ e, picked, onPick }: { e: WiEntry; picked: boolean; onPic
     <button type="button" role="listitem" aria-pressed={picked} class={'rbt-wi-row pick' + (e.disable ? ' off' : '') + (picked ? ' picked' : '')} onClick={onPick}>
       <span class={`rbt-mbar-check ${picked ? 'all' : 'none'}`} aria-hidden="true">{picked && <i class="fa-solid fa-check" />}</span>
       <span class="rbt-wi-main">
-        <span class="rbt-wi-title"><Dot e={e} /><span class="rbt-wi-name">{titleOf(e)}</span>{p < 100 && <span class="rbt-wi-prob">{p}%</span>}</span>
-        <span class="rbt-wi-sub">{subText(e)}<span class="rbt-wi-m"> · {positionLabel(e)} · {t('顺序 {n}', { n: e.order })}</span></span>
+        <span class="rbt-wi-title"><span class="rbt-wi-name">{titleOf(e)}</span>{p < 100 && <span class="rbt-wi-prob">{p}%</span>}</span>
+        <PhoneMeta e={e} />
       </span>
-      <span class="rbt-wi-pos">{positionLabel(e)}</span>
-      <span class="rbt-wi-order">{e.order}</span>
+      <RowMeta e={e} />
+      <span class="rbt-wi-togspace" />
     </button>
   );
 }
@@ -468,10 +481,9 @@ function EntryCard({ e, onClose, ...a }: RowActs & { e: WiEntry; onClose: () => 
   return (
     <div class={'rbt-wi-card' + (e.disable ? ' off' : '')} role="listitem">
       <div class="rbt-wi-cardhead">
-        <Toggle checked={!e.disable} title={e.disable ? t('已关闭') : t('已开启')} onChange={(v) => a.edit(e, { disable: !v }, true)} />
-        <Dot e={e} />
         <input class="text_pole rbt-input rbt-wi-titlein" value={String(e.comment ?? '')} placeholder={titleOf(e)} aria-label={t('标题')}
           onInput={(ev) => a.edit(e, { comment: (ev.currentTarget as HTMLInputElement).value })} />
+        <Toggle checked={!e.disable} title={e.disable ? t('已关闭') : t('已开启')} onChange={(v) => a.edit(e, { disable: !v }, true)} />
         <MoveTo book={a.book} open={moving} onClose={() => setMoving(false)} onPick={a.onMove}>{rowMenu(e, a, () => setMoving(true))}</MoveTo>
         <button type="button" class="rbt-iconbtn" title={t('收起')} aria-label={t('收起')} onClick={onClose}><i class="fa-solid fa-chevron-up" /></button>
       </div>
