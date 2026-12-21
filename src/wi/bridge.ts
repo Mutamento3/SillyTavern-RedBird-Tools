@@ -58,13 +58,29 @@ function clickSt(id: string): void {
   else el.click();
 }
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * 酒馆的「重命名」「复制」按钮只认它编辑器里正在显示的那本书。
+ * 先让编辑器换到这本（全局工具箱里打开的书不一定是编辑器里那本），等它换好再点。
+ */
+async function withStBook(name: string, id: string): Promise<void> {
+  if (editorBook() !== name) {
+    openBook(name);
+    for (let i = 0; i < 30 && editorBook() !== name; i++) await sleep(100);
+    if (editorBook() !== name) return;
+    // 酒馆换书后要重新画编辑器、重新绑按钮
+    await sleep(500);
+  }
+  clickSt(id);
+}
+
+/** 新建、导入：和哪本书无关，直接点酒馆的按钮。重命名、复制：先确认编辑器里是这本书。 */
 export const bookActions = {
   create: () => clickSt('world_create_button'),
   import: () => clickSt('world_import_button'),
-  export: () => clickSt('world_popup_export'),
-  rename: () => clickSt('world_popup_name_button'),
-  duplicate: () => clickSt('world_duplicate'),
-  delete: () => clickSt('world_popup_delete'),
+  rename: (name: string) => withStBook(name, 'world_popup_name_button'),
+  duplicate: (name: string) => withStBook(name, 'world_duplicate'),
 };
 
 export function newEntry(name: string, data: WiData): number | null {

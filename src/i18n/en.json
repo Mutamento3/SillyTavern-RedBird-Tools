@@ -786,7 +786,6 @@
   "全局模型": "Global model",
   "全局人设": "Global persona",
   "全局世界书": "Global lorebooks",
-  "全局世界书：所有角色的聊天均会加载它。": "Global lorebook: loads in every character's chats.",
   "全局世界书「{books}」也发给了 AI，约 {n} tokens。不是这张卡用的话，请把它关掉。": "Global lorebook “{books}” was also sent to the AI, about {n} tokens. If this character doesn't use it, turn it off.",
   "全局世界书「{name}」开着": "Global lorebook “{name}” is on",
   "全局也是它": "Same as global",

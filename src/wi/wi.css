@@ -264,3 +264,4 @@ input.rbt-ruler-input { position: absolute; right: 4px; top: 4px; bottom: 4px; w
   .rbt-wi-grow-row.chk > .rbt-check-row { min-height: 40px; }
   button.rbt-wi-globalbtn { height: 34px; }
 }
+.rbt-page.rbt-card-page.rbt-wi-embed { max-width: none; }

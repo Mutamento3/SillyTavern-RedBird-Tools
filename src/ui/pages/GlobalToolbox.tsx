@@ -41,6 +41,7 @@ import { openDrawer } from '../../shell/drawers';
 import { shortSaveName } from '../../shell/recent';
 import { openBookInEditor } from '../../shell/worldNote';
 import { Empty, NavRow, CheckRow, ManageBar, ManageBtn, Tag, Tip, Toggle, pickState, useTokenCount } from '../common';
+import { WiEditor } from '../../wi/Editor';
 import { attachBook, detachBook, globalValue, heldByCard, keptForCard, modelHolder, presetModel, setCardItem, setGlobal, setGlobalModel, setPresetModel, trueGlobalWorlds } from '../../tools/env/setup';
 import { currentModel, modelLabel, modelsApply, presetBindsConnection, presetConnection, sameModel, SOURCE_LABEL, stModelList, type ModelChoice } from '../../tools/model';
 import { currentDetail, detailStack, GLOBAL_TAB_ICONS, GLOBAL_TAB_LABELS, GLOBAL_TABS, globalTab, goBack, openDetail, setGlobalTab, VIEW_LABELS, type GlobalTab } from '../views';
@@ -895,29 +896,11 @@ export function worldCards(name: string): { avatar: string; name: string }[] {
   return overview().byWorld.get(name) ?? [];
 }
 
+/** 一本世界书：和酒馆世界书面板是同一个编辑器（书名、⋯、条目列表），只是没有「切换」——工具箱有自己的返回 */
 function WorldDetail({ name }: { name: string }) {
-  void archiveVersion.value;
-  const ov = overview();
-  const cards = ov.byWorld.get(name) ?? [];
-  // 真正的全局：正在聊的卡单独停用的也算开着，改了离开这张卡后生效
-  const on = trueGlobalWorlds().includes(name);
-  const [busy, setBusy] = useState(false);
-  const toggle = async (v: boolean) => {
-    setBusy(true);
-    try { await setGlobal(`w:${name}`, v); } finally { setBusy(false); refreshEnv(); }
-  };
   return (
-    <div class="rbt-page rbt-card-page">
-      <DetailHead title={name} tags={on ? <Tag>{t('全局')}</Tag> : undefined}
-        actions={<>
-          {on
-            ? <button type="button" class="rbt-btn rbt-btn-small" disabled={busy} onClick={() => void toggle(false)}>{t('取消全局')}</button>
-            : <button type="button" class="rbt-btn rbt-btn-primary rbt-btn-small" disabled={busy} onClick={() => void toggle(true)}>{t('设为全局世界书')}</button>}
-          <button type="button" class="rbt-btn rbt-btn-small" onClick={() => openWorldInST(name)}>{t('编辑世界书')} <i class="fa-solid fa-arrow-up-right-from-square" /></button>
-        </>}
-        note={on ? t('全局世界书：所有角色的聊天均会加载它。') : undefined} />
-      <WorldAbout name={name} />
-      <DeleteOne kind="world" name={name} note={cards.length ? t('关联角色卡：{names}。删除后，这些角色的聊天将无法加载它。', { names: cardsOf(cards) }) : undefined} />
+    <div class="rbt-page rbt-card-page rbt-wi-embed">
+      <WiEditor fixed={name} embedded onGone={goBack} />
     </div>
   );
 }

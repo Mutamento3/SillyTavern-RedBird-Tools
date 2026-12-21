@@ -16,6 +16,11 @@ import { Ruler } from '../ui/Ruler';
 import { Sheet } from '../ui/Sheet';
 import { WorldAbout, worldCards } from '../ui/pages/GlobalToolbox';
 import { thumbnailUrl } from '../tools/cards/cards';
+import { setGlobal, trueGlobalWorlds } from '../tools/env/setup';
+import { refreshEnv } from '../tools/env/env';
+import { trash } from '../tools/trash';
+import { saveFiles } from '../st/saveFile';
+import { openWorldInST } from '../ui/pages/parts';
 import { IconPicker } from '../shell/Home';
 import { currentBookScopes } from '../tools/flow/capture';
 import {
@@ -23,8 +28,8 @@ import {
   titleOf, triggerOf, visibleEntries, type Filter, type PosChoice, type Sort, type Trigger, type WiData, type WiEntry,
 } from './model';
 import {
-  bookActions, bookNames, deleteEntry, duplicateEntry, editorBook, enabledBooks, loadBook, newEntry, numRange, openBook,
-  readCheck, readNum, readSelect, saveBook, setEnabledBooks, wiTick, writeCheck, writeNum, writeSelect,
+  bookActions, bookNames, deleteEntry, duplicateEntry, editorBook, loadBook, newEntry, numRange, openBook,
+  readCheck, readNum, readSelect, saveBook, wiTick, writeCheck, writeNum, writeSelect,
 } from './bridge';
 import { setWiMode } from './mount';
 
@@ -47,9 +52,13 @@ function scopeOf(name: string): string {
   return '';
 }
 
-export function WiEditor() {
+/**
+ * fixed：只编辑这一本（全局工具箱的世界书页）；不传就是酒馆世界书面板里，跟着编辑器选的书走。
+ * embedded：放在全局工具箱里——没有「切换」（工具箱有自己的返回），删掉书后 onGone 回到上一页。
+ */
+export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded?: boolean; onGone?: () => void } = {}) {
   void wiTick.value;
-  const book = editorBook();
+  const book = fixed ?? editorBook();
   const [data, setData] = useState<WiData | null>(null);
   const [rev, setRev] = useState(0);
   const touch = () => setRev((r) => r + 1);
@@ -74,7 +83,8 @@ export function WiEditor() {
   const list = useMemo(() => visibleEntries(data, { q, filter, sort }), [data, rev, q, filter, sort]);
   const { total, on } = useMemo(() => counts(data), [data, rev]);
   const scroller = useRef<HTMLElement | null>(null);
-  useEffect(() => { scroller.current = document.getElementById('WorldInfo'); }, []);
+  // 分批画：面板里看酒馆面板的滚动；全局工具箱里看屏幕（null）
+  useEffect(() => { scroller.current = embedded ? null : document.getElementById('WorldInfo'); }, []);
   const [n, setN, end] = useBatch(scroller, list.length, STEP);
   useEffect(() => setN(STEP), [q, filter, sort, book]);
 
@@ -188,7 +198,7 @@ export function WiEditor() {
   return (
     <div class="rbt-wi" data-lint-spacing="ok">
       {/* 管理时只管条目：书不能换，书的操作也收起来 */}
-      <EditorHead book={book} total={total} locked={managing} onFill={fill} onApplyOrder={() => { void applyOrder(); }} />
+      <EditorHead book={book} total={total} locked={managing} embedded={embedded} onGone={onGone} onFill={fill} onApplyOrder={() => { void applyOrder(); }} />
       <div class={'rbt-wi-tools' + (managing ? ' managing' : '')}>
         <label class="rbt-search rbt-wi-search">
           <i class="fa-solid fa-magnifying-glass" />
@@ -259,7 +269,7 @@ function ownerOf(book: string): { cards: { avatar: string; name: string }[]; tex
   const s = currentBookScopes();
   if (cards.length === 1) return { cards, text: t('{name}的世界书', { name: cards[0].name }) };
   if (cards.length > 1) return { cards, text: t('{n} 张角色卡共用', { n: cards.length }) };
-  if (enabledBooks().includes(book)) return { cards, text: t('所有聊天都用'), icon: 'fa-globe' };
+  if (trueGlobalWorlds().includes(book)) return { cards, text: t('所有聊天都用'), icon: 'fa-globe' };
   if (s.chat.has(book)) return { cards, text: t('这个聊天加的'), icon: 'fa-comment' };
   if (s.persona.has(book)) return { cards, text: t('用户人设的世界书'), icon: 'fa-user' };
   return { cards, text: t('没有关联角色卡') };
@@ -295,12 +305,35 @@ function bookOptions(book: string, pick: (name: string) => void): Opt[] {
   return [...names.filter((n) => used.has(n)).map((n) => opt(n, usedGroup)), ...names.filter((n) => !used.has(n)).map((n) => opt(n, allGroup))];
 }
 
+/** 设为 / 取消全局：和全局工具箱用同一套（正在聊的卡单独停用的也算开着） */
+async function toggleGlobal(name: string, on: boolean): Promise<void> {
+  await setGlobal(`w:${name}`, on);
+  refreshEnv();
+  wiTick.value++;
+}
+
+/** 导出：存一个和酒馆导出一样的 .json（手机上走系统的分享菜单） */
+async function exportBook(name: string): Promise<void> {
+  const d = await loadBook(name);
+  if (!d) { toast('error', t('没能打开世界书「{book}」。请再试一次。', { book: name })); return; }
+  await saveFiles([new File([JSON.stringify(d, null, 4)], `${name}.json`, { type: 'application/json' })]);
+}
+
+/** 删除：和全局工具箱一样，先问、删前自动备份、15 秒内可撤销。删掉了返回 true。 */
+async function deleteBook(name: string): Promise<boolean> {
+  const cards = worldCards(name);
+  const note = cards.length ? t('关联角色卡：{names}。删除后，这些角色的聊天将无法加载它。', { names: cards.map((c) => c.name).join('、') }) : '';
+  const ok = await confirmText(t('删除{label}「{name}」？', { label: t('世界书'), name }), `${note ? `${note}\n\n` : ''}${t('删除前自动备份。删除后 15 秒内可撤销。')}`, t('删除'));
+  if (!ok) return false;
+  return (await trash('world', [name])) > 0;
+}
+
 /** 这本书：书名（大标题，一行，太长省略）、「切换 ⌄」、⋯；下面一行是谁的书、几条。管理时不能换书，⋯ 也收起来。 */
-function EditorHead({ book, total, locked, onFill, onApplyOrder }: { book: string; total: number; locked?: boolean; onFill?: () => void; onApplyOrder?: () => void }) {
+function EditorHead({ book, total, locked, embedded, onGone, onFill, onApplyOrder }: { book: string; total: number; locked?: boolean; embedded?: boolean; onGone?: () => void; onFill?: () => void; onApplyOrder?: () => void }) {
   void wiTick.value;
   const [open, setOpen] = useState(false);
   const [about, setAbout] = useState(false);
-  const global = !!book && enabledBooks().includes(book);
+  const global = !!book && trueGlobalWorlds().includes(book);
   const picker = (
     <Popup title={t('切换世界书')} placeholder={t('搜索 {n} 本世界书', { n: bookNames().length })} open={open && !locked} onClose={() => setOpen(false)} cls="rbt-wi-bookpop"
       top={<>
@@ -318,18 +351,16 @@ function EditorHead({ book, total, locked, onFill, onApplyOrder }: { book: strin
     <div class="rbt-wi-headwrap">
       <div class="rbt-wi-head">
         <h2 class="rbt-wi-title-h" title={book}>{book}</h2>
-        {!locked && picker}
+        {!locked && !embedded && picker}
         {!locked && <MoreMenu title={book} items={[
-          global
-            ? { icon: 'fa-globe', text: t('取消全局'), onClick: () => setEnabledBooks(enabledBooks().filter((x) => x !== book)) }
-            : { icon: 'fa-globe', text: t('设为全局世界书'), onClick: () => setEnabledBooks([...enabledBooks(), book]) },
+          { icon: 'fa-globe', text: global ? t('取消全局') : t('设为全局世界书'), onClick: () => { void toggleGlobal(book, !global); } },
           { icon: 'fa-link', text: t('关联的角色卡和备注…'), onClick: () => setAbout(true) },
           { icon: 'fa-wand-magic-sparkles', text: t('用关键字填空白标题'), onClick: () => onFill?.() },
           { icon: 'fa-arrow-down-9-1', text: t('把当前排序写成顺序…'), onClick: () => onApplyOrder?.() },
-          { icon: 'fa-file-export', text: t('导出'), onClick: bookActions.export },
-          { icon: 'fa-pen', text: t('重命名'), onClick: bookActions.rename },
-          { icon: 'fa-clone', text: t('复制'), onClick: bookActions.duplicate },
-          { icon: 'fa-trash-can', text: t('删除世界书'), danger: true, onClick: bookActions.delete },
+          { icon: 'fa-file-export', text: t('导出'), onClick: () => { void exportBook(book); } },
+          { icon: 'fa-pen', text: t('重命名'), onClick: () => { void bookActions.rename(book); } },
+          { icon: 'fa-clone', text: t('复制'), onClick: () => { void bookActions.duplicate(book); } },
+          { icon: 'fa-trash-can', text: t('删除世界书'), danger: true, onClick: () => { void deleteBook(book).then((gone) => { if (gone) onGone?.(); }); } },
         ]} />}
       </div>
       <OwnerLine book={book} total={total} />
@@ -389,7 +420,7 @@ function GlobalSettings() {
   return (
     <div class="rbt-wi-gs">
       <h4>{t('所有聊天都启用的世界书')}</h4>
-      <div class="rbt-wi-grp pad"><EnabledBooks on={enabledBooks()} /></div>
+      <div class="rbt-wi-grp pad"><EnabledBooks on={trueGlobalWorlds()} /></div>
       <div class="rbt-wi-gcols">
         <div>
           <h4>{t('扫描')}</h4>
@@ -436,11 +467,11 @@ function EnabledBooks({ on }: { on: string[] }) {
       {on.map((name) => (
         <span key={name} class="rbt-wi-chip">
           {name}
-          <button type="button" aria-label={t('不再启用「{name}」', { name })} title={t('不再启用')} onClick={() => setEnabledBooks(on.filter((x) => x !== name))}><i class="fa-solid fa-xmark" /></button>
+          <button type="button" aria-label={t('不再启用「{name}」', { name })} title={t('不再启用')} onClick={() => { void toggleGlobal(name, false); }}><i class="fa-solid fa-xmark" /></button>
         </span>
       ))}
       <Popup title={t('启用世界书')} placeholder={t('搜世界书名字')} open={open} onClose={() => setOpen(false)} cls="rbt-wi-bookpop"
-        options={rest.map((name) => ({ key: name, title: name, onPick: () => { setOpen(false); setEnabledBooks([...on, name]); } }))}>
+        options={rest.map((name) => ({ key: name, title: name, onPick: () => { setOpen(false); void toggleGlobal(name, true); } }))}>
         <button type="button" class="rbt-wi-chip add" disabled={!rest.length} onClick={() => setOpen(!open)}><i class="fa-solid fa-plus" /> {t('添加')}</button>
       </Popup>
     </div>
@@ -611,7 +642,7 @@ function EntryCard({ e, onClose, ...a }: RowActs & { e: WiEntry; onClose: () => 
             <span class="rbt-wi-numunit"><NumBox label={t('触发概率')} value={chance(e)} min={0} max={100} onChange={(n) => a.edit(e, { probability: n, useProbability: true }, true)} /><span class="rbt-wi-unit">%</span></span></div>
         </div>
         <div class="rbt-wi-cardfoot">
-          <button type="button" class="rbt-linkbtn" title={t('次要关键字、递归、分组、黏性、角色过滤等，在酒馆原版里改')} onClick={() => setWiMode('st', titleOf(e))}>
+          <button type="button" class="rbt-linkbtn" title={t('次要关键字、递归、分组、黏性、角色过滤等，在酒馆原版里改')} onClick={() => { openWorldInST(a.book); setWiMode('st', titleOf(e)); }}>
             {t('更多设置（在酒馆原版里改）')} <i class="fa-solid fa-arrow-right" aria-hidden="true" />
           </button>
         </div>

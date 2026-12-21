@@ -77,7 +77,7 @@ function Root() {
   return h(Fragment, {},
     slot && createPortal(h(ModeSwitch, { mode: wiMode.value }), slot),
     right && red && createPortal(h(GlobalButton, {}), right),
-    red ? h(WiEditor, {}) : null);
+    red ? h(WiEditor, { embedded: false }) : null);
 }
 
 export function installWorldEditor(): void {
