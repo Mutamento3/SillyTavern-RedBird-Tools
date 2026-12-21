@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   backupFileName,
+  backupTime,
   booksMatch,
   cardBookEntries,
   detectContacts,
@@ -93,5 +94,14 @@ describe('normalizeUrl', () => {
     expect(normalizeUrl('发布帖')).toBe('');
     expect(normalizeUrl('javascript:alert(1)')).toBe('');
     expect(normalizeUrl('')).toBe('');
+  });
+});
+
+describe('backupTime', () => {
+  it('drops the year for this year and keeps it otherwise', () => {
+    const now = new Date(2026, 11, 21);
+    expect(backupTime(new Date(2026, 11, 20, 15, 30).toISOString(), now)).toBe('12/20 15:30');
+    expect(backupTime(new Date(2025, 0, 2, 9, 5).toISOString(), now)).toBe('2025/1/2 09:05');
+    expect(backupTime('not a date', now)).toBe('not a date');
   });
 });

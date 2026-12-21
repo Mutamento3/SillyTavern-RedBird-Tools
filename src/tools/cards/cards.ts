@@ -333,7 +333,7 @@ function toBase64(text: string): string {
 }
 
 /** Save the current world file to data/<user>/user/files before it gets overwritten. */
-async function backupWorld(name: string): Promise<string> {
+export async function backupWorld(name: string): Promise<string> {
   const data = await loaded.worldInfo?.loadWorldInfo?.(name);
   if (!data) throw new Error(t('读不到世界书「{name}」', { name }));
   const file = backupFileName(name, new Date());
@@ -346,6 +346,15 @@ async function backupWorld(name: string): Promise<string> {
   settings().worldBackups.push({ file, world: name, at: new Date().toISOString() });
   saveSettings();
   return file;
+}
+
+/** 把卡里自带的世界书存一个备份文件（全局工具箱 › 备份里能恢复）。world = 列表里写的名字（卡绑的世界书名）。 */
+export async function backupCardBook(avatar: string, world: string, book: Any): Promise<void> {
+  const file = backupFileName(`${world}（卡里原来的）`, new Date());
+  const res = await fetch('/api/files/upload', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ name: file, data: toBase64(JSON.stringify({ character_book: book, rbtBackupOf: avatar }, null, 2)) }) });
+  if (!res.ok) throw new Error(t('备份失败：{status}', { status: res.status }));
+  settings().worldBackups.push({ file, world, at: new Date().toISOString() });
+  saveSettings();
 }
 
 /** 世界书条目 → 卡里的 character_book 条目（和酒馆保存角色卡时 convertWorldInfoToCharacterBook 写的一样）。 */
@@ -381,13 +390,7 @@ export async function updateCardBook(avatar: string): Promise<boolean> {
   if (!f || !data?.entries) { toast('error', name ? t('卡里的世界书没有更新，因为读不到世界书「{name}」。', { name }) : t('卡里的世界书没有更新，因为这张卡没有绑世界书。')); return false; }
   try {
     const old = f.char.data?.character_book;
-    if (old) {
-      const file = backupFileName(`${name}（卡里原来的）`, new Date());
-      const res = await fetch('/api/files/upload', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ name: file, data: toBase64(JSON.stringify({ character_book: old, rbtBackupOf: avatar }, null, 2)) }) });
-      if (!res.ok) throw new Error(t('备份失败：{status}', { status: res.status }));
-      settings().worldBackups.push({ file, world: name, at: new Date().toISOString() });
-      saveSettings();
-    }
+    if (old) await backupCardBook(avatar, name, old);
     const book = worldToCharacterBook(name, data.entries);
     const res = await fetch('/api/characters/merge-attributes', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ avatar, data: { character_book: book } }) });
     if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);

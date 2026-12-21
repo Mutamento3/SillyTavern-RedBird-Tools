@@ -20,6 +20,7 @@ import {
   currentPresetName,
   dropRecord,
   exportArchive,
+  findChar,
   importAllMissingWorlds,
   importArchive,
   presetNames,
@@ -31,6 +32,8 @@ import {
   worldNames,
   type CardInfo,
 } from '../../tools/cards/cards';
+import { backupCardName, backupInfo, backupInfoTick, loadBackupInfos, restoreBackup, worldBackups, type WorldBackup } from '../../tools/cards/worldBackups';
+import { backupTime } from '../../core/cards';
 import { envReport, refreshEnv, type EnvItem } from '../../tools/env/env';
 import { currentBookScopes } from '../../tools/flow/capture';
 import { compareVersions, renameSeries, setSeries, sourceFor, sourcesTick, suggestSeries, updateSource, type SourceKind } from '../../tools/sources';
@@ -966,7 +969,9 @@ function BackupPage() {
   const s = settings();
   const fileRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<'merge' | 'overwrite'>('merge');
-  const backups = s.worldBackups.slice(-8).reverse();
+  void backupInfoTick.value;
+  const backups = worldBackups();
+  useEffect(() => { void loadBackupInfos(backups); }, [backups.length]);
   const pickFile = (m: 'merge' | 'overwrite') => { setMode(m); fileRef.current?.click(); };
   const onFile = async (e: Event) => {
     const input = e.currentTarget as HTMLInputElement;
@@ -1003,11 +1008,38 @@ function BackupPage() {
         </div>
         <div class="rbt-page-group">
           <Section title={t('世界书备份')} hint={t('替换世界书或更新角色卡前，都会自动备份原版本')}>
-            {backups.map((b) => <div key={b.file} class="rbt-link-row" title={t('酒馆的 user/files 文件夹里：{file}', { file: b.file })}><span>{t('「{name}」', { name: b.world })}</span><small class="rbt-muted rbt-push">{new Date(b.at).toLocaleString()}</small></div>)}
+            {backups.map((b) => <BackupRow key={b.file} b={b} />)}
             {!backups.length && <small class="rbt-muted">{t('还没有备份。')}</small>}
           </Section>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** 一条世界书备份：名字、灰字（什么时候、做什么之前、几条或为什么不能恢复）、「恢复」。 */
+function BackupRow({ b }: { b: WorldBackup }) {
+  // 行自己读一下：@preact/signals 下，属性没变的子组件不跟着父组件重画
+  void backupInfoTick.value;
+  void archiveVersion.value;
+  const info = backupInfo(b.file);
+  const [busy, setBusy] = useState(false);
+  const name = info?.card ? t('「{card}」卡里的世界书', { card: backupCardName(b, info) }) : t('「{name}」', { name: b.world });
+  const parts = [info?.card ? t('更新角色卡前') : t('替换世界书前'), backupTime(b.at)];
+  let can = !!info && !info.missing;
+  if (info?.missing) parts.push(t('备份文件已不在'));
+  else if (info) {
+    parts.push(t('{n} 条', { n: info.count }));
+    if (info.card && !findChar(info.avatar)) { parts.push(t('角色卡已删除')); can = false; }
+    else if (!info.card && !worldNames().includes(b.world)) parts.push(t('世界书已删除'));
+  }
+  return (
+    <div class="rbt-link-row rbt-backup-row" title={t('酒馆的 user/files 文件夹里：{file}', { file: b.file })}>
+      <span class="rbt-backup-main">
+        <span>{name}</span>
+        <small class="rbt-muted">{parts.join(' · ')}</small>
+      </span>
+      {can && <button type="button" class="rbt-btn rbt-btn-small rbt-push" disabled={busy} onClick={async () => { setBusy(true); try { await restoreBackup(b); } finally { setBusy(false); } }}>{t('恢复')}</button>}
     </div>
   );
 }

@@ -1997,3 +1997,7 @@ html.rbt-look body.rbt-usage #chat .mes .tokenCounterDisplay { display: none !im
 .rbt-sent-order { margin-top: calc(-1 * var(--rbd-s-2)); }
 /* 输入明细：两条条的图例放在一起，一组一行 */
 .rbt-legend-block { display: flex; flex-direction: column; gap: 4px; }
+/* 全局工具箱 › 备份：每条备份两行字，「恢复」固定在右边 */
+.rbt-backup-row { flex-wrap: nowrap; }
+.rbt-backup-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rbt-backup-row > .rbt-btn { flex: none; }

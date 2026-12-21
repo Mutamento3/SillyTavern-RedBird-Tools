@@ -192,6 +192,15 @@ export function backupFileName(world: string, at: Date): string {
   return `rbt-world-backup-${stamp}-${ascii ? `${ascii}-` : ''}${h.toString(36)}.json`;
 }
 
+/** 备份列表里的时间：「12/20 15:30」，不是今年的写年份「2025/12/20 15:30」。读不懂原样返回。 */
+export function backupTime(at: string, now = new Date()): string {
+  const d = new Date(at);
+  if (Number.isNaN(d.getTime())) return at;
+  const p = (n: number) => String(n).padStart(2, '0');
+  const md = `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  return d.getFullYear() === now.getFullYear() ? md : `${d.getFullYear()}/${md}`;
+}
+
 // ------------------------------------------------------------- relink ---
 
 export interface OrphanRecord { avatar: string; cardName: string; candidates: string[] }
