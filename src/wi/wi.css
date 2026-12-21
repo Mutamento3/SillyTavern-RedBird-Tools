@@ -196,7 +196,8 @@ span.rbt-wi-chev { width: 28px; }
 button.rbt-wi-collapse { font-size: 12px; }
 
 /* 标题栏：左边「⇄ 酒馆原版界面」，右边「⚙ 全局设置」挨着 ✕ */
-.rbt-wi-headright { display: flex; align-items: center; margin-left: auto; flex: none; }
+/* 「世界书」后面的切换按钮已经用 margin-right:auto 把右边的东西推到最右，这里不再 auto（两个 auto 会把它挤到中间） */
+.rbt-wi-headright { display: flex; align-items: center; margin-left: 0; flex: none; }
 button.rbt-wi-globalbtn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 8px; background: var(--g3); color: var(--t1); font-size: 13px; cursor: pointer; white-space: nowrap; }
 button.rbt-wi-globalbtn > i { color: var(--t2); font-size: 12px; }
 button.rbt-wi-globalbtn:hover { background: var(--g2h); }
@@ -265,3 +266,31 @@ input.rbt-ruler-input { position: absolute; right: 4px; top: 4px; bottom: 4px; w
   button.rbt-wi-globalbtn { height: 34px; }
 }
 .rbt-page.rbt-card-page.rbt-wi-embed { max-width: none; }
+.rbt-wi-tok { color: var(--t3); font-variant-numeric: tabular-nums; }
+/* 红鸟版时不显示标题栏里「这个聊天用到：…」：「切换」列表里已经按「这个聊天用到」分好组，书名下面也写了是哪张卡的 */
+body.rbt-shell #WorldInfo.rbt-wi-own > .rbt-sheet-head .rbt-sheet-note, body.rbt-shell #WorldInfo.rbt-wi-own > .rbt-world-loaded { display: none !important; }
+
+/* ===== 条目卡片里的「更多设置」：原地展开，按用途分组 ===== */
+button.rbt-wi-moretoggle { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; margin-top: 10px; padding: 0 2px; border-top: 1px solid var(--hair); cursor: pointer; color: var(--t1); font-size: 13px; font-weight: 600; }
+button.rbt-wi-moretoggle > .rbt-wi-moresum { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t3); font-weight: 400; font-size: 12px; }
+button.rbt-wi-moretoggle > i { color: var(--t2); font-size: 11px; }
+button.rbt-wi-moretoggle:hover { color: var(--accent-ink, var(--t1)); }
+button.rbt-wi-moretoggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+button.rbt-wi-moretoggle[aria-expanded='true'] > .rbt-wi-moresum { visibility: hidden; }
+.rbt-wi-more { display: flex; flex-direction: column; gap: 6px; padding-bottom: 4px; }
+.rbt-wi-more h5 { margin: 10px 0 0; font-size: 12px; font-weight: 600; color: var(--t2); }
+.rbt-wi-more h5:first-child { margin-top: 2px; }
+.rbt-wi-more .rbt-wi-fields { margin-top: 0; }
+.rbt-wi-f.wide { flex: 1 1 100%; }
+.rbt-wi-f.wide > input.text_pole { width: 100% !important; margin: 0 !important; }
+.rbt-wi-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0 16px; }
+.rbt-wi-checks .rbt-check-row { margin: 0; padding: 5px 0; font-size: 13px; }
+.rbt-wi-filterrow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.rbt-wi-filterrow > .rbt-wi-label { flex: none; }
+.rbt-wi-filtersum { flex: 1 1 auto; min-width: 0; color: var(--t2); font-size: 12.5px; }
+@media (max-width: 1000px) {
+  .rbt-wi-checks { grid-template-columns: 1fr 1fr; }
+  .rbt-wi-checks .rbt-check-row { min-height: 40px; align-items: center; }
+  button.rbt-wi-moretoggle { min-height: 44px; }
+}
+body.rbt-shell #WorldInfo > .rbt-sheet-head > .rbt-wi-headright:not(:empty) + .rbt-titlebar-x { margin-left: 8px !important; }

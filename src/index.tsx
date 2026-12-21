@@ -29,7 +29,6 @@ import { installCharactersWatch } from './shell/characters';
 import { closeDrawer, installDrawers, openDrawers } from './shell/drawers';
 import { installWorldNote } from './shell/worldNote';
 import { installTTBackdrop } from './shell/ttBackdrop';
-import { installWorldEntries } from './shell/worldEntries';
 import { installWorldEditor } from './wi/mount';
 import { installMesActions, mesLayoutOn, setMesLayout } from './shell/mesActions';
 import { installToLatest } from './shell/toLatest';
@@ -348,7 +347,6 @@ async function init(): Promise<void> {
 
   // 世界书面板：标题栏列出实际加载的书（可点），换卡后第一次打开时自动打开这张卡的书
   installWorldNote();
-  installWorldEntries();
   // 红鸟版世界书编辑器（三栏界面里，可以一键切回酒馆原版）
   installWorldEditor();
   // 手机上每条消息的「‹ 2/5 › ✎ ⋯」挪到消息最下面一行

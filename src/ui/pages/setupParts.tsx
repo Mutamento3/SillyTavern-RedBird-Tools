@@ -37,7 +37,7 @@ export function Pill({ kind, img }: { kind: PillKind; img?: string }) {
 }
 
 
-export interface Opt { key: string; title: string; sub?: string; /** 选项右边另一个按钮（比如人设的「编辑」）：和选项并排，不在选项按钮里面 */ side?: ComponentChildren; /** 选项右边的小东西（比如美化的色块） */ trail?: ComponentChildren; /** 分组：和上一个不同时，前面加一个小标题 */ group?: string; lead?: string; /** lead 是横图（背景）：长方形，不是圆头像 */ wideLead?: boolean; selected?: boolean; disabled?: boolean; onPick: () => void }
+export interface Opt { key: string; title: string; sub?: string; /** 选项右边另一个按钮（比如人设的「编辑」）：和选项并排，不在选项按钮里面 */ side?: ComponentChildren; /** 选项右边的小东西（比如美化的色块） */ trail?: ComponentChildren; /** 分组：和上一个不同时，前面加一个小标题 */ group?: string; lead?: string; /** 小字行前面的小头像（比如世界书属于哪张卡）：名字是主角，头像放在小字里 */ subLead?: string; subLeads?: string[]; /** lead 是横图（背景）：长方形，不是圆头像 */ wideLead?: boolean; selected?: boolean; disabled?: boolean; onPick: () => void }
 
 /**
  * 一行：左边小字名字，右边整行是框（全名换行、标签在右、箭头图标）。点框弹出选择框：
@@ -70,7 +70,7 @@ export function PickRow({ k, title, placeholder, value, sub, lead, pill, thumb, 
 }
 
 /** 点一个按钮（children）弹出的选择框，PickRow、「＋ 附加世界书」、首页的排序和筛选共用。 */
-export function Popup({ title, placeholder, open, onClose, top, head, options, bottom, wide, cls, fixed, noSearch, children }: {
+export function Popup({ title, placeholder, open, onClose, top, head, options, bottom, wide, cls, fixed, noSearch, groupLines, children }: {
   title: string; placeholder?: string; open: boolean; onClose: () => void;
   top?: ComponentChildren; head?: string; options?: Opt[]; bottom?: ComponentChildren;
   /** 选择框和按钮左边对齐（PickRow 里是和框对齐） */
@@ -81,6 +81,8 @@ export function Popup({ title, placeholder, open, onClose, top, head, options, b
   fixed?: boolean;
   /** 选项是固定的几个（比如插入位置），不用搜索框 */
   noSearch?: boolean;
+  /** 分组之间加一条分隔线（和上面的 top 也隔开） */
+  groupLines?: boolean;
   children: ComponentChildren;
 }) {
   const [q, setQ] = useState('');
@@ -127,7 +129,7 @@ export function Popup({ title, placeholder, open, onClose, top, head, options, b
           <div class="rbt-menu-scroll">
             {!q.trim() && top}
             {head && <>{!q.trim() && top && <MenuLine />}<MenuHead>{head}</MenuHead></>}
-            {list.map((o, i) => [o.group && o.group !== list[i - 1]?.group && <MenuHead key={`g:${o.group}`}>{o.group}</MenuHead>, <MenuOpt key={o.key} title={o.title} sub={o.sub} lead={o.lead} wideLead={o.wideLead} trail={o.trail} side={o.side} selected={o.selected} disabled={o.disabled} onPick={o.onPick} />])}
+            {list.map((o, i) => [o.group && o.group !== list[i - 1]?.group && groupLines && (i > 0 || (!q.trim() && top)) && <MenuLine key={`l:${o.group}`} />, o.group && o.group !== list[i - 1]?.group && <MenuHead key={`g:${o.group}`}>{o.group}</MenuHead>, <MenuOpt key={o.key} title={o.title} sub={o.sub} subLeads={o.subLeads ?? (o.subLead ? [o.subLead] : undefined)} lead={o.lead} wideLead={o.wideLead} trail={o.trail} side={o.side} selected={o.selected} disabled={o.disabled} onPick={o.onPick} />])}
             {q.trim() && !list.length && <div class="rbt-menu-empty">{t('没有找到「{q}」', { q: q.trim() })}</div>}
             {!q.trim() && bottom}
           </div>
@@ -158,12 +160,12 @@ export function Select<T extends string | number>({ title, value, options, onCha
   );
 }
 
-export function MenuOpt({ title, sub, lead, wideLead, trail, side, selected, disabled, onPick }: { title: ComponentChildren; sub?: string; lead?: string; wideLead?: boolean; trail?: ComponentChildren; side?: ComponentChildren; selected?: boolean; disabled?: boolean; onPick: () => void }) {
+export function MenuOpt({ title, sub, subLeads, lead, wideLead, trail, side, selected, disabled, onPick }: { title: ComponentChildren; sub?: string; subLeads?: string[]; lead?: string; wideLead?: boolean; trail?: ComponentChildren; side?: ComponentChildren; selected?: boolean; disabled?: boolean; onPick: () => void }) {
   const opt = (
     <button type="button" role="option" aria-selected={!!selected} aria-disabled={disabled || undefined} disabled={disabled} class={`rbt-menu-opt ${selected ? 'cur' : ''}`} onClick={onPick}>
       <span class="rbt-menu-tick">{selected && <i class="fa-solid fa-check" aria-hidden="true" />}</span>
       {lead && <img class={`rbt-pick-lead ${wideLead ? 'wide' : ''}`} src={lead} alt="" />}
-      <span class="rbt-menu-t">{title}{sub && <small>{sub}</small>}</span>
+      <span class="rbt-menu-t">{title}{sub && <small class={subLeads?.length ? 'rbt-menu-subav' : undefined}>{subLeads?.length ? <span class="rbt-menu-avs" aria-hidden="true">{subLeads.slice(0, 3).map((u) => <img key={u} src={u} alt="" loading="lazy" />)}</span> : null}{sub}</small>}</span>
       {trail}
     </button>
   );

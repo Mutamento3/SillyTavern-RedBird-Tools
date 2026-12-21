@@ -2095,3 +2095,8 @@ button.rbt-mbar-exit:hover { background: var(--rbd-fill, color-mix(in srgb, var(
   .rbt-mbar-acts:has(.rbt-mbar-seg) button.rbt-mbar-btn { padding: 0 7px; gap: 4px; }
   .rbt-card-section:has(> .rbt-mbar) > .rbt-card-section-head { top: calc(-1 * var(--rbd-s-3, 12px)); }
 }
+/* 选项小字前面的小头像（世界书属于哪几张卡）：名字是主角，头像跟着小字 */
+.rbt-menu-t small.rbt-menu-subav { display: flex; align-items: center; gap: 5px; margin-top: 2px; }
+.rbt-menu-avs { display: inline-flex; flex: none; }
+.rbt-menu-avs > img { width: 16px; height: 16px; border-radius: 50%; object-fit: cover; margin-left: -5px; box-shadow: 0 0 0 1.5px var(--rbd-menu, var(--rbd-bg1, #2a2a2f)); }
+.rbt-menu-avs > img:first-child { margin-left: 0; }
