@@ -245,7 +245,7 @@ function GlobalButton() {
 function recentMenu(r: RecentChat, anchor: HTMLElement): void {
   openFloatMenu(anchor, `${r.name} · ${prettyChatName(r.chatId, r.name)}`, [
     { label: r.pinned ? t('取消置顶') : t('置顶'), icon: 'fa-thumbtack', run: () => togglePinnedChat(r) },
-    { label: t('重命名'), icon: 'fa-pen', run: () => renameRecentChat(r) },
+    { label: t('重命名存档'), icon: 'fa-pen', run: () => renameRecentChat(r) },
     { label: r.group ? t('本群组所有存档') : t('本角色所有存档'), icon: 'fa-clock-rotate-left', run: async () => {
       await openRecentChat(r);
       // 等真的换到这个聊天再打开存档页（大聊天载入慢，不等的话会列出上一张卡的存档）
@@ -253,7 +253,7 @@ function recentMenu(r: RecentChat, anchor: HTMLElement): void {
       await new Promise((ok) => setTimeout(ok, 300));
       trigger('#option_select_chat');
     } },
-    { label: t('删除…'), icon: 'fa-trash-can', danger: true, run: () => deleteRecentChat(r) },
+    { label: t('删除存档…'), icon: 'fa-trash-can', danger: true, run: () => deleteRecentChat(r) },
   ]);
 }
 
