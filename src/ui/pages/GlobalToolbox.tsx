@@ -40,7 +40,7 @@ import { compareVersions, renameSeries, setSeries, sourceFor, sourcesTick, sugge
 import { openDrawer } from '../../shell/drawers';
 import { shortSaveName } from '../../shell/recent';
 import { openBookInEditor } from '../../shell/worldNote';
-import { Empty, NavRow, CheckRow, Tag, Tip, Toggle, useTokenCount } from '../common';
+import { Empty, NavRow, CheckRow, ManageBar, ManageBtn, Tag, Tip, Toggle, useTokenCount } from '../common';
 import { attachBook, detachBook, globalValue, heldByCard, keptForCard, modelHolder, presetModel, setCardItem, setGlobal, setGlobalModel, setPresetModel, trueGlobalWorlds } from '../../tools/env/setup';
 import { currentModel, modelLabel, modelsApply, presetBindsConnection, presetConnection, sameModel, SOURCE_LABEL, stModelList, type ModelChoice } from '../../tools/model';
 import { currentDetail, detailStack, GLOBAL_TAB_ICONS, GLOBAL_TAB_LABELS, GLOBAL_TABS, globalTab, goBack, openDetail, setGlobalTab, VIEW_LABELS, type GlobalTab } from '../views';
@@ -290,17 +290,13 @@ function FolderList({ kind, names: allNames, title, search, hint, back, sub, tra
     { key: ' new', title: t('新建文件夹…'), onPick: () => { void moveToNew(); } },
   ];
   return (
-    <Section sub={embed} title={title} hint={managing ? undefined : hint} actions={managing ? (
-      <>
-        <button type="button" class="rbt-linkbtn" disabled={!names.length} onClick={() => setPicked(allOn ? [] : names)}>{allOn ? t('取消全选') : t('全选')}</button>
-        <button type="button" class={`rbt-btn rbt-btn-small ${target ? '' : 'rbt-btn-primary'}`} onClick={done}>{target ? t('取消') : t('完成')}</button>
-      </>
-    ) : (
+    <Section sub={embed} title={title} hint={managing ? undefined : hint} actions={
       <>
         <button type="button" class="rbt-btn rbt-btn-small" onClick={() => { void newFolder(); }}><i class="fa-solid fa-folder-plus" /> {t('新建文件夹')}</button>
-        <button type="button" class="rbt-btn rbt-btn-small" onClick={org.start}>{t('管理')}</button>
+        {/* 「管理」一直在这里：管理时按下去的样子，再点一次也是结束（和底部的「完成」一样） */}
+        <button type="button" class={`rbt-btn rbt-btn-small ${managing ? 'active' : ''}`} aria-pressed={managing} onClick={managing ? done : org.start}><i class="fa-solid fa-list-check" /> {t('管理')}</button>
       </>
-    )}>
+    }>
       <ListSearch q={q} setQ={setQ} count={allNames.length} placeholder={search} />
       {filters && !searching && (
         <div class="rbt-vseg rbt-list-filter" role="tablist">
@@ -317,19 +313,24 @@ function FolderList({ kind, names: allNames, title, search, hint, back, sub, tra
         {!names.length && <small class="rbt-muted">{searching ? t('没有符合的{label}。', { label }) : t('暂无{label}。', { label })}</small>}
       </div>
       {managing && (
-        <div class="rbt-selbar" role="toolbar" aria-label={t('对选中的{label}', { label })}>
-          <span class="rbt-org-count">{target ? t('选择要移入「{name}」的{label}', { name: target, label }) : t('已选 {n} 个', { n: picked.length })}</span>
-          {target ? (
-            <button type="button" class="rbt-btn rbt-btn-small rbt-btn-primary rbt-push" disabled={!picked.length} onClick={() => { setSeries(kind, picked, target); done(); }}>{picked.length ? t('移入 {n} 个', { n: picked.length }) : t('移入')}</button>
-          ) : (
+        <ManageBar label={t('对选中的{label}', { label })}
+          count={target ? t('选择要移入「{name}」的{label}', { name: target, label }) : t('已选 {n} 个', { n: picked.length })}
+          all={{ on: allOn, disabled: !names.length, onClick: () => setPicked(allOn ? [] : names) }}
+          end={target ? (
             <>
-              <Popup title={t('移到文件夹')} open={moving} onClose={() => setMoving(false)} options={folderOptions} cls="rbt-move rbt-push">
-                <button type="button" class="rbt-btn rbt-btn-small" disabled={!picked.length} aria-haspopup="listbox" aria-expanded={moving} onClick={() => setMoving(!moving)}>{t('移到文件夹…')}</button>
+              <ManageBtn onClick={done}>{t('取消')}</ManageBtn>
+              <ManageBtn primary disabled={!picked.length} onClick={() => { setSeries(kind, picked, target); done(); }}>{picked.length ? t('移入 {n} 个', { n: picked.length }) : t('移入')}</ManageBtn>
+            </>
+          ) : <ManageBtn primary onClick={done}>{t('完成')}</ManageBtn>}>
+          {!target && (
+            <>
+              <Popup title={t('移到文件夹')} open={moving} onClose={() => setMoving(false)} options={folderOptions} cls="rbt-move">
+                <ManageBtn icon="fa-folder-open" disabled={!picked.length} pressed={moving} onClick={() => setMoving(!moving)}>{t('移到文件夹…')}</ManageBtn>
               </Popup>
-              <button type="button" class="rbt-btn rbt-btn-small rbt-btn-danger" disabled={!deletable.length || busy} onClick={del}>{busy ? t('正在删除…') : deletable.length ? t('删除 {n} 个', { n: deletable.length }) : t('删除')}</button>
+              <ManageBtn icon="fa-trash-can" danger disabled={!deletable.length || busy} onClick={() => { void del(); }}>{busy ? t('正在删除…') : t('删除…')}</ManageBtn>
             </>
           )}
-        </div>
+        </ManageBar>
       )}
     </Section>
   );

@@ -973,16 +973,6 @@ body.rbt-shell.rbt-home #sheld { visibility: hidden; }
   .rbt-home-grid.list .rbt-hcard-check { top: 32px; }
 }
 /* 管理模式底部的操作条：贴在画廊底部 */
-.rbt-manage-bar {
-  position: sticky; bottom: var(--rbd-s-4); z-index: 5;
-  display: flex; align-items: center; gap: var(--rbd-s-2); flex-wrap: wrap;
-  margin-top: var(--rbd-s-5); padding: var(--rbd-s-2) var(--rbd-s-2) var(--rbd-s-2) var(--rbd-s-4);
-  border-radius: var(--rbd-r-l);
-  background: var(--rbd-bg1, #1e1e21);
-  box-shadow: 0 0 0 1px var(--rbd-hairline, rgba(255, 255, 255, 0.07)), 0 12px 32px rgba(0, 0, 0, 0.4);
-}
-.rbt-manage-count { font-size: 13px; font-weight: 600; white-space: nowrap; }
-.rbt-manage-gap { flex: 1; }
 .rbt-home-btn.active { background: var(--rbd-accent-soft, rgba(10, 132, 255, 0.18)); color: color-mix(in srgb, var(--rbd-accent, #0a84ff) 40%, var(--rbd-text1, #dcdcd2)); }
 .rbt-home-btn.danger { color: #ff8a80; }
 .rbt-home-btn:disabled { opacity: 0.4; cursor: default; }

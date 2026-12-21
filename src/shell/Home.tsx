@@ -8,7 +8,7 @@ import { matchSearch } from '../core/text';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { openImport } from '../ui/ImportDialog';
 import { Menu } from '../ui/Menu';
-import { useBatch } from '../ui/common';
+import { ManageBar, ManageBtn, useBatch } from '../ui/common';
 import { mark } from '../st/perf';
 import { ctx } from '../st/st';
 import { compact } from './Shell';
@@ -294,28 +294,22 @@ function TagMenu({ picked, onClose }: { picked: CharItem[]; onClose: () => void 
   );
 }
 
-/** 管理模式底部的操作条 */
-function ManageBar({ picked, total, onAll, onDone }: { picked: CharItem[]; total: number; onAll: () => void; onDone: () => void }) {
+/** 管理模式底部的操作条（和全局工具箱同一个组件） */
+function HomeManageBar({ picked, total, onAll, onDone }: { picked: CharItem[]; total: number; onAll: () => void; onDone: () => void }) {
   const n = picked.length;
   const allFav = n > 0 && picked.every((x) => x.fav);
-  const exportAll = () => exportCharacters(picked, 'png');
   const [tagsOpen, setTagsOpen] = useState(false);
   return (
-    <div class="rbt-manage-bar" role="toolbar" aria-label={t('批量管理')}>
-      <span class="rbt-manage-count">{n ? t('已选 {n} 张', { n }) : t('点卡片来选择')}</span>
-      <button type="button" class="rbt-home-btn" onClick={onAll}>{n === total && total > 0 ? t('全不选') : t('全选')}</button>
-      <span class="rbt-manage-gap" />
-      <button type="button" class="rbt-home-btn" disabled={!n} onClick={() => { void setFavorite(picked, !allFav); }}>
-        <i class="fa-solid fa-thumbtack" /> {allFav ? t('取消置顶') : t('置顶')}
-      </button>
+    <ManageBar label={t('批量管理')} count={t('已选 {n} 张', { n })} all={{ on: n === total && total > 0, disabled: !total, onClick: onAll }}
+      end={<ManageBtn primary onClick={onDone}>{t('完成')}</ManageBtn>}>
+      <ManageBtn icon="fa-thumbtack" disabled={!n} onClick={() => { void setFavorite(picked, !allFav); }}>{allFav ? t('取消置顶') : t('置顶')}</ManageBtn>
       <span class="rbt-tag-anchor">
-        <button type="button" class="rbt-home-btn rbt-tag-btn" disabled={!n} aria-expanded={tagsOpen} onClick={() => setTagsOpen(!tagsOpen)}><i class="fa-solid fa-tags" /> {t('标签')}</button>
+        <ManageBtn icon="fa-tags" disabled={!n} pressed={tagsOpen} onClick={() => setTagsOpen(!tagsOpen)}>{t('标签')}</ManageBtn>
         {tagsOpen && n > 0 && <TagMenu picked={picked} onClose={() => setTagsOpen(false)} />}
       </span>
-      <button type="button" class="rbt-home-btn" disabled={!n} onClick={() => { void exportAll(); }}><i class="fa-solid fa-download" /> {t('导出')}</button>
-      <button type="button" class="rbt-home-btn danger" disabled={!n} onClick={() => { void deleteCharacters(picked).then((ok) => { if (ok) onDone(); }); }}><i class="fa-solid fa-trash-can" /> {t('删除…')}</button>
-      <button type="button" class="rbt-home-btn primary" onClick={onDone}>{t('完成')}</button>
-    </div>
+      <ManageBtn icon="fa-download" disabled={!n} onClick={() => { void exportCharacters(picked, 'png'); }}>{t('导出')}</ManageBtn>
+      <ManageBtn icon="fa-trash-can" danger disabled={!n} onClick={() => { void deleteCharacters(picked).then((ok) => { if (ok) onDone(); }); }}>{t('删除…')}</ManageBtn>
+    </ManageBar>
   );
 }
 
@@ -419,8 +413,8 @@ export function HomeGallery() {
               ]} />
             <IconPicker icon="fa-arrow-down-wide-short" name={t('排序')} label={t('排序：{by}', { by: SORT_TEXT[sort] })} title={t('排序方式')} value={sort} onChange={(v) => setSort(v as CharSort)}
               options={(Object.keys(SORT_TEXT) as CharSort[]).map((k) => ({ value: k, text: SORT_TEXT[k] }))} />
-            <button type="button" class={'rbt-home-select rbt-home-manage' + (managing ? ' active' : '')} title={t('多选：批量置顶、加减标签、导出、删除')} onClick={() => (managing ? stopManaging() : setManaging(true))}>
-              <i class="fa-solid fa-list-check fa-fw" /> <span class="rbt-home-picker-text">{managing ? t('完成') : t('管理')}</span>
+            <button type="button" class={'rbt-home-select rbt-home-manage' + (managing ? ' active' : '')} aria-pressed={managing} title={t('多选：批量置顶、加减标签、导出、删除')} onClick={() => (managing ? stopManaging() : setManaging(true))}>
+              <i class="fa-solid fa-list-check fa-fw" /> <span class="rbt-home-picker-text">{t('管理')}</span>
             </button>
           </div>
   );
@@ -465,7 +459,7 @@ export function HomeGallery() {
               <button type="button" class="rbt-btn" onClick={() => createCharacter()}><i class="fa-solid fa-user-plus" /> {t('新建角色')}</button>
             </div>
           </div>)}
-      {managing && <ManageBar picked={pickedItems} total={selectable.length} onAll={toggleAll} onDone={stopManaging} />}
+      {managing && <HomeManageBar picked={pickedItems} total={selectable.length} onAll={toggleAll} onDone={stopManaging} />}
     </main>
   );
 }

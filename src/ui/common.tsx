@@ -166,3 +166,41 @@ export function Tag({ children, tone, color, title, class: cls }: { children: Co
     </span>
   );
 }
+
+/**
+ * 管理（多选）时底部浮着的那一条：首页的角色、全局工具箱的各个库、全局正则，以后的世界书条目，都用这一个。
+ * 左边「已选 N 个」和「全选 / 取消全选」，中间是对选中的操作（删除放最后、红字），最右边「完成」。
+ * 「全选」只选现在看得到的（搜索、筛选之后剩下的）。「完成」只在这里有一个：列表再长，它也一直看得到。
+ * 手机上分两行：上面「已选 N 个 · 全选 … 完成」，下面操作平分一行，图标在上、字在下。
+ */
+export function ManageBar({ label, count, all, end, children }: {
+  /** 读屏用：这条是对什么的操作 */
+  label: string;
+  /** 「已选 3 张」，或者别的状态（「选择要移入…的世界书」） */
+  count: ComponentChildren;
+  /** 不给就不显示「全选」 */
+  all?: { on: boolean; disabled?: boolean; onClick: () => void };
+  /** 最右边：默认是「完成」，换成别的时传进来（比如「取消」「移入 3 个」） */
+  end: ComponentChildren;
+  children?: ComponentChildren;
+}) {
+  return (
+    <div class="rbt-mbar" role="toolbar" aria-label={label}>
+      <div class="rbt-mbar-sel">
+        <span class="rbt-mbar-count">{count}</span>
+        {all && <button type="button" class="rbt-mbar-btn" disabled={all.disabled} onClick={all.onClick}>{all.on ? t('取消全选') : t('全选')}</button>}
+      </div>
+      {children && <div class="rbt-mbar-acts">{children}</div>}
+      <div class="rbt-mbar-end">{end}</div>
+    </div>
+  );
+}
+
+/** 管理条上的一个操作：图标 + 名字。删除这类用 danger（红字）。 */
+export function ManageBtn({ icon, children, danger, primary, disabled, onClick, pressed }: { icon?: string; children: ComponentChildren; danger?: boolean; primary?: boolean; disabled?: boolean; onClick: () => void; pressed?: boolean }) {
+  return (
+    <button type="button" class={`rbt-mbar-btn${danger ? ' danger' : ''}${primary ? ' primary' : ''}`} disabled={disabled} aria-expanded={pressed} onClick={onClick}>
+      {icon && <i class={`fa-solid ${icon}`} aria-hidden="true" />}<span>{children}</span>
+    </button>
+  );
+}

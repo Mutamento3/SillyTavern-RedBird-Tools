@@ -10,7 +10,7 @@ import { bookOwners, globalValue, heldByCard, keepForOwner, setGlobal, trueGloba
 import { currentBookScopes } from '../../tools/flow/capture';
 import { extButtonHandlers, extDrawers, openDrawer } from '../../shell/drawers';
 import { envReport, refreshEnv, type EnvItem, type EnvSubItem } from '../../tools/env/env';
-import { CheckMark, Tag, Toggle } from '../common';
+import { CheckMark, ManageBar, ManageBtn, Tag, Toggle } from '../common';
 import { sourceFor } from '../../tools/sources';
 import { ListSearch, matchText, NotesSection, OK, Section, useOrganize } from './parts';
 import { checkPluginUpdates, deletePlugin, pluginStates, updatePlugins } from '../../tools/update';
@@ -166,12 +166,9 @@ export function GlobalRegexList({ items, footer }: { items: EnvItem[]; footer?: 
     setBusy(true);
     try { if (await trash('regex', list.map((r) => r.id))) setPicked([]); } finally { setBusy(false); }
   };
-  const actions = org.on ? (
-    <>
-      <button type="button" class="rbt-linkbtn" disabled={!scripts.length} onClick={() => setPicked(allOn ? [] : scripts.map((r) => r.id))}>{allOn ? t('取消全选') : t('全选')}</button>
-      <button type="button" class="rbt-btn rbt-btn-small rbt-btn-primary" onClick={done}>{t('完成')}</button>
-    </>
-  ) : scripts.length ? <button type="button" class="rbt-btn rbt-btn-small" onClick={org.start}>{t('管理')}</button> : undefined;
+  const actions = scripts.length || org.on
+    ? <button type="button" class={`rbt-btn rbt-btn-small ${org.on ? 'active' : ''}`} aria-pressed={org.on} onClick={org.on ? done : org.start}><i class="fa-solid fa-list-check" /> {t('管理')}</button>
+    : undefined;
   return (
     <Section title={t('全局正则')} hint={org.on ? undefined : t('对所有卡生效')} actions={actions}>
       <div ref={org.ref} class="rbt-folder-list">
@@ -195,10 +192,11 @@ export function GlobalRegexList({ items, footer }: { items: EnvItem[]; footer?: 
         {!scripts.length && <small class="rbt-muted">{t('没有全局正则。')}</small>}
       </div>
       {org.on ? (
-        <div class="rbt-selbar" role="toolbar" aria-label={t('对选中的正则')}>
-          <span class="rbt-org-count">{t('已选 {n} 条', { n: picked.length })}</span>
-          <button type="button" class="rbt-btn rbt-btn-small rbt-btn-danger rbt-push" disabled={!picked.length || busy} onClick={del}>{busy ? t('正在删除…') : picked.length ? t('删除 {n} 条', { n: picked.length }) : t('删除')}</button>
-        </div>
+        <ManageBar label={t('对选中的正则')} count={t('已选 {n} 条', { n: picked.length })}
+          all={{ on: allOn, disabled: !scripts.length, onClick: () => setPicked(allOn ? [] : scripts.map((r) => r.id)) }}
+          end={<ManageBtn primary onClick={done}>{t('完成')}</ManageBtn>}>
+          <ManageBtn icon="fa-trash-can" danger disabled={!picked.length || busy} onClick={() => { void del(); }}>{busy ? t('正在删除…') : t('删除…')}</ManageBtn>
+        </ManageBar>
       ) : footer}
     </Section>
   );
