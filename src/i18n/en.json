@@ -1563,7 +1563,6 @@
   "扫描深度 {n}": "Scan depth {n}",
   "上下文 {n}%": "Context {n}%",
   "递归扫描": "Recursive scan",
-  "所有聊天": "All chats",
   "已启用的世界书": "Enabled lorebooks",
   "扫描": "Scan",
   "扫描深度": "Scan depth",
@@ -1621,5 +1620,6 @@
   "匹配关键字": "Keyword matching",
   "Token 上限": "Token cap",
   "最多递归": "Max recursion",
-  "层": "levels"
+  "层": "levels",
+  "全局（所有聊天）": "Global (all chats)"
 }
