@@ -819,7 +819,6 @@
   "删除": "Delete",
   "删除 {n} 个{label}？": "Delete {n} {n|item|items}?",
   "删除 {n} 条全局正则？": "Delete {n} global regex {n|script|scripts}?",
-  "删除…": "Delete…",
   "删除{label}": "Delete",
   "删除{label}「{name}」？": "Delete “{name}”?",
   "删除{names}？": "Delete {names}?",
@@ -1066,7 +1065,6 @@
   "移除": "Remove",
   "移到角色卡或预设…": "Move to a character or preset…",
   "移到文件夹": "Move to folder",
-  "移到文件夹…": "Move to folder…",
   "移入": "Move in",
   "移入 {n} 个": "Move {n}",
   "已安装": "Installed",
@@ -1497,7 +1495,6 @@
   "存档名不能为空，也不能只有符号。": "The chat name can’t be empty or only symbols.",
   "没能重命名存档「{save}」。请刷新页面再试一次。": "Couldn’t rename the chat “{save}”. Refresh the page and try again.",
   "已将存档重命名为「{save}」。": "Renamed the chat to “{save}”.",
-  "删除存档…": "Delete chat…",
   "正在编辑消息。先保存或取消编辑，再重命名存档。": "A message is being edited. Save or cancel the edit, then rename the chat.",
   "备份文件已不在，没能恢复。": "The backup file is gone, so nothing was restored.",
   "这本世界书已删除。恢复后会重新创建它（{n} 条），不会自动绑定到角色卡。": "This lorebook was deleted. Restoring creates it again ({n} entries). It is not linked to any character.",
@@ -1525,5 +1522,8 @@
   "全部更新（{n}）": "Update all ({n})",
   "没能读取备份文件。请再试一次。": "Couldn't read the backup file. Please try again.",
   "「{card}」绑定了世界书「{world}」，卡里的世界书会跟着它变，没有恢复。": "“{card}” is linked to lorebook “{world}”, and its embedded lorebook follows that one, so nothing was restored.",
-  "卡绑定了世界书「{world}」，卡里的跟着它变": "Card is linked to lorebook “{world}”; its embedded lorebook follows it"
+  "卡绑定了世界书「{world}」，卡里的跟着它变": "Card is linked to lorebook “{world}”; its embedded lorebook follows it",
+  "删除存档": "Delete chat",
+  "移动": "Move",
+  "删除（{n}）": "Delete ({n})"
 }

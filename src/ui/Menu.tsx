@@ -32,7 +32,7 @@ export function Menu({ title, img, cls, menuRef, onClose, children, closeLabel =
 export interface MoreItem { icon: string; text: string; danger?: boolean; onClick: () => void }
 
 /**
- * 一行末尾的 ⋯：点开是这一行的其他操作（重命名、删除…）。电脑上贴着按钮弹出，手机上从底部弹出。
+ * 一行末尾的 ⋯：点开是这一行的其他操作（重命名、删除等）。电脑上贴着按钮弹出，手机上从底部弹出。
  * 按钮常在会横向滚动、会裁切的容器里（表格、列表），所以电脑上用 fixed 坐标贴着按钮，下面放不下就往上弹。
  * 传了 children 就用它当按钮（比如表格里点角色的头像和名字打开），鼠标移上去显示 title 全文。
  */

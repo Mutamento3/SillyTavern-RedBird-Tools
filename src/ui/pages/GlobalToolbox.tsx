@@ -325,9 +325,9 @@ function FolderList({ kind, names: allNames, title, search, hint, back, sub, tra
           {!target && (
             <>
               <Popup title={t('移到文件夹')} open={moving} onClose={() => setMoving(false)} options={folderOptions} cls="rbt-move">
-                <ManageBtn icon="fa-folder-open" disabled={!picked.length} pressed={moving} onClick={() => setMoving(!moving)}>{t('移到文件夹…')}</ManageBtn>
+                <ManageBtn icon="fa-folder-open" chevron disabled={!picked.length} pressed={moving} onClick={() => setMoving(!moving)}>{t('移动')}</ManageBtn>
               </Popup>
-              <ManageBtn icon="fa-trash-can" danger disabled={!deletable.length || busy} onClick={() => { void del(); }}>{busy ? t('正在删除…') : t('删除…')}</ManageBtn>
+              <ManageBtn icon="fa-trash-can" danger disabled={!deletable.length || busy} onClick={() => { void del(); }}>{busy ? t('正在删除…') : deletable.length ? t('删除（{n}）', { n: deletable.length }) : t('删除')}</ManageBtn>
             </>
           )}
         </ManageBar>

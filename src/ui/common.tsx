@@ -169,9 +169,9 @@ export function Tag({ children, tone, color, title, class: cls }: { children: Co
 
 /**
  * 管理（多选）时底部浮着的那一条：首页的角色、全局工具箱的各个库、全局正则，以后的世界书条目，都用这一个。
- * 左边「已选 N 个」和「全选 / 取消全选」，中间是对选中的操作（删除放最后、红字），最右边「完成」。
+ * 左边「已选 N 个」和「全选 / 取消全选」，中间是对选中的操作（删除放最后、红字，写着删几个：「删除（2）」），最右边「完成」。
  * 「全选」只选现在看得到的（搜索、筛选之后剩下的）。「完成」只在这里有一个：列表再长，它也一直看得到。
- * 手机上分两行：上面「已选 N 个 · 全选 … 完成」，下面操作平分一行，图标在上、字在下。
+ * 手机上分两行：上面「已选 N 个 · 全选 … 完成」，下面操作平分一行，按钮和电脑上同一个样子。
  */
 export function ManageBar({ label, count, all, end, children }: {
   /** 读屏用：这条是对什么的操作 */
@@ -196,11 +196,12 @@ export function ManageBar({ label, count, all, end, children }: {
   );
 }
 
-/** 管理条上的一个操作：图标 + 名字。删除这类用 danger（红字）。 */
-export function ManageBtn({ icon, children, danger, primary, disabled, onClick, pressed }: { icon?: string; children: ComponentChildren; danger?: boolean; primary?: boolean; disabled?: boolean; onClick: () => void; pressed?: boolean }) {
+/** 管理条上的一个操作：图标 + 名字。删除这类用 danger（红字）。点了就做、只弹确认框的不加省略号。 */
+export function ManageBtn({ icon, children, danger, primary, disabled, onClick, pressed, chevron }: { icon?: string; children: ComponentChildren; danger?: boolean; primary?: boolean; disabled?: boolean; onClick: () => void; pressed?: boolean; /** 点了弹出一个列表（「移动」）：字后面一个向下的小箭头 */ chevron?: boolean }) {
   return (
     <button type="button" class={`rbt-mbar-btn${danger ? ' danger' : ''}${primary ? ' primary' : ''}`} disabled={disabled} aria-expanded={pressed} onClick={onClick}>
       {icon && <i class={`fa-solid ${icon}`} aria-hidden="true" />}<span>{children}</span>
+      {chevron && <i class="fa-solid fa-chevron-down rbt-mbar-chev" aria-hidden="true" />}
     </button>
   );
 }

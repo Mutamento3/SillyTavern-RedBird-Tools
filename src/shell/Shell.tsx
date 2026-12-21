@@ -253,7 +253,7 @@ function recentMenu(r: RecentChat, anchor: HTMLElement): void {
       await new Promise((ok) => setTimeout(ok, 300));
       trigger('#option_select_chat');
     } },
-    { label: t('删除存档…'), icon: 'fa-trash-can', danger: true, run: () => deleteRecentChat(r) },
+    { label: t('删除存档'), icon: 'fa-trash-can', danger: true, run: () => deleteRecentChat(r) },
   ]);
 }
 

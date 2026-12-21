@@ -174,7 +174,7 @@ function CardMenu({ it, onClose }: { it: CharItem; onClose: () => void }) {
       <button type="button" role="menuitem" onClick={run(() => exportCharacters([it], 'png'))}><i class="fa-solid fa-file-image fa-fw" /> {t('导出 PNG')}</button>
       <button type="button" role="menuitem" onClick={run(() => exportCharacters([it], 'json'))}><i class="fa-solid fa-file-code fa-fw" /> {t('导出 JSON')}</button>
       <button type="button" role="menuitem" onClick={run(() => duplicateCharacter(it))}><i class="fa-solid fa-clone fa-fw" /> {t('复制一份')}</button>
-      <button type="button" role="menuitem" class="danger" onClick={run(() => deleteCharacters([it]))}><i class="fa-solid fa-trash-can fa-fw" /> {t('删除…')}</button>
+      <button type="button" role="menuitem" class="danger" onClick={run(() => deleteCharacters([it]))}><i class="fa-solid fa-trash-can fa-fw" /> {t('删除')}</button>
     </Menu>
   );
 }
@@ -308,7 +308,7 @@ function HomeManageBar({ picked, total, onAll, onDone }: { picked: CharItem[]; t
         {tagsOpen && n > 0 && <TagMenu picked={picked} onClose={() => setTagsOpen(false)} />}
       </span>
       <ManageBtn icon="fa-download" disabled={!n} onClick={() => { void exportCharacters(picked, 'png'); }}>{t('导出')}</ManageBtn>
-      <ManageBtn icon="fa-trash-can" danger disabled={!n} onClick={() => { void deleteCharacters(picked).then((ok) => { if (ok) onDone(); }); }}>{t('删除…')}</ManageBtn>
+      <ManageBtn icon="fa-trash-can" danger disabled={!n} onClick={() => { void deleteCharacters(picked).then((ok) => { if (ok) onDone(); }); }}>{n ? t('删除（{n}）', { n }) : t('删除')}</ManageBtn>
     </ManageBar>
   );
 }

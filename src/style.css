@@ -2033,22 +2033,25 @@ button.rbt-mbar-btn.primary { background: var(--rbd-accent, #0a84ff); color: #ff
 button.rbt-mbar-btn.primary:hover { background: color-mix(in srgb, var(--rbd-accent, #0a84ff) 88%, #fff); }
 button.rbt-mbar-btn:disabled { opacity: 0.4; cursor: default; }
 button.rbt-mbar-btn i { font-size: 12px; }
+button.rbt-mbar-btn i.rbt-mbar-chev { font-size: 9px; opacity: 0.7; }
 /* 从这条弹出的菜单往上开，不被屏幕底边截掉 */
 .rbt-mbar .rbt-pick .rbt-menu { top: auto; bottom: calc(100% + 8px); }
 .rbt-mbar .rbt-pick.rbt-move .rbt-menu { left: 0; right: auto; }
 /* 「管理」按钮：管理时是按下去的样子（再点一次也是结束） */
 .rbt-panel .rbt-btn.active, .rbt-scope .rbt-btn.active { background: var(--rbd-accent-soft, rgba(10, 132, 255, 0.18)); color: color-mix(in srgb, var(--rbd-accent, #0a84ff) 40%, var(--rbd-text1, #dcdcd2)); }
 
-/* 手机：两行。上面「已选 N 个 · 全选 … 完成」；下面操作平分一行，图标在上、字在下（像手机相册底部那一排） */
+/* 手机：两行。上面「已选 N 个 · 全选 … 完成」；下面操作平分一行。按钮和电脑上同一个样子（灰底、图标在字前面） */
 @media (max-width: 1000px) {
   .rbt-mbar { flex-wrap: wrap; row-gap: var(--rbd-s-2, 8px); padding: var(--rbd-s-2, 8px) var(--rbd-s-2, 8px) var(--rbd-s-2, 8px) var(--rbd-s-3, 12px); }
   .rbt-mbar-sel { order: 1; flex: 1 1 auto; }
   .rbt-mbar-end { order: 2; margin-left: auto; padding-left: 0 !important; }
+  /* 按字的长短分这一行：「删除（12）」比「置顶」长，多给它一点，字不被截断 */
   .rbt-mbar-acts { order: 3; flex: 1 1 100%; margin-left: 0; gap: var(--rbd-s-1, 4px); }
-  .rbt-mbar-acts > * { flex: 1 1 0; min-width: 0; }
-  .rbt-mbar-acts button.rbt-mbar-btn { flex-direction: column; gap: 3px; width: 100%; min-height: 48px; padding: 6px 4px; font-size: 11.5px; background: transparent; }
-  .rbt-mbar-acts button.rbt-mbar-btn i { font-size: 16px; }
-  .rbt-mbar-acts button.rbt-mbar-btn > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .rbt-mbar-acts > * { flex: 1 1 auto; min-width: 0; }
+  .rbt-mbar-acts button.rbt-mbar-btn { box-sizing: border-box; min-height: 40px; padding: 0 8px; gap: 5px; }
+  /* 外面多包一层的（「标签」「移动」要贴着它弹菜单）：里面的按钮占满这一层 */
+  .rbt-mbar-acts > :not(button) { display: flex; }
+  .rbt-mbar-acts > :not(button) > button.rbt-mbar-btn { flex: 1 1 auto; }
+  .rbt-mbar-acts button.rbt-mbar-btn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   button.rbt-mbar-btn { min-height: 36px; }
-  .rbt-mbar-acts .rbt-tag-anchor { display: flex; }
 }

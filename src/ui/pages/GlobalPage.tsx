@@ -195,7 +195,7 @@ export function GlobalRegexList({ items, footer }: { items: EnvItem[]; footer?: 
         <ManageBar label={t('对选中的正则')} count={t('已选 {n} 条', { n: picked.length })}
           all={{ on: allOn, disabled: !scripts.length, onClick: () => setPicked(allOn ? [] : scripts.map((r) => r.id)) }}
           end={<ManageBtn primary onClick={done}>{t('完成')}</ManageBtn>}>
-          <ManageBtn icon="fa-trash-can" danger disabled={!picked.length || busy} onClick={() => { void del(); }}>{busy ? t('正在删除…') : t('删除…')}</ManageBtn>
+          <ManageBtn icon="fa-trash-can" danger disabled={!picked.length || busy} onClick={() => { void del(); }}>{busy ? t('正在删除…') : picked.length ? t('删除（{n}）', { n: picked.length }) : t('删除')}</ManageBtn>
         </ManageBar>
       ) : footer}
     </Section>
