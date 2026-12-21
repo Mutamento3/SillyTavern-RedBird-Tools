@@ -70,7 +70,7 @@ export function PickRow({ k, title, placeholder, value, sub, lead, pill, thumb, 
 }
 
 /** 点一个按钮（children）弹出的选择框，PickRow、「＋ 附加世界书」、首页的排序和筛选共用。 */
-export function Popup({ title, placeholder, open, onClose, top, head, options, bottom, wide, cls, fixed, children }: {
+export function Popup({ title, placeholder, open, onClose, top, head, options, bottom, wide, cls, fixed, noSearch, children }: {
   title: string; placeholder?: string; open: boolean; onClose: () => void;
   top?: ComponentChildren; head?: string; options?: Opt[]; bottom?: ComponentChildren;
   /** 选择框和按钮左边对齐（PickRow 里是和框对齐） */
@@ -79,6 +79,8 @@ export function Popup({ title, placeholder, open, onClose, top, head, options, b
   cls?: string;
   /** 电脑上按屏幕位置贴着按钮弹出：按钮在会滚动、会裁切的框里（比如角色表）时用，不然选择框会被框裁掉。外面一滚动就关掉 */
   fixed?: boolean;
+  /** 选项是固定的几个（比如插入位置），不用搜索框 */
+  noSearch?: boolean;
   children: ComponentChildren;
 }) {
   const [q, setQ] = useState('');
@@ -121,7 +123,7 @@ export function Popup({ title, placeholder, open, onClose, top, head, options, b
         <div class="rbt-menu-scrim" onClick={onClose} />
         <div class="rbt-menu" role="listbox" aria-label={title} ref={sheetRef}>
           <div class="rbt-menu-title">{title}<button type="button" class="rbt-iconbtn" aria-label={t('关闭')} onClick={onClose}><i class="fa-solid fa-xmark" /></button></div>
-          {(options?.length ?? 0) > 8 && <input class="text_pole rbt-input rbt-menu-search" placeholder={placeholder ?? t('搜{title}名字', { title })} value={q} onInput={(e) => setQ((e.currentTarget as HTMLInputElement).value)} />}
+          {!noSearch && (options?.length ?? 0) > 8 && <input class="text_pole rbt-input rbt-menu-search" placeholder={placeholder ?? t('搜{title}名字', { title })} value={q} onInput={(e) => setQ((e.currentTarget as HTMLInputElement).value)} />}
           <div class="rbt-menu-scroll">
             {!q.trim() && top}
             {head && <>{!q.trim() && top && <MenuLine />}<MenuHead>{head}</MenuHead></>}
@@ -146,7 +148,7 @@ export function Select<T extends string | number>({ title, value, options, onCha
   const [open, setOpen] = useState(false);
   const cur = options.find((o) => o.value === value);
   return (
-    <Popup title={title} open={open} onClose={() => setOpen(false)} cls={`rbt-select ${end ? 'end' : ''} ${cls ?? ''}`}
+    <Popup title={title} open={open} onClose={() => setOpen(false)} cls={`rbt-select ${end ? 'end' : ''} ${cls ?? ''}`} noSearch={options.length <= 12}
       options={options.map((o) => ({ key: String(o.value), title: o.label, sub: o.sub, selected: o.value === value, onPick: () => { setOpen(false); if (o.value !== value) onChange(o.value); } }))}>
       <button type="button" class={`rbt-pick-box sm ${open ? 'open' : ''}`} disabled={disabled} aria-haspopup="listbox" aria-expanded={open} aria-label={title} onClick={() => setOpen(!open)}>
         <span class={`rbt-pick-v ${cur ? '' : 'rbt-muted'}`}>{cur?.label ?? placeholder ?? ''}</span>

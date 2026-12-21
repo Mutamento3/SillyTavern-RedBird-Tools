@@ -213,6 +213,17 @@ export function ManageBtn({ icon, children, danger, primary, disabled, onClick, 
 }
 
 /** 「全选」三种样子：一个都没选 / 选了一部分 / 全选了（只算现在看得到的） */
+/**
+ * 管理条上的二选一（开启 / 关闭、常驻 / 关键字）：选中的都是同一种时，那一边亮着；点哪边就把选中的都改成哪边。
+ */
+export function ManageSeg({ label, disabled, options }: { label: string; disabled?: boolean; options: { key: string; text: ComponentChildren; on: boolean; onClick: () => void }[] }) {
+  return (
+    <div class="rbt-mbar-seg" role="group" aria-label={label}>
+      {options.map((o) => <button key={o.key} type="button" class={o.on ? 'on' : ''} aria-pressed={o.on} disabled={disabled} onClick={o.onClick}><span>{o.text}</span></button>)}
+    </div>
+  );
+}
+
 export function pickState(picked: number, total: number): 'none' | 'some' | 'all' {
   return total > 0 && picked >= total ? 'all' : picked > 0 ? 'some' : 'none';
 }

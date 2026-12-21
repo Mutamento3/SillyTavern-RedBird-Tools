@@ -2054,6 +2054,15 @@ button.rbt-mbar-btn i.rbt-mbar-chev { position: relative; top: -1px; font-size: 
 button.rbt-mbar-btn.danger { color: #ff6b61; }
 button.rbt-mbar-btn.primary { background: var(--rbd-accent, #0a84ff); color: #fff; }
 button.rbt-mbar-btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--rbd-accent, #0a84ff) 88%, #fff); }
+/* 管理条上的二选一（开启 / 关闭、常驻 / 关键字）：和按钮同样的灰底一条，选中的条目都已经是哪一边，哪一边就亮起来 */
+.rbt-mbar-seg { display: inline-flex; flex: none; box-sizing: border-box; min-height: 32px; padding: 2px; gap: 2px; border-radius: var(--rbd-r-s, 8px); background: var(--rbd-fill, color-mix(in srgb, var(--rbd-text1, #dcdcd2) 12%, transparent)); }
+.rbt-mbar-seg > button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; padding: 0 11px; border-radius: calc(var(--rbd-r-s, 8px) - 2px); cursor: pointer; color: var(--rbd-text2, #9ca1aa); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.rbt-mbar-seg > button > span { position: relative; top: 1px; line-height: 1.2; display: inline-flex; align-items: center; gap: 6px; }
+.rbt-mbar-seg > button > span > .rbt-wi-dot { position: relative; top: -1px; }
+.rbt-mbar-seg > button:hover:not(:disabled) { color: var(--rbd-text1, var(--SmartThemeBodyColor)); }
+.rbt-mbar-seg > button.on { background: color-mix(in srgb, var(--rbd-text1, #dcdcd2) 22%, transparent); color: var(--rbd-text1, var(--SmartThemeBodyColor)); }
+.rbt-mbar-seg > button:disabled { opacity: 0.45; cursor: default; }
+.rbt-mbar-seg > button:focus-visible { outline: 2px solid var(--rbd-accent, #0a84ff); outline-offset: -2px; }
 /* ✕ 退出管理：和顶上的「退出管理」一样 */
 button.rbt-mbar-exit {
   display: grid; place-items: center; line-height: 1; flex: none; width: 32px; height: 32px; border-radius: 50%;
@@ -2083,5 +2092,10 @@ button.rbt-mbar-exit:hover { background: var(--rbd-fill, color-mix(in srgb, var(
   .rbt-mbar > :is(.rbt-mbar-acts, .rbt-mbar-exit, .rbt-mbar-end)::before { display: none; }
   .rbt-mbar-acts button.rbt-mbar-btn { min-height: 40px; padding: 0 8px; gap: 5px; }
   .rbt-mbar-end button.rbt-mbar-btn { min-height: 40px; }
+  .rbt-mbar-seg { min-height: 40px; }
+  .rbt-mbar-seg > button { padding: 0 9px; }
+  /* 世界书的操作多：手机上按钮收紧一点，两行放得下 */
+  .rbt-mbar-acts:has(.rbt-mbar-seg) { gap: 4px; }
+  .rbt-mbar-acts:has(.rbt-mbar-seg) button.rbt-mbar-btn { padding: 0 7px; gap: 4px; }
   .rbt-card-section:has(> .rbt-mbar) > .rbt-card-section-head { top: calc(-1 * var(--rbd-s-3, 12px)); }
 }

@@ -1,0 +1,208 @@
+/**
+ * 红鸟版世界书编辑器的数据部分：条目长什么样、怎么筛选 / 搜索 / 排序、批量改。
+ * 不碰酒馆，也不碰界面，方便写测试。数据就是酒馆世界书文件里的 entries（酒馆的缓存对象本身），
+ * 这里的函数直接改它，改完由调用方用酒馆的 saveWorldInfo 存。
+ */
+import { t } from '../i18n/i18n';
+
+export interface WiEntry {
+  uid: number;
+  key: string[];
+  keysecondary?: string[];
+  comment: string;
+  content: string;
+  constant: boolean;
+  vectorized: boolean;
+  disable: boolean;
+  order: number;
+  position: number;
+  depth: number;
+  role: number;
+  probability: number;
+  useProbability: boolean;
+  outletName?: string;
+  displayIndex?: number;
+  [k: string]: unknown;
+}
+
+export interface WiData { entries: Record<string, WiEntry>; [k: string]: unknown }
+
+/** 酒馆的插入位置编号（world_info_position）。 */
+export const POS = { before: 0, after: 1, anTop: 2, anBottom: 3, atDepth: 4, emTop: 5, emBottom: 6, outlet: 7 } as const;
+/** 按深度插入时的角色（extension_prompt_roles）。 */
+export const ROLE = { system: 0, user: 1, assistant: 2 } as const;
+
+export type Trigger = 'constant' | 'keyword' | 'vector';
+
+export function triggerOf(e: WiEntry): Trigger {
+  if (e.constant) return 'constant';
+  if (e.vectorized) return 'vector';
+  return 'keyword';
+}
+
+export function setTrigger(e: WiEntry, v: Trigger): void {
+  e.constant = v === 'constant';
+  e.vectorized = v === 'vector';
+}
+
+export function roleLabel(role: number): string {
+  return role === ROLE.user ? t('用户') : role === ROLE.assistant ? 'AI' : t('系统');
+}
+
+/** 不带深度的位置名（菜单里用）。 */
+export function positionName(pos: number): string {
+  switch (pos) {
+    case POS.before: return t('角色定义前');
+    case POS.after: return t('角色定义后');
+    case POS.anTop: return t('作者注释前');
+    case POS.anBottom: return t('作者注释后');
+    case POS.emTop: return t('示例消息前');
+    case POS.emBottom: return t('示例消息后');
+    case POS.atDepth: return t('按深度插入');
+    case POS.outlet: return t('出口');
+    default: return t('位置 {n}', { n: pos });
+  }
+}
+
+/** 一行里显示的位置：按深度插入写「深度 4（系统）」，出口写出口名。 */
+export function positionLabel(e: Pick<WiEntry, 'position' | 'depth' | 'role' | 'outletName'>): string {
+  if (e.position === POS.atDepth) return t('深度 {n}（{role}）', { n: e.depth ?? 4, role: roleLabel(e.role ?? 0) });
+  if (e.position === POS.outlet) return e.outletName ? t('出口：{name}', { name: e.outletName }) : t('出口');
+  return positionName(e.position);
+}
+
+/** 插入位置菜单的选项（按深度插入分成三个角色）。 */
+export interface PosChoice { position: number; role?: number; label: string }
+export function positionChoices(): PosChoice[] {
+  return [
+    { position: POS.before, label: positionName(POS.before) },
+    { position: POS.after, label: positionName(POS.after) },
+    { position: POS.emTop, label: positionName(POS.emTop) },
+    { position: POS.emBottom, label: positionName(POS.emBottom) },
+    { position: POS.anTop, label: positionName(POS.anTop) },
+    { position: POS.anBottom, label: positionName(POS.anBottom) },
+    { position: POS.atDepth, role: ROLE.system, label: t('按深度插入（{role}）', { role: roleLabel(ROLE.system) }) },
+    { position: POS.atDepth, role: ROLE.user, label: t('按深度插入（{role}）', { role: roleLabel(ROLE.user) }) },
+    { position: POS.atDepth, role: ROLE.assistant, label: t('按深度插入（{role}）', { role: roleLabel(ROLE.assistant) }) },
+  ];
+}
+
+export function samePos(e: WiEntry, c: PosChoice): boolean {
+  return e.position === c.position && (c.role === undefined || (e.role ?? 0) === c.role);
+}
+
+/** 标题：没写标题就用前几个关键字，再没有就写「未命名」。 */
+export function titleOf(e: WiEntry): string {
+  const c = String(e.comment ?? '').trim();
+  if (c) return c;
+  const k = (e.key ?? []).map((s) => String(s).trim()).filter(Boolean);
+  return k.length ? k.slice(0, 3).join(', ') : t('未命名条目');
+}
+
+export function keysText(e: WiEntry): string {
+  return (e.key ?? []).map((s) => String(s).trim()).filter(Boolean).join(', ');
+}
+
+/** 触发概率：没开「使用概率」或是 100 都当 100。 */
+export function chance(e: WiEntry): number {
+  if (e.useProbability === false) return 100;
+  const p = Number(e.probability);
+  return Number.isFinite(p) ? p : 100;
+}
+
+export type Filter = 'all' | 'on' | 'off' | 'constant' | 'keyword' | 'vector';
+export const FILTERS: Filter[] = ['all', 'on', 'off', 'constant', 'keyword', 'vector'];
+export function filterLabel(f: Filter): string {
+  return { all: t('全部'), on: t('已开启'), off: t('已关闭'), constant: t('常驻'), keyword: t('关键字'), vector: t('向量') }[f];
+}
+
+export type Sort = 'order' | 'title' | 'newest' | 'oldest';
+export const SORTS: Sort[] = ['order', 'title', 'newest', 'oldest'];
+export function sortLabel(s: Sort): string {
+  return { order: t('顺序'), title: t('标题'), newest: t('最新添加'), oldest: t('最早添加') }[s];
+}
+
+function matchFilter(e: WiEntry, f: Filter): boolean {
+  switch (f) {
+    case 'on': return !e.disable;
+    case 'off': return !!e.disable;
+    case 'constant': case 'keyword': case 'vector': return triggerOf(e) === f;
+    default: return true;
+  }
+}
+
+/**
+ * 搜索用的一整段小写文字。书很大（上千条、内容很长）时每打一个字都重新拼会卡，
+ * 所以按条目记一份：标题、关键字、内容都还是原来那个值就直接用（只是算出来的结果，条目没了就跟着没了）。
+ */
+const hayCache = new WeakMap<WiEntry, { c: unknown; k: unknown; s: unknown; t: unknown; h: string }>();
+function hay(e: WiEntry): string {
+  const m = hayCache.get(e);
+  if (m && m.c === e.comment && m.k === e.key && m.s === e.keysecondary && m.t === e.content) return m.h;
+  const h = [e.comment, ...(e.key ?? []), ...(e.keysecondary ?? []), e.content].map((s) => String(s ?? '')).join('\n').toLowerCase();
+  hayCache.set(e, { c: e.comment, k: e.key, s: e.keysecondary, t: e.content, h });
+  return h;
+}
+
+/** 搜标题、关键字（主要和次要）、内容；空格分开的几个词都要出现（不分大小写）。 */
+export function matchQuery(e: WiEntry, q: string): boolean {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const h = hay(e);
+  return words.every((w) => h.includes(w));
+}
+
+const collator = new Intl.Collator(['zh-Hans', 'en'], { numeric: true, sensitivity: 'base' });
+
+/** 按筛选、搜索、排序得到要显示的条目。顺序相同时按 uid，保证每次排出来一样。 */
+export function visibleEntries(data: WiData | null | undefined, opts: { q: string; filter: Filter; sort: Sort }): WiEntry[] {
+  if (!data?.entries) return [];
+  const list = Object.values(data.entries).filter((e) => e && matchFilter(e, opts.filter) && matchQuery(e, opts.q));
+  const byUid = (a: WiEntry, b: WiEntry) => a.uid - b.uid;
+  switch (opts.sort) {
+    case 'title': list.sort((a, b) => collator.compare(titleOf(a), titleOf(b)) || byUid(a, b)); break;
+    case 'newest': list.sort((a, b) => b.uid - a.uid); break;
+    case 'oldest': list.sort(byUid); break;
+    default: list.sort((a, b) => (Number(b.order) || 0) - (Number(a.order) || 0) || byUid(a, b));
+  }
+  return list;
+}
+
+export function counts(data: WiData | null | undefined): { total: number; on: number } {
+  const list = Object.values(data?.entries ?? {});
+  return { total: list.length, on: list.filter((e) => !e.disable).length };
+}
+
+/** 批量改：返回改了几条（已经是这个值的不算）。 */
+export function applyAll(data: WiData, uids: number[], fn: (e: WiEntry) => boolean): number {
+  let n = 0;
+  for (const uid of uids) {
+    const e = data.entries[uid];
+    if (e && fn(e)) n++;
+  }
+  return n;
+}
+
+export const ops = {
+  enable: (v: boolean) => (e: WiEntry) => { if (!e.disable === v) return false; e.disable = !v; return true; },
+  trigger: (v: Trigger) => (e: WiEntry) => { if (triggerOf(e) === v) return false; setTrigger(e, v); return true; },
+  position: (c: PosChoice) => (e: WiEntry) => {
+    if (samePos(e, c)) return false;
+    e.position = c.position;
+    if (c.role !== undefined) e.role = c.role;
+    return true;
+  },
+  order: (v: number) => (e: WiEntry) => { if (e.order === v) return false; e.order = v; return true; },
+};
+
+/** 把输入框里的一串关键字拆开（逗号、中文逗号、换行都算分隔），去掉空的和重复的。 */
+export function splitKeys(text: string): string[] {
+  // 正则关键字（/…/flags）里本来就可能有逗号，整个算一个
+  if (/^\/.+\/[a-z]*$/s.test(text.trim())) return [text.trim()];
+  const out: string[] = [];
+  for (const k of text.split(/[,，\n]/)) {
+    const s = k.trim();
+    if (s && !out.includes(s)) out.push(s);
+  }
+  return out;
+}

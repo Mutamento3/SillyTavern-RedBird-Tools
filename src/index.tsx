@@ -12,6 +12,7 @@ import { render } from 'preact';
 import './style.css';
 import './shell/shell.css';
 import './look/look.css';
+import './wi/wi.css';
 import { LOOK_COPY } from './ui/copy';
 import { installLongTaskLog, installStartupLog, mark, slow, withTimeout } from './st/perf';
 import { applyLook, lookOn, setLook, useBuiltInLook, watchStThemeSwitch, watchSurface } from './look/look';
@@ -29,6 +30,7 @@ import { closeDrawer, installDrawers, openDrawers } from './shell/drawers';
 import { installWorldNote } from './shell/worldNote';
 import { installTTBackdrop } from './shell/ttBackdrop';
 import { installWorldEntries } from './shell/worldEntries';
+import { installWorldEditor } from './wi/mount';
 import { installMesActions, mesLayoutOn, setMesLayout } from './shell/mesActions';
 import { installToLatest } from './shell/toLatest';
 import { installThWatch } from './tools/scripts/th';
@@ -347,6 +349,8 @@ async function init(): Promise<void> {
   // 世界书面板：标题栏列出实际加载的书（可点），换卡后第一次打开时自动打开这张卡的书
   installWorldNote();
   installWorldEntries();
+  // 红鸟版世界书编辑器（三栏界面里，可以一键切回酒馆原版）
+  installWorldEditor();
   // 手机上每条消息的「‹ 2/5 › ✎ ⋯」挪到消息最下面一行
   installMesActions();
   // 聊天往上翻了以后，输入区上方的「↓」：回到最新消息
