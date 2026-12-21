@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyAll, chance, counts, ops, POS, positionChoices, positionLabel, ROLE, splitKeys, titleOf, triggerOf, visibleEntries, type WiData, type WiEntry } from './model';
+import { applyAll, chance, counts, fillTitles, ops, orderFromList, POS, positionChoices, positionLabel, ROLE, splitKeys, titleOf, triggerOf, visibleEntries, type Sort, type WiData, type WiEntry } from './model';
 
 function entry(uid: number, p: Partial<WiEntry> = {}): WiEntry {
   return { uid, key: [], comment: '', content: '', constant: false, vectorized: false, disable: false, order: 100, position: 1, depth: 4, role: 0, probability: 100, useProbability: true, ...p };
@@ -71,5 +71,35 @@ describe('batch changes', () => {
     expect(d.entries[2]).toMatchObject({ position: POS.atDepth, role: ROLE.assistant });
     expect(applyAll(d, [2], ops.position(deep))).toBe(0);
     expect(applyAll(d, [0, 1], ops.order(5))).toBe(2);
+  });
+});
+
+describe('sorting and book tools', () => {
+  const mk = () => ({ entries: {
+    0: { uid: 0, comment: '', key: ['a', 'b'], content: 'xx', order: 5, depth: 1, probability: 50 },
+    1: { uid: 1, comment: 'B', key: [], content: 'xxxxx', order: 9, depth: 4, probability: 100 },
+    2: { uid: 2, comment: 'C', key: ['c'], content: 'x', order: 1, depth: 2 },
+  } } as unknown as WiData);
+  it('sorts by every option deterministically', () => {
+    const d = mk();
+    const ids = (s: Sort) => visibleEntries(d, { q: '', filter: 'all', sort: s }).map((e) => e.uid);
+    expect(ids('order')).toEqual([1, 0, 2]);
+    expect(ids('order-asc')).toEqual([2, 0, 1]);
+    expect(ids('long')).toEqual([1, 0, 2]);
+    expect(ids('short')).toEqual([2, 0, 1]);
+    expect(ids('depth')).toEqual([1, 2, 0]);
+    expect(ids('chance-asc')).toEqual([0, 1, 2]);
+  });
+  it('fills empty titles from keywords only', () => {
+    const d = mk();
+    expect(fillTitles(d)).toBe(1);
+    expect(d.entries[0].comment).toBe('a, b');
+    expect(d.entries[1].comment).toBe('B');
+  });
+  it('writes the list order as descending order values', () => {
+    const d = mk();
+    const list = visibleEntries(d, { q: '', filter: 'all', sort: 'title' });
+    orderFromList(list);
+    expect(list.map((e) => e.order)).toEqual([3, 2, 1]);
   });
 });

@@ -116,10 +116,21 @@ export function filterLabel(f: Filter): string {
   return { all: t('全部'), on: t('已开启'), off: t('已关闭'), constant: t('常驻'), keyword: t('关键字'), vector: t('向量') }[f];
 }
 
-export type Sort = 'order' | 'title' | 'newest' | 'oldest';
-export const SORTS: Sort[] = ['order', 'title', 'newest', 'oldest'];
+export type Sort = 'order' | 'order-asc' | 'title' | 'title-desc' | 'long' | 'short' | 'depth' | 'depth-asc' | 'chance' | 'chance-asc' | 'newest' | 'oldest';
+export const SORTS: Sort[] = ['order', 'order-asc', 'title', 'title-desc', 'long', 'short', 'depth', 'depth-asc', 'chance', 'chance-asc', 'newest', 'oldest'];
 export function sortLabel(s: Sort): string {
-  return { order: t('顺序'), title: t('标题'), newest: t('最新添加'), oldest: t('最早添加') }[s];
+  return {
+    order: t('顺序 大→小'), 'order-asc': t('顺序 小→大'), title: t('标题 A→Z'), 'title-desc': t('标题 Z→A'),
+    long: t('内容 长→短'), short: t('内容 短→长'), depth: t('深度 大→小'), 'depth-asc': t('深度 小→大'),
+    chance: t('触发概率 高→低'), 'chance-asc': t('触发概率 低→高'), newest: t('最新添加'), oldest: t('最早添加'),
+  }[s];
+}
+/** 排序按钮上显示的短名字 */
+export function sortShort(s: Sort): string {
+  return {
+    order: t('顺序'), 'order-asc': t('顺序'), title: t('标题'), 'title-desc': t('标题'), long: t('内容长短'), short: t('内容长短'),
+    depth: t('深度'), 'depth-asc': t('深度'), chance: t('触发概率'), 'chance-asc': t('触发概率'), newest: t('最新添加'), oldest: t('最早添加'),
+  }[s];
 }
 
 function matchFilter(e: WiEntry, f: Filter): boolean {
@@ -161,11 +172,38 @@ export function visibleEntries(data: WiData | null | undefined, opts: { q: strin
   const byUid = (a: WiEntry, b: WiEntry) => a.uid - b.uid;
   switch (opts.sort) {
     case 'title': list.sort((a, b) => collator.compare(titleOf(a), titleOf(b)) || byUid(a, b)); break;
+    case 'title-desc': list.sort((a, b) => collator.compare(titleOf(b), titleOf(a)) || byUid(a, b)); break;
+    case 'long': list.sort((a, b) => len(b) - len(a) || byUid(a, b)); break;
+    case 'short': list.sort((a, b) => len(a) - len(b) || byUid(a, b)); break;
+    case 'depth': list.sort((a, b) => num(b.depth) - num(a.depth) || byUid(a, b)); break;
+    case 'depth-asc': list.sort((a, b) => num(a.depth) - num(b.depth) || byUid(a, b)); break;
+    case 'chance': list.sort((a, b) => chance(b) - chance(a) || byUid(a, b)); break;
+    case 'chance-asc': list.sort((a, b) => chance(a) - chance(b) || byUid(a, b)); break;
     case 'newest': list.sort((a, b) => b.uid - a.uid); break;
     case 'oldest': list.sort(byUid); break;
-    default: list.sort((a, b) => (Number(b.order) || 0) - (Number(a.order) || 0) || byUid(a, b));
+    case 'order-asc': list.sort((a, b) => num(a.order) - num(b.order) || byUid(a, b)); break;
+    default: list.sort((a, b) => num(b.order) - num(a.order) || byUid(a, b));
   }
   return list;
+}
+
+function num(v: unknown): number { const n = Number(v); return Number.isFinite(n) ? n : 0; }
+function len(e: WiEntry): number { return String(e.content ?? '').length; }
+
+/** 没有标题的条目，用关键字当标题（和酒馆原版的「用关键字填空白标题」一样）。返回填了几条。 */
+export function fillTitles(data: WiData): number {
+  let n = 0;
+  for (const e of Object.values(data.entries ?? {})) {
+    if (!e.comment && Array.isArray(e.key) && e.key.length) { e.comment = e.key.join(', ').slice(0, 100); n++; }
+  }
+  return n;
+}
+
+/** 按给的先后写顺序：第一条最大（等于条数），往下依次减 1，最后一条是 1。返回改了几条。 */
+export function orderFromList(list: WiEntry[]): number {
+  let n = 0;
+  list.forEach((e, i) => { const v = list.length - i; if (e.order !== v) { e.order = v; n++; } });
+  return n;
 }
 
 export function counts(data: WiData | null | undefined): { total: number; on: number } {

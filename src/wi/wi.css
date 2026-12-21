@@ -59,9 +59,9 @@ input.rbt-wi-keyin::placeholder { color: var(--t3); }
 
 /* 条目：一行一条 */
 .rbt-wi-list { display: flex; flex-direction: column; gap: 6px; }
-.rbt-wi-row { display: grid; grid-template-columns: minmax(0, 1fr) 76px minmax(90px, 150px) 56px 44px; align-items: center; gap: 10px; min-height: 48px; padding: 4px 8px 4px 12px; border-radius: var(--rbd-r-m); background: var(--g2); }
+.rbt-wi-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 76px minmax(90px, 150px) 56px 28px; align-items: center; gap: 10px; min-height: 48px; padding: 4px 6px 4px 10px; border-radius: var(--rbd-r-m); background: var(--g2); }
 .rbt-wi-row:hover { background: var(--g2h); }
-button.rbt-wi-row.pick { all: unset; box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr) 76px minmax(90px, 150px) 56px 44px; align-items: center; gap: 10px; min-height: 48px; padding: 4px 8px 4px 10px; border-radius: var(--rbd-r-m); background: var(--g2); cursor: pointer; color: var(--t1); }
+button.rbt-wi-row.pick { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 40px minmax(0, 1fr) 76px minmax(90px, 150px) 56px 28px; align-items: center; gap: 10px; min-height: 48px; padding: 4px 6px 4px 10px; border-radius: var(--rbd-r-m); background: var(--g2); cursor: pointer; color: var(--t1); }
 button.rbt-wi-row.pick:hover { background: var(--g2h); }
 button.rbt-wi-row.pick.picked { background: var(--accent-soft); }
 button.rbt-wi-row.pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -76,7 +76,7 @@ button.rbt-wi-main:focus-visible { outline: 2px solid var(--accent); outline-off
 .rbt-wi-pos { color: var(--t2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rbt-wi-order { color: var(--t2); font-size: 12px; text-align: right; padding-right: 6px; font-variant-numeric: tabular-nums; }
 /* 表头：和条目同样的列，左边条数，右边写出两列是什么 */
-.rbt-wi-colhead { display: grid; grid-template-columns: minmax(0, 1fr) 76px minmax(90px, 150px) 56px 44px; align-items: end; gap: 10px; padding: 0 8px 0 12px; margin-bottom: -4px; }
+.rbt-wi-colhead { display: grid; grid-template-columns: 40px minmax(0, 1fr) 76px minmax(90px, 150px) 56px 28px; align-items: end; gap: 10px; padding: 0 6px 0 10px; margin-bottom: -4px; }
 .rbt-wi-colname { color: var(--t3); font-size: 11px; white-space: nowrap; }
 .rbt-wi-colname.end { text-align: right; padding-right: 6px; }
 .rbt-wi-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #4cb782; }
@@ -117,9 +117,9 @@ input.rbt-wi-outlet { width: 160px !important; margin: 0 !important; }
   .rbt-wi-search { flex: 1 1 100%; }
   .rbt-wi-colhead { grid-template-columns: minmax(0, 1fr); }
   .rbt-wi-colname { display: none; }
-  .rbt-wi-row { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; min-height: 56px; }
-  button.rbt-wi-row.pick { grid-template-columns: auto minmax(0, 1fr); gap: 10px; min-height: 56px; }
-  .rbt-wi-togspace { display: none; }
+  .rbt-wi-row, button.rbt-wi-row.pick { grid-template-columns: 40px minmax(0, 1fr) 28px; gap: 10px; min-height: 56px; }
+  .rbt-wi-colhead { grid-template-columns: minmax(0, 1fr); }
+  .rbt-wi-colhead > :not(.rbt-wi-count) { display: none; }
   /* 手机：位置和顺序收进第二行灰字后面，这里不单独占一列 */
   .rbt-wi-row > :is(.rbt-wi-trig, .rbt-wi-pos, .rbt-wi-order) { display: none; }
   .rbt-wi-sub { display: flex; }
@@ -160,29 +160,107 @@ button.rbt-pick-box.rbt-wi-book.open { box-shadow: none; background: var(--g2); 
 .rbt-wi-sub { align-items: center; gap: 6px; }
 .rbt-wi-row, button.rbt-wi-row.pick { min-height: 44px; }
 
-/* 全局展开：已启用的世界书一行；其余按用途分成几列，每列一个小标题，数字框靠右对齐 */
-.rbt-wi-gbooks { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
-.rbt-wi-ggrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px 36px; }
-.rbt-wi-gcol { display: flex; flex-direction: column; min-width: 0; }
-.rbt-wi-gcol > h4 { margin-bottom: 4px; }
-.rbt-wi-gcol .rbt-wi-field { min-height: 32px; gap: 6px; }
-.rbt-wi-gcol .rbt-wi-field > .rbt-wi-label { width: auto; flex: 1 1 auto; min-width: 0; }
-.rbt-wi-gcol input.rbt-wi-num { width: 64px !important; min-height: 28px; height: 28px; }
-.rbt-wi-gcol .rbt-wi-unit { width: 42px; flex: none; }
-.rbt-wi-gcol .rbt-wi-field .rbt-select { flex: 0 1 150px; }
-.rbt-wi-gcol .rbt-check-row { align-items: center; padding-top: 6px; padding-bottom: 6px; font-size: 13px; }
 @media (max-width: 1000px) {
-  .rbt-wi-gcol .rbt-wi-field { min-height: 40px; }
-  .rbt-wi-gcol input.rbt-wi-num { height: 34px; min-height: 34px; }
-  .rbt-wi-gcol .rbt-check-row { min-height: 40px; }
 }
 
-.rbt-wi-row > .rbt-toggle, .rbt-wi-row > :last-child { justify-self: end; }
-/* 全局展开后的内容（外面是通用的 FoldSection） */
-.rbt-wi-global-body { display: flex; flex-direction: column; gap: 14px; padding-top: 4px; }
-.rbt-wi-global-body h4 { margin: 0; font-size: 11px; font-weight: 600; color: var(--t3); }
-.rbt-wi-ggrid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 32px; }
-.rbt-wi-gbooks > h4 { line-height: 26px; }
-.rbt-wi-gcol .rbt-wi-field .rbt-select { flex: 0 1 132px; min-width: 0; }
-@media (max-width: 1000px) { .rbt-wi-ggrid { row-gap: 10px; } .rbt-wi-global-body { gap: 10px; } }
-.rbt-wi-gbooks > h4 { margin: 0 !important; }
+
+/* ===== 这本书：书名一行（太长省略）+「切换 ⌄」+ ⋯；下面一行是谁的书 ===== */
+.rbt-wi-headwrap { display: flex; flex-direction: column; gap: 4px; padding-top: var(--rbd-s-1); }
+.rbt-wi-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+h2.rbt-wi-title-h { flex: 0 1 auto; min-width: 0; margin: 0 6px 0 0; font-size: 22px; font-weight: 700; line-height: 1.3; color: var(--t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rbt-wi-head > .rbt-pick { flex: none; width: auto; }
+button.rbt-wi-switch { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 8px; background: var(--g3); color: var(--t1); font-size: 13px; cursor: pointer; white-space: nowrap; }
+button.rbt-wi-switch > i { font-size: 10px; color: var(--t2); }
+button.rbt-wi-switch:hover { background: var(--g2h); }
+button.rbt-wi-switch.open { background: var(--accent-soft); color: var(--accent-ink); }
+button.rbt-wi-switch.open > i { color: inherit; }
+button.rbt-wi-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rbt-wi-head .rbt-more-btn { width: 40px; height: 32px; min-height: 32px; border-radius: 8px; background: var(--g3); color: var(--t1); }
+.rbt-wi-head .rbt-more-btn:hover { background: var(--g2h); }
+.rbt-wi-owner { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--t2); font-size: 12.5px; }
+.rbt-wi-owner-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rbt-wi-owner-ic { color: var(--t3); font-size: 12px; }
+.rbt-wi-avs { display: inline-flex; flex: none; }
+.rbt-wi-avs > img, .rbt-wi-avs > .more { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; border: 2px solid var(--rbd-panel, var(--rbd-bg1, #1e1e21)); margin-left: -7px; box-sizing: content-box; }
+.rbt-wi-avs > :first-child { margin-left: 0; }
+.rbt-wi-avs > .more { display: inline-grid; place-items: center; background: var(--g3); color: var(--t2); font-size: 9px; }
+.rbt-wi-bookpop .rbt-menu { min-width: 340px; }
+
+/* 条目一行：最左开关，最右 ⌄（看得出能点开）；整行也能点 */
+button.rbt-wi-chev { all: unset; box-sizing: border-box; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; color: var(--t3); cursor: pointer; font-size: 11px; justify-self: end; }
+button.rbt-wi-chev:hover { color: var(--t1); background: var(--g2h); }
+button.rbt-wi-chev:focus-visible { outline: 2px solid var(--accent); }
+span.rbt-wi-chev { width: 28px; }
+.rbt-wi-row > .rbt-toggle, .rbt-wi-row > .rbt-mbar-check { justify-self: start; }
+.rbt-wi-count { display: inline-flex; align-items: center; gap: 10px; }
+button.rbt-wi-collapse { font-size: 12px; }
+
+/* 标题栏：左边「⇄ 酒馆原版界面」，右边「⚙ 全局设置」挨着 ✕ */
+.rbt-wi-headright { display: flex; align-items: center; margin-left: auto; flex: none; }
+button.rbt-wi-globalbtn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 8px; background: var(--g3); color: var(--t1); font-size: 13px; cursor: pointer; white-space: nowrap; }
+button.rbt-wi-globalbtn > i { color: var(--t2); font-size: 12px; }
+button.rbt-wi-globalbtn:hover { background: var(--g2h); }
+button.rbt-wi-globalbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* ===== 浮在最上面的面板（全局设置、关联的角色卡和备注）：电脑上在中间，手机上从底部弹出 ===== */
+.rbt-sheet2-wrap { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 10050; display: flex; align-items: flex-start; justify-content: center; }
+.rbt-sheet2-scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.45); }
+.rbt-sheet2 { position: relative; margin-top: 7vh; width: min(560px, 94vw); max-height: 86vh; display: flex; flex-direction: column; border-radius: 14px; background: var(--rbd-bg1, #1e1e21); color: var(--rbd-text1, #ececf1); box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55); border: 1px solid var(--rbd-line, rgba(255, 255, 255, 0.08)); }
+.rbt-sheet2.wide { width: min(900px, 94vw); }
+.rbt-sheet2-grab { display: none; }
+.rbt-sheet2-head { display: flex; align-items: flex-start; gap: 12px; padding: 16px 16px 8px 20px; }
+.rbt-sheet2-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rbt-sheet2-t > b { font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rbt-sheet2-t > small { font-size: 12px; color: var(--rbd-text3, #6e737c); }
+.rbt-sheet2-body { overflow: auto; padding: 4px 20px 20px; display: flex; flex-direction: column; gap: 12px; }
+
+/* 全局设置：分组的底板，每行左边名字、右边控件 */
+.rbt-wi-gs h4 { margin: 12px 4px 6px; font-size: 12px; font-weight: 600; color: var(--t3); }
+.rbt-wi-gs > h4:first-child { margin-top: 0; }
+.rbt-wi-grp { border-radius: 12px; background: var(--g2); padding: 2px 14px; }
+.rbt-wi-grp.pad { padding: 10px 14px; }
+.rbt-wi-grow-row { display: flex; align-items: center; gap: 12px; min-height: 46px; border-top: 1px solid var(--hair); }
+.rbt-wi-grow-row:first-child { border-top: 0; }
+.rbt-wi-grow-row.chk > .rbt-check-row { flex: 1; margin: 0; padding: 8px 0; align-items: center; font-size: 13px; }
+.rbt-wi-gl { flex: none; width: 108px; font-size: 13px; color: var(--t1); }
+.rbt-wi-grow-row .rbt-select { margin-left: auto; flex: 0 1 180px; min-width: 0; }
+.rbt-wi-gcols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+
+/* ===== 数值滑条：一整条，刻度在里面，拖过的部分填色，数值写在右端 ===== */
+.rbt-ruler { --pos: 0; --x: calc(12px + var(--pos) * (100% - 96px)); position: relative; flex: 1; min-width: 0; height: 34px; border-radius: 9px; background: var(--g3); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+.rbt-ruler:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rbt-ruler-fill { position: absolute; left: 0; top: 0; bottom: 0; width: var(--x); border-radius: 9px 0 0 9px; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 6%, transparent), color-mix(in srgb, var(--accent) 34%, transparent)); pointer-events: none; }
+.rbt-ruler-ticks { position: absolute; left: 12px; right: 84px; top: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
+.rbt-ruler-ticks > i { width: 3px; height: 3px; border-radius: 50%; background: color-mix(in srgb, var(--t1) 30%, transparent); }
+.rbt-ruler-ticks > i.end { width: 2px; height: 10px; border-radius: 1px; }
+.rbt-ruler-thumb { position: absolute; top: 6px; bottom: 6px; left: var(--x); width: 3px; transform: translateX(-50%); border-radius: 2px; background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); pointer-events: none; }
+.rbt-ruler-bubble { position: absolute; bottom: calc(100% + 6px); left: var(--x); transform: translateX(-50%); padding: 2px 9px; border-radius: 12px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+button.rbt-ruler-val { all: unset; box-sizing: border-box; position: absolute; right: 4px; top: 4px; bottom: 4px; min-width: 72px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; border-radius: 6px; font-size: 13px; font-weight: 600; color: var(--t1); font-variant-numeric: tabular-nums; cursor: text; white-space: nowrap; }
+button.rbt-ruler-val > small { font-weight: 400; font-size: 11px; color: var(--t3); }
+button.rbt-ruler-val.none { color: var(--t2); }
+button.rbt-ruler-val:hover { background: var(--g2h); }
+button.rbt-ruler-val:focus-visible { outline: 2px solid var(--accent); }
+input.rbt-ruler-input { position: absolute; right: 4px; top: 4px; bottom: 4px; width: 76px !important; margin: 0 !important; padding: 0 8px !important; min-height: 0 !important; text-align: right; font-size: 13px; font-weight: 600; border-radius: 6px !important; box-shadow: 0 0 0 2px var(--accent) !important; background: var(--accent-soft) !important; }
+
+@media (max-width: 1000px) {
+  .rbt-wi-head { flex-wrap: nowrap; }
+  h2.rbt-wi-title-h { font-size: 20px; flex: 1 1 auto; }
+  .rbt-wi-tools > .rbt-wi-new { margin-left: auto; }
+  /* 手机：筛选、排序、管理、新建条目放得下一行 */
+  .rbt-wi-tools { column-gap: 2px; }
+  .rbt-wi-tools :is(.rbt-home-select, .rbt-home-manage) { padding-left: 7px !important; padding-right: 7px !important; }
+  .rbt-wi-tools > .rbt-wi-new { padding-left: 12px; padding-right: 12px; }
+  /* 手机：面板从底部弹出 */
+  .rbt-sheet2-wrap { align-items: flex-end; }
+  .rbt-sheet2, .rbt-sheet2.wide { margin: 0; width: 100%; max-height: 90vh; border-radius: 16px 16px 0 0; border-bottom: 0; }
+  .rbt-sheet2-grab { display: block; width: 36px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--rbd-text1, #fff) 25%, transparent); margin: 8px auto 0; }
+  .rbt-sheet2-head { padding: 8px 12px 6px 16px; }
+  .rbt-sheet2-body { padding: 4px 16px calc(20px + env(safe-area-inset-bottom)); }
+  .rbt-wi-gcols { grid-template-columns: 1fr; }
+  /* 手机：名字在上、滑条占满一行 */
+  .rbt-wi-grow-row:has(> .rbt-ruler) { flex-wrap: wrap; gap: 6px; padding: 10px 0; }
+  .rbt-wi-grow-row:has(> .rbt-ruler) > .rbt-wi-gl { flex: 1 1 100%; width: auto; }
+  .rbt-ruler { flex: 1 1 100%; height: 38px; }
+  .rbt-wi-grow-row.chk > .rbt-check-row { min-height: 40px; }
+  button.rbt-wi-globalbtn { height: 34px; }
+}

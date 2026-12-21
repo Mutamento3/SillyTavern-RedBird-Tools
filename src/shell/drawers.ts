@@ -376,7 +376,7 @@ function onKeyDown(e: KeyboardEvent): void {
   // Leave Esc to ST's own popups / nested editors when one is open.
   if (nestedOpen()) return;
   // 开着「⋯」小菜单、选择框时，Esc 只关菜单（菜单自己处理）
-  if (document.querySelector('.rbt-float-menu, .rbt-float-asheet, .rbt-more-menu, .rbt-pick.open .rbt-menu, .rbt-menu-portal .rbt-menu, .rbt-asheet')) return;
+  if (document.querySelector('.rbt-float-menu, .rbt-float-asheet, .rbt-more-menu, .rbt-pick.open .rbt-menu, .rbt-menu-portal .rbt-menu, .rbt-asheet, .rbt-sheet2')) return;
   const open = openDrawers.value;
   const ext = extDrawers.value.filter((x) => openExt.value.includes(x.id));
   if (!open.length && !ext.length) return;

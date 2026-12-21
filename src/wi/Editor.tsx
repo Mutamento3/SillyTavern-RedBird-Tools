@@ -1,6 +1,7 @@
 /**
  * 红鸟版世界书编辑器（放在酒馆的世界书面板里，三栏界面才有）。
- * 从上到下一个方向：书 → 全局（默认收起）→ 搜索 / 筛选 / 排序 / 管理 → 条目列表。
+ * 从上到下一个方向：这本书（书名、切换、⋯）→ 搜索 / 筛选 / 排序 / 管理 / 新建条目 → 条目列表。
+ * 全局设置在标题栏右边（对所有聊天都起作用，不属于这本书）。
  * 条目多也不分页：一直往下滚，分批画（useBatch）。点一行展开成一张卡片就地改，可以同时展开好几条。
  * 「管理」和首页、全局工具箱是同一个管理条。右上「酒馆原版」切回酒馆自己的编辑器（别的插件对编辑器的改动都在那边）。
  */
@@ -9,12 +10,16 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n/i18n';
 import { askText, confirmText, loaded, toast } from '../st/st';
 import { Empty, ManageBar, ManageBtn, ManageSeg, pickState, Toggle, useBatch, useTokenCount, CheckRow } from '../ui/common';
-import { MoreMenu } from '../ui/Menu';
-import { FoldSection, MenuAct, Popup, Select } from '../ui/pages/setupParts';
+import { isPhone, MoreMenu } from '../ui/Menu';
+import { MenuAct, Popup, Select, type Opt } from '../ui/pages/setupParts';
+import { Ruler } from '../ui/Ruler';
+import { Sheet } from '../ui/Sheet';
+import { WorldAbout, worldCards } from '../ui/pages/GlobalToolbox';
+import { thumbnailUrl } from '../tools/cards/cards';
 import { IconPicker } from '../shell/Home';
 import { currentBookScopes } from '../tools/flow/capture';
 import {
-  applyAll, chance, counts, FILTERS, filterLabel, ops, POS, positionChoices, positionLabel, samePos, SORTS, sortLabel, splitKeys,
+  applyAll, chance, counts, FILTERS, filterLabel, fillTitles, ops, orderFromList, POS, positionChoices, positionLabel, samePos, SORTS, sortLabel, sortShort, splitKeys,
   titleOf, triggerOf, visibleEntries, type Filter, type PosChoice, type Sort, type Trigger, type WiData, type WiEntry,
 } from './model';
 import {
@@ -135,6 +140,25 @@ export function WiEditor() {
     toast('success', keep ? t('已复制 {n} 条到「{book}」。', { n: moved, book: to }) : t('已移动 {n} 条到「{book}」。', { n: moved, book: to }));
   };
 
+  /** ⋯ ›「用关键字填空白标题」 */
+  const fill = () => {
+    if (!data) return;
+    const n = fillTitles(data);
+    if (!n) { toast('info', t('没有空白标题的条目。')); return; }
+    touch(); save(true);
+    toast('success', t('已用关键字填好 {n} 条的标题。', { n }));
+  };
+  /** ⋯ ›「把当前排序写成顺序」：整本书按现在的排序，第一条顺序最大 */
+  const applyOrder = async () => {
+    if (!data) return;
+    const all = visibleEntries(data, { q: '', filter: 'all', sort });
+    const ok = await confirmText(t('按「{by}」写顺序？', { by: sortLabel(sort) }),
+      t('整本书 {n} 条按现在的排序，第一条的顺序是 {n}，往下依次减 1，最后一条是 1。', { n: all.length }), t('写顺序'));
+    if (!ok) return;
+    orderFromList(all); touch(); save(true);
+    toast('success', t('已改好 {n} 条的顺序。', { n: all.length }));
+  };
+
   const stopManaging = () => { setManaging(false); setPicked(new Set()); };
   const batch = (fn: (e: WiEntry) => boolean) => { if (!data) return; if (applyAll(data, [...picked], fn)) { touch(); save(true); } };
   const askOrder = () => {
@@ -149,8 +173,7 @@ export function WiEditor() {
   if (!book) {
     return (
       <div class="rbt-wi">
-        <Global />
-        <EditorHead book="" />
+        <EditorHead book="" total={0} />
         <Empty>{t('选一本世界书来编辑，或者新建一本。')}</Empty>
       </div>
     );
@@ -164,9 +187,8 @@ export function WiEditor() {
 
   return (
     <div class="rbt-wi" data-lint-spacing="ok">
-      {/* 管理时只管条目：全局藏起来，书也不能换 */}
-      {!managing && <Global />}
-      <EditorHead book={book} locked={managing} onNew={add} />
+      {/* 管理时只管条目：书不能换，书的操作也收起来 */}
+      <EditorHead book={book} total={total} locked={managing} onFill={fill} onApplyOrder={() => { void applyOrder(); }} />
       <div class={'rbt-wi-tools' + (managing ? ' managing' : '')}>
         <label class="rbt-search rbt-wi-search">
           <i class="fa-solid fa-magnifying-glass" />
@@ -175,23 +197,28 @@ export function WiEditor() {
         <IconPicker icon="fa-filter" name={t('筛选')} label={filter === 'all' ? t('筛选') : filterLabel(filter)} title={t('只看开着的、关着的，或某种触发方式的条目')} active={filter !== 'all'}
           value={filter} onChange={(v) => { setFilter(v as Filter); remember('rbt-wi-filter', v); }}
           options={FILTERS.map((f) => ({ value: f, text: filterLabel(f) }))} />
-        <IconPicker icon="fa-arrow-down-wide-short" name={t('排序')} label={t('排序：{by}', { by: sortLabel(sort) })} title={t('排序方式')}
+        <IconPicker icon="fa-arrow-down-wide-short" name={t('排序')} label={isPhone() ? t('排序') : t('排序：{by}', { by: sortShort(sort) })} title={t('排序方式')}
           value={sort} onChange={(v) => { setSort(v as Sort); remember('rbt-wi-sort', v); }}
           options={SORTS.map((s) => ({ value: s, text: sortLabel(s) }))} />
         <button type="button" class={'rbt-home-select rbt-home-manage' + (managing ? ' active' : '')} aria-pressed={managing} disabled={!total}
           onClick={() => (managing ? stopManaging() : setManaging(true))}>
           <i class={`fa-solid ${managing ? 'fa-xmark' : 'fa-list-check'} fa-fw`} /> <span class="rbt-home-picker-text">{managing ? t('退出管理') : t('管理')}</span>
         </button>
+        {!managing && <button type="button" class="rbt-home-btn accent rbt-wi-new" onClick={add}><i class="fa-solid fa-plus" /> {t('新建条目')}</button>}
       </div>
 
       {/* 列表的表头：条数，电脑上再写出右边两列是什么 */}
       {total > 0 && (
-        <div class="rbt-wi-colhead">
-          <span class="rbt-wi-count">{searching ? t('找到 {n} 条（共 {total}）', { n: list.length, total }) : t('{total} 条 · 已开 {on}', { total, on })}</span>
+        <div class={'rbt-wi-colhead' + (managing ? ' pick' : '')}>
+          <span class="rbt-wi-colname">{managing ? '' : t('开关')}</span>
+          <span class="rbt-wi-count">
+            {searching ? t('找到 {n} 条（共 {total}）', { n: list.length, total }) : t('{total} 条 · 已开 {on}', { total, on })}
+            {!managing && open.size >= 2 && <button type="button" class="rbt-linkbtn rbt-wi-collapse" onClick={() => setOpen(new Set())}>{t('全部收起')}</button>}
+          </span>
           <span class="rbt-wi-colname">{t('触发方式')}</span>
           <span class="rbt-wi-colname">{t('插入位置')}</span>
           <span class="rbt-wi-colname end">{t('顺序')}</span>
-          <span class="rbt-wi-colname end">{t('开关')}</span>
+          <span />
         </div>
       )}
 
@@ -226,36 +253,87 @@ export function WiEditor() {
   );
 }
 
-/** 现在编辑的世界书：选书（后面写这本书在这次聊天里怎么加载的）、整本书的操作。管理时锁住（不能换书）。 */
-function EditorHead({ book, locked, onNew }: { book: string; locked?: boolean; onNew?: () => void }) {
-  const [open, setOpen] = useState(false);
+/** 这本书怎么被用到的：书名下面那一行（关联的卡用头像，全局、这个聊天、用户人设写出来） */
+function ownerOf(book: string): { cards: { avatar: string; name: string }[]; text: string; icon?: string } {
+  const cards = worldCards(book);
+  const s = currentBookScopes();
+  if (cards.length === 1) return { cards, text: t('{name}的世界书', { name: cards[0].name }) };
+  if (cards.length > 1) return { cards, text: t('{n} 张角色卡共用', { n: cards.length }) };
+  if (enabledBooks().includes(book)) return { cards, text: t('所有聊天都用'), icon: 'fa-globe' };
+  if (s.chat.has(book)) return { cards, text: t('这个聊天加的'), icon: 'fa-comment' };
+  if (s.persona.has(book)) return { cards, text: t('用户人设的世界书'), icon: 'fa-user' };
+  return { cards, text: t('没有关联角色卡') };
+}
+
+function OwnerLine({ book, total }: { book: string; total: number }) {
+  const o = ownerOf(book);
+  return (
+    <div class="rbt-wi-owner" title={o.cards.length > 1 ? o.cards.map((c) => c.name).join('、') : undefined}>
+      {o.cards.length > 0 && (
+        <span class="rbt-wi-avs" aria-hidden="true">
+          {o.cards.slice(0, 3).map((c) => <img key={c.avatar} src={thumbnailUrl(c.avatar)} alt="" loading="lazy" />)}
+          {o.cards.length > 3 && <span class="more">+{o.cards.length - 3}</span>}
+        </span>
+      )}
+      {o.icon && <i class={`fa-solid ${o.icon} rbt-wi-owner-ic`} aria-hidden="true" />}
+      <span class="rbt-wi-owner-t">{o.text} · {t('{n} 条', { n: total })}</span>
+    </div>
+  );
+}
+
+/** 切换世界书的列表：这个聊天用到的在前（带头像），下面是全部。 */
+function bookOptions(book: string, pick: (name: string) => void): Opt[] {
+  const s = currentBookScopes();
+  const used = new Set([...s.character, ...s.chat, ...s.persona, ...s.global]);
+  const usedGroup = t('这个聊天用到');
+  const allGroup = t('全部世界书');
+  const opt = (name: string, group: string): Opt => {
+    const o = ownerOf(name);
+    return { key: `${group}:${name}`, title: name, sub: o.text, group, lead: o.cards[0] ? thumbnailUrl(o.cards[0].avatar) : undefined, selected: name === book, onPick: () => pick(name) };
+  };
   const names = bookNames();
-  const scope = book ? scopeOf(book) : '';
+  return [...names.filter((n) => used.has(n)).map((n) => opt(n, usedGroup)), ...names.filter((n) => !used.has(n)).map((n) => opt(n, allGroup))];
+}
+
+/** 这本书：书名（大标题，一行，太长省略）、「切换 ⌄」、⋯；下面一行是谁的书、几条。管理时不能换书，⋯ 也收起来。 */
+function EditorHead({ book, total, locked, onFill, onApplyOrder }: { book: string; total: number; locked?: boolean; onFill?: () => void; onApplyOrder?: () => void }) {
+  void wiTick.value;
+  const [open, setOpen] = useState(false);
+  const [about, setAbout] = useState(false);
+  const global = !!book && enabledBooks().includes(book);
+  const picker = (
+    <Popup title={t('切换世界书')} placeholder={t('搜索 {n} 本世界书', { n: bookNames().length })} open={open && !locked} onClose={() => setOpen(false)} cls="rbt-wi-bookpop"
+      top={<>
+        <MenuAct icon="fa-plus" title={t('新建世界书')} onPick={() => { setOpen(false); bookActions.create(); }} />
+        <MenuAct icon="fa-file-import" title={t('导入世界书')} onPick={() => { setOpen(false); bookActions.import(); }} />
+      </>}
+      options={bookOptions(book, (name) => { setOpen(false); openBook(name); })}>
+      <button type="button" class={`rbt-wi-switch ${open ? 'open' : ''}`} disabled={locked} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {book ? t('切换') : t('选择世界书')} <i class={`fa-solid ${open ? 'fa-chevron-up' : 'fa-chevron-down'}`} aria-hidden="true" />
+      </button>
+    </Popup>
+  );
+  if (!book) return <div class="rbt-wi-head">{picker}</div>;
   return (
     <div class="rbt-wi-headwrap">
-      <div class="rbt-wi-label">{t('正在编辑')}</div>
       <div class="rbt-wi-head">
-        <Popup title={t('世界书')} placeholder={t('搜世界书名字')} open={open && !locked} onClose={() => setOpen(false)} cls="rbt-wi-bookpop"
-          top={<>
-            <MenuAct icon="fa-plus" title={t('新建世界书')} onPick={() => { setOpen(false); bookActions.create(); }} />
-            <MenuAct icon="fa-file-import" title={t('导入世界书')} onPick={() => { setOpen(false); bookActions.import(); }} />
-          </>}
-          options={names.map((name) => ({ key: name, title: name, sub: scopeOf(name) || undefined, selected: name === book, onPick: () => { setOpen(false); openBook(name); } }))}>
-          <button type="button" class={`rbt-pick-box rbt-wi-book ${open ? 'open' : ''}`} disabled={locked} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
-            <i class="fa-solid fa-book-atlas rbt-wi-book-icon" aria-hidden="true" />
-            <span class={`rbt-pick-v ${book ? '' : 'rbt-muted'}`}>{book || t('选择世界书')}</span>
-            {scope && <span class="rbt-wi-scope">{scope}</span>}
-            {!locked && <i class={`fa-solid ${open ? 'fa-chevron-up' : 'fa-chevron-down'} rbt-pick-ar`} aria-hidden="true" />}
-          </button>
-        </Popup>
-        {book && !locked && <MoreMenu title={book} items={[
+        <h2 class="rbt-wi-title-h" title={book}>{book}</h2>
+        {!locked && picker}
+        {!locked && <MoreMenu title={book} items={[
+          global
+            ? { icon: 'fa-globe', text: t('取消全局'), onClick: () => setEnabledBooks(enabledBooks().filter((x) => x !== book)) }
+            : { icon: 'fa-globe', text: t('设为全局世界书'), onClick: () => setEnabledBooks([...enabledBooks(), book]) },
+          { icon: 'fa-link', text: t('关联的角色卡和备注…'), onClick: () => setAbout(true) },
+          { icon: 'fa-wand-magic-sparkles', text: t('用关键字填空白标题'), onClick: () => onFill?.() },
+          { icon: 'fa-arrow-down-9-1', text: t('把当前排序写成顺序…'), onClick: () => onApplyOrder?.() },
           { icon: 'fa-file-export', text: t('导出'), onClick: bookActions.export },
           { icon: 'fa-pen', text: t('重命名'), onClick: bookActions.rename },
           { icon: 'fa-clone', text: t('复制'), onClick: bookActions.duplicate },
-          { icon: 'fa-trash-can', text: t('删除'), danger: true, onClick: bookActions.delete },
+          { icon: 'fa-trash-can', text: t('删除世界书'), danger: true, onClick: bookActions.delete },
         ]} />}
-        {book && !locked && onNew && <button type="button" class="rbt-home-btn accent rbt-wi-new" onClick={onNew}><i class="fa-solid fa-plus" /> {t('新建条目')}</button>}
       </div>
+      <OwnerLine book={book} total={total} />
+      {about && <Sheet title={book} sub={t('关联的角色卡和备注')} onClose={() => setAbout(false)}><WorldAbout name={book} /></Sheet>}
     </div>
   );
 }
@@ -266,7 +344,7 @@ export function ModeSwitch({ mode }: { mode: 'red' | 'st' }) {
   return (
     <button type="button" class="rbt-wi-modebtn" title={toSt ? t('酒馆原来的世界书编辑器。别的插件对编辑器的改动在这里') : t('换回红鸟版世界书编辑器')}
       onClick={() => setWiMode(toSt ? 'st' : 'red')}>
-      <i class="fa-solid fa-right-left" aria-hidden="true" />{toSt ? t('酒馆原版') : t('红鸟版')}
+      <i class="fa-solid fa-right-left" aria-hidden="true" />{toSt ? t('酒馆原版界面') : t('红鸟版界面')}
     </button>
   );
 }
@@ -277,57 +355,76 @@ const STRATEGIES = [
   { value: '2', label: t('全局世界书优先') },
 ];
 
-/** 全局：对所有聊天都起作用。默认收起，收起时一行写出要点。 */
-function Global() {
-  void wiTick.value;
-  const on = enabledBooks();
-  const depth = readNum('world_info_depth');
-  const budget = readNum('world_info_budget');
-  const sum = [
-    on.length ? t('已启用 {n} 本：{names}', { n: on.length, names: on.join('、') }) : t('没有启用的世界书'),
-    t('扫描深度 {n}', { n: depth }),
-    t('上下文 {n}%', { n: budget }),
-    ...(readCheck('world_info_recursive') ? [t('递归扫描')] : []),
-  ].join(' · ');
+/** 标题栏右边「⚙ 全局设置」：点开一块面板（手机上从底部弹出） */
+export function GlobalButton() {
+  const [open, setOpen] = useState(false);
   return (
-    <FoldSection title={t('全局（所有聊天）')} summary={sum}>
-        <div class="rbt-wi-global-body">
-          <div class="rbt-wi-gbooks">
-            <h4>{t('已启用的世界书')}</h4>
-            <EnabledBooks on={on} />
+    <>
+      <button type="button" class="rbt-wi-globalbtn" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <i class="fa-solid fa-gear" aria-hidden="true" />{t('全局设置')}
+      </button>
+      {open && <Sheet title={t('全局设置')} sub={t('对所有聊天都起作用')} wide onClose={() => setOpen(false)}><GlobalSettings /></Sheet>}
+    </>
+  );
+}
+
+/** 一行数值设置：名字 + 滑条（滑条范围是常用范围，点数值能输入更大的值） */
+function RulerRow({ id, label, unit, none, max, stops }: { id: string; label: string; unit?: string; none?: boolean; max: number; stops?: number[] }) {
+  const r = numRange(id);
+  return (
+    <div class="rbt-wi-grow-row">
+      <span class="rbt-wi-gl">{label}</span>
+      <Ruler label={label} value={readNum(id)} min={r.min ?? 0} max={Math.min(max, r.max ?? max)} typeMax={r.max} stops={stops} unit={unit} none={none} onChange={(n) => writeNum(id, n)} />
+    </div>
+  );
+}
+
+function GCheck({ id, label }: { id: string; label: string }) {
+  return <div class="rbt-wi-grow-row chk"><CheckRow label={label} checked={readCheck(id)} onChange={(v) => writeCheck(id, v)} /></div>;
+}
+
+/** 全局设置：所有聊天都启用的世界书 + 扫描、匹配关键字、预算、递归四组 */
+function GlobalSettings() {
+  void wiTick.value;
+  return (
+    <div class="rbt-wi-gs">
+      <h4>{t('所有聊天都启用的世界书')}</h4>
+      <div class="rbt-wi-grp pad"><EnabledBooks on={enabledBooks()} /></div>
+      <div class="rbt-wi-gcols">
+        <div>
+          <h4>{t('扫描')}</h4>
+          <div class="rbt-wi-grp">
+            <RulerRow id="world_info_depth" label={t('扫描深度')} unit={t('条消息')} max={20} />
+            <RulerRow id="world_info_min_activations" label={t('至少激活')} unit={t('条')} max={20} />
+            <RulerRow id="world_info_min_activations_depth_max" label={t('不够时最多扫')} unit={t('条消息')} none max={50} />
           </div>
-          <div class="rbt-wi-ggrid">
-            <div class="rbt-wi-gcol">
-              <h4>{t('扫描')}</h4>
-              <NumRow id="world_info_depth" label={t('扫描深度')} unit={t('条消息')} />
-              <NumRow id="world_info_min_activations" label={t('至少激活')} unit={t('条')} />
-              <NumRow id="world_info_min_activations_depth_max" label={t('不够时最多扫')} unit={t('条消息')} zeroIsNone />
-            </div>
-            <div class="rbt-wi-gcol">
-              <h4>{t('匹配关键字')}</h4>
-              <CheckRow label={t('包括名称')} checked={readCheck('world_info_include_names')} onChange={(v) => writeCheck('world_info_include_names', v)} />
-              <CheckRow label={t('区分大小写')} checked={readCheck('world_info_case_sensitive')} onChange={(v) => writeCheck('world_info_case_sensitive', v)} />
-              <CheckRow label={t('匹配整个单词')} checked={readCheck('world_info_match_whole_words')} onChange={(v) => writeCheck('world_info_match_whole_words', v)} />
-              <CheckRow label={t('使用群组评分')} checked={readCheck('world_info_use_group_scoring')} onChange={(v) => writeCheck('world_info_use_group_scoring', v)} />
-            </div>
-            <div class="rbt-wi-gcol">
-              <h4>{t('预算')}</h4>
-              <NumRow id="world_info_budget" label={t('上下文百分比')} unit="%" />
-              <NumRow id="world_info_budget_cap" label={t('Token 上限')} unit="Token" zeroIsNone />
-              <div class="rbt-wi-field">
-                <span class="rbt-wi-label">{t('插入策略')}</span>
-                <Select title={t('插入策略')} value={readSelect('world_info_character_strategy') || '1'} options={STRATEGIES} onChange={(v) => writeSelect('world_info_character_strategy', v)} />
-              </div>
-              <CheckRow label={t('超出预算时提醒')} checked={readCheck('world_info_overflow_alert')} onChange={(v) => writeCheck('world_info_overflow_alert', v)} />
-            </div>
-            <div class="rbt-wi-gcol">
-              <h4>{t('递归')}</h4>
-              <CheckRow label={t('递归扫描')} checked={readCheck('world_info_recursive')} onChange={(v) => writeCheck('world_info_recursive', v)} />
-              <NumRow id="world_info_max_recursion_steps" label={t('最多递归')} unit={t('层')} zeroIsNone />
-            </div>
+          <h4>{t('匹配关键字')}</h4>
+          <div class="rbt-wi-grp">
+            <GCheck id="world_info_include_names" label={t('包括名称')} />
+            <GCheck id="world_info_case_sensitive" label={t('区分大小写')} />
+            <GCheck id="world_info_match_whole_words" label={t('匹配整个单词')} />
+            <GCheck id="world_info_use_group_scoring" label={t('使用群组评分')} />
           </div>
         </div>
-    </FoldSection>
+        <div>
+          <h4>{t('预算')}</h4>
+          <div class="rbt-wi-grp">
+            <RulerRow id="world_info_budget" label={t('上下文百分比')} unit="%" max={100} />
+            <RulerRow id="world_info_budget_cap" label={t('Token 上限')} unit="Token" none max={65536} stops={[0, 1024, 2048, 4096, 8192, 16384, 32768, 65536]} />
+            <div class="rbt-wi-grow-row">
+              <span class="rbt-wi-gl">{t('插入策略')}</span>
+              <Select title={t('插入策略')} value={readSelect('world_info_character_strategy') || '1'} options={STRATEGIES} onChange={(v) => writeSelect('world_info_character_strategy', v)} />
+            </div>
+            <GCheck id="world_info_overflow_alert" label={t('超出预算时提醒')} />
+          </div>
+          <h4>{t('递归')}</h4>
+          <div class="rbt-wi-grp">
+            <GCheck id="world_info_recursive" label={t('递归扫描')} />
+            <RulerRow id="world_info_max_recursion_steps" label={t('最多递归')} unit={t('层')} none max={10} />
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -347,19 +444,6 @@ function EnabledBooks({ on }: { on: string[] }) {
         <button type="button" class="rbt-wi-chip add" disabled={!rest.length} onClick={() => setOpen(!open)}><i class="fa-solid fa-plus" /> {t('添加')}</button>
       </Popup>
     </div>
-  );
-}
-
-/** 数字框：标签在左，框紧跟着，单位在后。zeroIsNone：0 显示成「不限」（框空着），清空也是 0。 */
-function NumRow({ id, label, unit, zeroIsNone }: { id: string; label: string; unit?: string; zeroIsNone?: boolean }) {
-  const v = readNum(id);
-  const r = numRange(id);
-  return (
-    <label class="rbt-wi-field">
-      <span class="rbt-wi-label">{label}</span>
-      <NumBox value={v} min={r.min} max={r.max} none={zeroIsNone} onChange={(n) => writeNum(id, n)} />
-      {unit && <span class="rbt-wi-unit">{unit}</span>}
-    </label>
   );
 }
 
@@ -418,12 +502,13 @@ function EntryRow({ e, onOpen, ...a }: RowActs & { e: WiEntry; onOpen: () => voi
   const p = chance(e);
   return (
     <div class={'rbt-wi-row' + (e.disable ? ' off' : '')} role="listitem">
+      <Toggle checked={!e.disable} title={e.disable ? t('已关闭') : t('已开启')} onChange={(v) => a.edit(e, { disable: !v }, true)} />
       <button type="button" class="rbt-wi-main" aria-expanded={false} onClick={onOpen}>
         <span class="rbt-wi-title"><span class="rbt-wi-name">{titleOf(e)}</span>{p < 100 && <span class="rbt-wi-prob">{p}%</span>}</span>
         <PhoneMeta e={e} />
       </button>
       <RowMeta e={e} />
-      <Toggle checked={!e.disable} title={e.disable ? t('已关闭') : t('已开启')} onChange={(v) => a.edit(e, { disable: !v }, true)} />
+      <button type="button" class="rbt-wi-chev" aria-label={t('展开')} title={t('展开')} onClick={onOpen}><i class="fa-solid fa-chevron-down" aria-hidden="true" /></button>
     </div>
   );
 }
@@ -454,7 +539,7 @@ function PickRowItem({ e, picked, onPick }: { e: WiEntry; picked: boolean; onPic
         <PhoneMeta e={e} />
       </span>
       <RowMeta e={e} />
-      <span class="rbt-wi-togspace" />
+      <span class="rbt-wi-chev" aria-hidden="true" />
     </button>
   );
 }
@@ -481,9 +566,9 @@ function EntryCard({ e, onClose, ...a }: RowActs & { e: WiEntry; onClose: () => 
   return (
     <div class={'rbt-wi-card' + (e.disable ? ' off' : '')} role="listitem">
       <div class="rbt-wi-cardhead">
+        <Toggle checked={!e.disable} title={e.disable ? t('已关闭') : t('已开启')} onChange={(v) => a.edit(e, { disable: !v }, true)} />
         <input class="text_pole rbt-input rbt-wi-titlein" value={String(e.comment ?? '')} placeholder={titleOf(e)} aria-label={t('标题')}
           onInput={(ev) => a.edit(e, { comment: (ev.currentTarget as HTMLInputElement).value })} />
-        <Toggle checked={!e.disable} title={e.disable ? t('已关闭') : t('已开启')} onChange={(v) => a.edit(e, { disable: !v }, true)} />
         <MoveTo book={a.book} open={moving} onClose={() => setMoving(false)} onPick={a.onMove}>{rowMenu(e, a, () => setMoving(true))}</MoveTo>
         <button type="button" class="rbt-iconbtn" title={t('收起')} aria-label={t('收起')} onClick={onClose}><i class="fa-solid fa-chevron-up" /></button>
       </div>

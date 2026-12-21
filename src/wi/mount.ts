@@ -10,7 +10,7 @@ import { createPortal } from 'preact/compat';
 import { saveSettings, settings } from '../st/st';
 import { openDrawers } from '../shell/drawers';
 import { editorBook, installBridge, redrawStEditor } from './bridge';
-import { ModeSwitch, WiEditor } from './Editor';
+import { GlobalButton, ModeSwitch, WiEditor } from './Editor';
 
 export type WiMode = 'red' | 'st';
 export const wiMode = signal<WiMode>('red');
@@ -54,11 +54,30 @@ function headSlot(): HTMLElement | null {
   return slot;
 }
 
+/** 标题栏右边、✕ 前面：「全局设置」按钮的位置。 */
+function rightSlot(): HTMLElement | null {
+  const head = document.querySelector<HTMLElement>('#WorldInfo > .rbt-sheet-head');
+  const x = head?.querySelector<HTMLElement>(':scope > .rbt-titlebar-x');
+  if (!head || !x) return null;
+  let slot = head.querySelector<HTMLElement>(':scope > .rbt-wi-headright');
+  if (!slot) {
+    slot = document.createElement('span');
+    slot.className = 'rbt-wi-headright rbt-scope';
+    x.before(slot);
+  }
+  return slot;
+}
+
 function Root() {
   // 面板关着时不画（书很大时省得白算）
   if (!openDrawers.value.includes('worldinfo')) return null;
   const slot = headSlot();
-  return h(Fragment, {}, slot && createPortal(h(ModeSwitch, { mode: wiMode.value }), slot), wiMode.value === 'red' ? h(WiEditor, {}) : null);
+  const right = rightSlot();
+  const red = wiMode.value === 'red';
+  return h(Fragment, {},
+    slot && createPortal(h(ModeSwitch, { mode: wiMode.value }), slot),
+    right && red && createPortal(h(GlobalButton, {}), right),
+    red ? h(WiEditor, {}) : null);
 }
 
 export function installWorldEditor(): void {

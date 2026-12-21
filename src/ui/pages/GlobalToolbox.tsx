@@ -876,6 +876,25 @@ function WorldsPage() {
   );
 }
 
+/** 一本世界书的「我的备注」和「关联角色卡」：全局工具箱的世界书页和世界书面板的 ⋯ 里是同一块 */
+export function WorldAbout({ name }: { name: string }) {
+  void archiveVersion.value;
+  const cards = overview().byWorld.get(name) ?? [];
+  return (
+    <>
+      <NotesSection kind="world" id={name} />
+      <BoundCards title={t('关联角色卡')} hint={t('与以下角色聊天时，自动加载此世界书。')} cards={cards} back={name} empty={t('还没有关联的角色卡。')} removeText={t('解除关联')} note={t('手动关联')}
+        fixed={(avatar) => (cards.find((c) => c.avatar === avatar)?.world.name === name ? t('角色卡绑定 · 在角色档案中管理') : null)}
+        onAdd={(c) => attachBook(c.avatar, name)} onRemove={(c) => detachBook(c.avatar, name)} />
+    </>
+  );
+}
+
+/** 关联了这本世界书的角色卡（头像、名字），世界书面板书名下面那行用 */
+export function worldCards(name: string): { avatar: string; name: string }[] {
+  return overview().byWorld.get(name) ?? [];
+}
+
 function WorldDetail({ name }: { name: string }) {
   void archiveVersion.value;
   const ov = overview();
@@ -897,10 +916,7 @@ function WorldDetail({ name }: { name: string }) {
           <button type="button" class="rbt-btn rbt-btn-small" onClick={() => openWorldInST(name)}>{t('编辑世界书')} <i class="fa-solid fa-arrow-up-right-from-square" /></button>
         </>}
         note={on ? t('全局世界书：所有角色的聊天均会加载它。') : undefined} />
-      <NotesSection kind="world" id={name} />
-      <BoundCards title={t('关联角色卡')} hint={t('与以下角色聊天时，自动加载此世界书。')} cards={cards} back={name} empty={t('还没有关联的角色卡。')} removeText={t('解除关联')} note={t('手动关联')}
-        fixed={(avatar) => (cards.find((c) => c.avatar === avatar)?.world.name === name ? t('角色卡绑定 · 在角色档案中管理') : null)}
-        onAdd={(c) => attachBook(c.avatar, name)} onRemove={(c) => detachBook(c.avatar, name)} />
+      <WorldAbout name={name} />
       <DeleteOne kind="world" name={name} note={cards.length ? t('关联角色卡：{names}。删除后，这些角色的聊天将无法加载它。', { names: cardsOf(cards) }) : undefined} />
     </div>
   );
