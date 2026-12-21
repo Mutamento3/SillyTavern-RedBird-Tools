@@ -365,8 +365,8 @@ button.rbt-ver.new:hover { background: color-mix(in srgb, var(--rbd-text1, #888)
 .rbt-recent-line1 { display: flex; align-items: baseline; gap: 6px; }
 .rbt-recent-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .rbt-recent-time { flex-shrink: 0; font-size: 11px; color: var(--rbd-text3, #6b707a); }
-/* 「最近」每一行：卡名后面跟存档名。卡名最多占六成，剩下的给存档名，放不下各自省略 */
-.rbt-recent-item .rbt-recent-name { flex: 0 1 auto; max-width: 62%; }
+/* 「最近」每一行：卡名后面跟存档名。同一张卡的几个存档靠存档名分清，所以卡名最多占四成，剩下的给存档名，放不下各自省略 */
+.rbt-recent-item .rbt-recent-name { flex: 0 1 auto; max-width: 40%; }
 /* 颜色和卡名一样（不加粗、小一号），下面那行预览是次要色：两行一眼能分开 */
 .rbt-recent-save { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 /* 没有预览时第二行留空，行高不变 */
