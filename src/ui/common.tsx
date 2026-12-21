@@ -218,7 +218,7 @@ export function ManageBtn({ icon, children, danger, primary, disabled, onClick, 
  */
 export function ManageSeg({ label, disabled, options }: { label: string; disabled?: boolean; options: { key: string; text: ComponentChildren; on: boolean; onClick: () => void }[] }) {
   return (
-    <div class="rbt-mbar-seg" role="group" aria-label={label}>
+    <div class="rbt-vseg rbt-mbar-seg" role="group" aria-label={label}>
       {options.map((o) => <button key={o.key} type="button" class={o.on ? 'on' : ''} aria-pressed={o.on} disabled={disabled} onClick={o.onClick}><span>{o.text}</span></button>)}
     </div>
   );

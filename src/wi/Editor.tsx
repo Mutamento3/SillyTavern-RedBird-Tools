@@ -166,7 +166,7 @@ export function WiEditor() {
     <div class="rbt-wi" data-lint-spacing="ok">
       {/* 管理时只管条目：全局藏起来，书也不能换 */}
       {!managing && <Global />}
-      <EditorHead book={book} locked={managing} />
+      <EditorHead book={book} locked={managing} onNew={add} />
       <div class={'rbt-wi-tools' + (managing ? ' managing' : '')}>
         <label class="rbt-search rbt-wi-search">
           <i class="fa-solid fa-magnifying-glass" />
@@ -178,13 +178,20 @@ export function WiEditor() {
         <IconPicker icon="fa-arrow-down-wide-short" name={t('排序')} label={t('排序：{by}', { by: sortLabel(sort) })} title={t('排序方式')}
           value={sort} onChange={(v) => { setSort(v as Sort); remember('rbt-wi-sort', v); }}
           options={SORTS.map((s) => ({ value: s, text: sortLabel(s) }))} />
-        <span class="rbt-wi-count">{searching ? t('找到 {n} 条（共 {total}）', { n: list.length, total }) : t('{total} 条 · 已开 {on}', { total, on })}</span>
         <button type="button" class={'rbt-home-select rbt-home-manage' + (managing ? ' active' : '')} aria-pressed={managing} disabled={!total}
           onClick={() => (managing ? stopManaging() : setManaging(true))}>
           <i class={`fa-solid ${managing ? 'fa-xmark' : 'fa-list-check'} fa-fw`} /> <span class="rbt-home-picker-text">{managing ? t('退出管理') : t('管理')}</span>
         </button>
-        {!managing && <button type="button" class="rbt-home-btn accent rbt-wi-new" onClick={add}><i class="fa-solid fa-plus" /> {t('新建条目')}</button>}
       </div>
+
+      {/* 列表的表头：条数，电脑上再写出右边两列是什么 */}
+      {total > 0 && (
+        <div class="rbt-wi-colhead">
+          <span class="rbt-wi-count">{searching ? t('找到 {n} 条（共 {total}）', { n: list.length, total }) : t('{total} 条 · 已开 {on}', { total, on })}</span>
+          <span class="rbt-wi-colname">{t('插入位置')}</span>
+          <span class="rbt-wi-colname end">{t('顺序')}</span>
+        </div>
+      )}
 
       <div class="rbt-wi-list" ref={listRef} role="list">
         {!total && <Empty>{t('这本世界书还没有条目。')}</Empty>}
@@ -218,13 +225,13 @@ export function WiEditor() {
 }
 
 /** 现在编辑的世界书：选书（后面写这本书在这次聊天里怎么加载的）、整本书的操作。管理时锁住（不能换书）。 */
-function EditorHead({ book, locked }: { book: string; locked?: boolean }) {
+function EditorHead({ book, locked, onNew }: { book: string; locked?: boolean; onNew?: () => void }) {
   const [open, setOpen] = useState(false);
   const names = bookNames();
   const scope = book ? scopeOf(book) : '';
   return (
     <div class="rbt-wi-headwrap">
-      <div class="rbt-wi-label">{t('现在编辑的世界书')}</div>
+      <div class="rbt-wi-label">{t('正在编辑')}</div>
       <div class="rbt-wi-head">
         <Popup title={t('世界书')} placeholder={t('搜世界书名字')} open={open && !locked} onClose={() => setOpen(false)} cls="rbt-wi-bookpop"
           top={<>
@@ -245,18 +252,20 @@ function EditorHead({ book, locked }: { book: string; locked?: boolean }) {
           { icon: 'fa-clone', text: t('复制'), onClick: bookActions.duplicate },
           { icon: 'fa-trash-can', text: t('删除'), danger: true, onClick: bookActions.delete },
         ]} />}
+        {book && !locked && onNew && <button type="button" class="rbt-home-btn accent rbt-wi-new" onClick={onNew}><i class="fa-solid fa-plus" /> {t('新建条目')}</button>}
       </div>
     </div>
   );
 }
 
-/** 标题栏里「世界书」右边：红鸟版 / 酒馆原版，二选一。 */
+/** 标题栏里「世界书」右边一个小按钮：换到另一个编辑器。 */
 export function ModeSwitch({ mode }: { mode: 'red' | 'st' }) {
+  const toSt = mode === 'red';
   return (
-    <div class="rbt-wi-seg sm rbt-wi-modeseg" role="radiogroup" aria-label={t('编辑器')}>
-      <button type="button" role="radio" aria-checked={mode === 'red'} class={mode === 'red' ? 'on' : ''} onClick={() => setWiMode('red')}>{t('红鸟版')}</button>
-      <button type="button" role="radio" aria-checked={mode === 'st'} class={mode === 'st' ? 'on' : ''} title={t('酒馆原来的世界书编辑器。别的插件对编辑器的改动在这里')} onClick={() => setWiMode('st')}>{t('酒馆原版')}</button>
-    </div>
+    <button type="button" class="rbt-wi-modebtn" title={toSt ? t('酒馆原来的世界书编辑器。别的插件对编辑器的改动在这里') : t('换回红鸟版世界书编辑器')}
+      onClick={() => setWiMode(toSt ? 'st' : 'red')}>
+      <i class="fa-solid fa-right-left" aria-hidden="true" />{toSt ? t('酒馆原版') : t('红鸟版')}
+    </button>
   );
 }
 
@@ -283,7 +292,7 @@ function Global() {
   return (
     <section class={'rbt-wi-global' + (open ? ' open' : '')}>
       <button type="button" class="rbt-wi-global-top" aria-expanded={open} onClick={toggle}>
-        <b>{t('全局')}</b><span class="rbt-wi-scope">{t('所有聊天')}</span>
+        <b>{t('全局')}<span class="rbt-wi-gscope">{t('（{scope}）', { scope: t('所有聊天') })}</span></b>
         {!open && <span class="rbt-wi-global-sum">{sum}</span>}
         <span class="rbt-wi-grow" />
         <i class={`fa-solid ${open ? 'fa-chevron-up' : 'fa-chevron-down'}`} aria-hidden="true" />
@@ -392,18 +401,16 @@ function rowMenu(e: WiEntry, a: RowActs, pickBook: () => void) {
 }
 
 function EntryRow({ e, onOpen, ...a }: RowActs & { e: WiEntry; onOpen: () => void }) {
-  const [moving, setMoving] = useState(false);
   const p = chance(e);
   return (
     <div class={'rbt-wi-row' + (e.disable ? ' off' : '')} role="listitem">
       <Toggle checked={!e.disable} title={e.disable ? t('已关闭') : t('已开启')} onChange={(v) => a.edit(e, { disable: !v }, true)} />
       <button type="button" class="rbt-wi-main" aria-expanded={false} onClick={onOpen}>
         <span class="rbt-wi-title"><Dot e={e} /><span class="rbt-wi-name">{titleOf(e)}</span>{p < 100 && <span class="rbt-wi-prob">{p}%</span>}</span>
-        <span class="rbt-wi-sub">{subText(e)}<span class="rbt-wi-m"> · {positionLabel(e)} · {e.order}</span></span>
+        <span class="rbt-wi-sub">{subText(e)}<span class="rbt-wi-m"> · {positionLabel(e)} · {t('顺序 {n}', { n: e.order })}</span></span>
       </button>
       <span class="rbt-wi-pos">{positionLabel(e)}</span>
-      <span class="rbt-wi-order" title={t('顺序')}>{e.order}</span>
-      <MoveTo book={a.book} open={moving} onClose={() => setMoving(false)} onPick={a.onMove}>{rowMenu(e, a, () => setMoving(true))}</MoveTo>
+      <span class="rbt-wi-order">{e.order}</span>
     </div>
   );
 }
@@ -414,7 +421,7 @@ function MoveTo({ book, open, onClose, onPick, children }: { book: string; open:
   const names = bookNames().filter((n) => n !== book);
   return (
     <Popup title={keep ? t('复制到世界书') : t('移动到世界书')} placeholder={t('搜世界书名字')} open={open} onClose={onClose} cls="rbt-wi-bookpop rbt-wi-movepop"
-      top={<div class="rbt-wi-seg sm" role="group">
+      top={<div class="rbt-vseg rbt-wi-seg sm" role="group">
         <button type="button" class={!keep ? 'on' : ''} aria-pressed={!keep} onClick={() => setKeep(false)}>{t('移动')}</button>
         <button type="button" class={keep ? 'on' : ''} aria-pressed={keep} onClick={() => setKeep(true)}>{t('复制')}</button>
       </div>}
@@ -431,11 +438,10 @@ function PickRowItem({ e, picked, onPick }: { e: WiEntry; picked: boolean; onPic
       <span class={`rbt-mbar-check ${picked ? 'all' : 'none'}`} aria-hidden="true">{picked && <i class="fa-solid fa-check" />}</span>
       <span class="rbt-wi-main">
         <span class="rbt-wi-title"><Dot e={e} /><span class="rbt-wi-name">{titleOf(e)}</span>{p < 100 && <span class="rbt-wi-prob">{p}%</span>}</span>
-        <span class="rbt-wi-sub">{subText(e)}<span class="rbt-wi-m"> · {positionLabel(e)} · {e.order}</span></span>
+        <span class="rbt-wi-sub">{subText(e)}<span class="rbt-wi-m"> · {positionLabel(e)} · {t('顺序 {n}', { n: e.order })}</span></span>
       </span>
       <span class="rbt-wi-pos">{positionLabel(e)}</span>
       <span class="rbt-wi-order">{e.order}</span>
-      <span class="rbt-wi-morespace" />
     </button>
   );
 }
@@ -471,7 +477,7 @@ function EntryCard({ e, onClose, ...a }: RowActs & { e: WiEntry; onClose: () => 
       </div>
       <div class="rbt-wi-cardbody">
         <div class="rbt-wi-label">{t('触发方式')}</div>
-        <div class="rbt-wi-seg" role="group" aria-label={t('触发方式')}>
+        <div class="rbt-vseg rbt-wi-seg" role="group" aria-label={t('触发方式')}>
           {TRIGGERS.map((x) => (
             <button key={x.v} type="button" class={tr === x.v ? 'on' : ''} aria-pressed={tr === x.v}
               onClick={() => { if (tr !== x.v) { ops.trigger(x.v)(e); a.edit(e, {}, true); } }}>

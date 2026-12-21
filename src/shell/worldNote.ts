@@ -64,23 +64,22 @@ function render(): void {
   slot.textContent = slot.title = '';
   const groups = loadedGroups();
   if (!groups.length) {
-    note.textContent = t('现在没有加载任何世界书');
+    note.textContent = t('这个聊天没有用到世界书');
     return;
   }
   const current = selectedBook();
-  note.append(t('已加载 — '));
-  groups.forEach((g, gi) => {
-    if (gi) note.append(t('；'));
-    note.append(`${g.label}${t('：')}`);
-    g.books.forEach((b, bi) => {
-      if (bi) note.append(t('、'));
+  note.append(t('这个聊天用到：'));
+  let n = 0;
+  groups.forEach((g) => {
+    g.books.forEach((b) => {
+      if (n++) note.append(t('、'));
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `rbt-note-book${b === current ? ' active' : ''}`;
       btn.textContent = b;
       btn.title = b === current ? t('编辑器里正在显示这本') : t('在编辑器里打开这本');
       btn.addEventListener('click', () => { openBookInEditor(b); render(); });
-      note.append(btn);
+      note.append(btn, t('（{scope}）', { scope: g.label }));
     });
   });
   note.title = groups.map((g) => `${g.label}${t('：')}${g.books.join(t('、'))}`).join(t('；'));
