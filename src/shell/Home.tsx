@@ -8,7 +8,7 @@ import { matchSearch } from '../core/text';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { openImport } from '../ui/ImportDialog';
 import { Menu } from '../ui/Menu';
-import { ManageBar, ManageBtn, useBatch } from '../ui/common';
+import { ManageBar, ManageBtn, pickState, useBatch } from '../ui/common';
 import { mark } from '../st/perf';
 import { ctx } from '../st/st';
 import { compact } from './Shell';
@@ -300,15 +300,14 @@ function HomeManageBar({ picked, total, onAll, onDone }: { picked: CharItem[]; t
   const allFav = n > 0 && picked.every((x) => x.fav);
   const [tagsOpen, setTagsOpen] = useState(false);
   return (
-    <ManageBar label={t('批量管理')} count={t('已选 {n} 张', { n })} all={{ on: n === total && total > 0, disabled: !total, onClick: onAll }}
-      end={<ManageBtn primary onClick={onDone}>{t('完成')}</ManageBtn>}>
+    <ManageBar label={t('批量管理')} all={{ state: pickState(n, total), disabled: !total, onClick: onAll }} onExit={onDone}>
       <ManageBtn icon="fa-thumbtack" disabled={!n} onClick={() => { void setFavorite(picked, !allFav); }}>{allFav ? t('取消置顶') : t('置顶')}</ManageBtn>
       <span class="rbt-tag-anchor">
         <ManageBtn icon="fa-tags" disabled={!n} pressed={tagsOpen} onClick={() => setTagsOpen(!tagsOpen)}>{t('标签')}</ManageBtn>
         {tagsOpen && n > 0 && <TagMenu picked={picked} onClose={() => setTagsOpen(false)} />}
       </span>
       <ManageBtn icon="fa-download" disabled={!n} onClick={() => { void exportCharacters(picked, 'png'); }}>{t('导出')}</ManageBtn>
-      <ManageBtn icon="fa-trash-can" danger disabled={!n} onClick={() => { void deleteCharacters(picked).then((ok) => { if (ok) onDone(); }); }}>{n ? t('删除（{n}）', { n }) : t('删除')}</ManageBtn>
+      <ManageBtn icon="fa-trash-can" danger disabled={!n} onClick={() => { void deleteCharacters(picked).then((ok) => { if (ok) onDone(); }); }}>{n ? t('删除 ({n})', { n }) : t('删除')}</ManageBtn>
     </ManageBar>
   );
 }
@@ -414,7 +413,7 @@ export function HomeGallery() {
             <IconPicker icon="fa-arrow-down-wide-short" name={t('排序')} label={t('排序：{by}', { by: SORT_TEXT[sort] })} title={t('排序方式')} value={sort} onChange={(v) => setSort(v as CharSort)}
               options={(Object.keys(SORT_TEXT) as CharSort[]).map((k) => ({ value: k, text: SORT_TEXT[k] }))} />
             <button type="button" class={'rbt-home-select rbt-home-manage' + (managing ? ' active' : '')} aria-pressed={managing} title={t('多选：批量置顶、加减标签、导出、删除')} onClick={() => (managing ? stopManaging() : setManaging(true))}>
-              <i class="fa-solid fa-list-check fa-fw" /> <span class="rbt-home-picker-text">{t('管理')}</span>
+              <i class={`fa-solid ${managing ? 'fa-xmark' : 'fa-list-check'} fa-fw`} /> <span class="rbt-home-picker-text">{managing ? t('退出管理') : t('管理')}</span>
             </button>
           </div>
   );
@@ -434,14 +433,16 @@ export function HomeGallery() {
             <button type="button" class={view === 'list' ? 'active' : ''} aria-pressed={view === 'list'} title={t('列表')} aria-label={t('列表')} onClick={() => setView('list')}><i class="fa-solid fa-list" /></button>
           </div>
         </div>
-        {phone && tools}
-        <div class="rbt-home-actions">
+        {phone && !managing && tools}
+        {/* 管理时藏起和多选无关的：导入、新建 */}
+        {!managing && <div class="rbt-home-actions">
           {/* 手机上左栏收在 ☰ 里，导入放到这里（电脑上隐藏，用左栏那个） */}
           <button type="button" class="rbt-home-btn accent rbt-home-import" onClick={() => { void openImport(); }}><i class="fa-solid fa-file-import" /> {t('导入文件')}</button>
           <NewMenu />
-        </div>
+        </div>}
       </header>
-      {!phone && <div class="rbt-home-filters">{tools}</div>}
+      {/* 管理时这一行钉在顶上：列表再长，「退出管理」也一直看得到 */}
+      {(!phone || managing) && <div class={'rbt-home-filters' + (managing ? ' managing' : '')}>{tools}</div>}
       {filter === 'problem' && (
         <div class="rbt-home-note">{t('这些卡缺插件或世界书文件，打开卡也补不上。点进去，在「聊天工具箱 › 角色档案」里看缺什么。')}</div>
       )}

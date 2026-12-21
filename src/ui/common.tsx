@@ -169,29 +169,35 @@ export function Tag({ children, tone, color, title, class: cls }: { children: Co
 
 /**
  * 管理（多选）时底部浮着的那一条：首页的角色、全局工具箱的各个库、全局正则，以后的世界书条目，都用这一个。
- * 左边「已选 N 个」和「全选 / 取消全选」，中间是对选中的操作（删除放最后、红字，写着删几个：「删除（2）」），最右边「完成」。
- * 「全选」只选现在看得到的（搜索、筛选之后剩下的）。「完成」只在这里有一个：列表再长，它也一直看得到。
- * 手机上分两行：上面「已选 N 个 · 全选 … 完成」，下面操作平分一行，按钮和电脑上同一个样子。
+ * 最左边一个圆形勾选（和每一行的勾选一样）+「全选」：点它全选，全选了再点取消全选；选了一部分时勾里是一条横线。选了几个看「删除 (2)」上的数字。
+ * 中间是对选中的操作（按字宽，删除放最后、红字，写着删几个：「删除 (2)」），最右边 ✕ 退出管理（和顶上的「退出管理」一样）。
+ * 这条占满列表的宽度；条上的按钮按字宽。手机上操作在第二行。
  */
-export function ManageBar({ label, count, all, end, children }: {
+export function ManageBar({ label, count, all, onExit, end, children }: {
   /** 读屏用：这条是对什么的操作 */
   label: string;
-  /** 「已选 3 张」，或者别的状态（「选择要移入…的世界书」） */
-  count: ComponentChildren;
-  /** 不给就不显示「全选」 */
-  all?: { on: boolean; disabled?: boolean; onClick: () => void };
-  /** 最右边：默认是「完成」，换成别的时传进来（比如「取消」「移入 3 个」） */
-  end: ComponentChildren;
+  /** 不写就是「全选」；别的状态时换成一句话（「选择要移入…的世界书」） */
+  count?: ComponentChildren;
+  /** 现在看得到的这些，选了多少：none / some / all */
+  all: { state: 'none' | 'some' | 'all'; disabled?: boolean; onClick: () => void };
+  /** 右边的 ✕：退出管理 */
+  onExit?: () => void;
+  /** 右边换成别的按钮时（「取消」「移入 3 个」） */
+  end?: ComponentChildren;
   children?: ComponentChildren;
 }) {
+  const mark = all.state === 'all' ? 'fa-check' : all.state === 'some' ? 'fa-minus' : '';
   return (
     <div class="rbt-mbar" role="toolbar" aria-label={label}>
-      <div class="rbt-mbar-sel">
-        <span class="rbt-mbar-count">{count}</span>
-        {all && <button type="button" class="rbt-mbar-btn" disabled={all.disabled} onClick={all.onClick}>{all.on ? t('取消全选') : t('全选')}</button>}
-      </div>
+      <button type="button" class="rbt-mbar-all" disabled={all.disabled} aria-pressed={all.state === 'all' ? true : all.state === 'some' ? 'mixed' : false}
+        title={all.state === 'all' ? t('取消全选') : t('全选')} onClick={all.onClick}>
+        <span class={`rbt-mbar-check ${all.state}`} aria-hidden="true">{mark && <i class={`fa-solid ${mark}`} />}</span>
+        <span class="rbt-mbar-count">{count ?? t('全选')}</span>
+      </button>
       {children && <div class="rbt-mbar-acts">{children}</div>}
-      <div class="rbt-mbar-end">{end}</div>
+      {end ? <div class="rbt-mbar-end">{end}</div> : onExit && (
+        <button type="button" class="rbt-mbar-exit" title={t('退出管理')} aria-label={t('退出管理')} onClick={onExit}><i class="fa-solid fa-xmark" /></button>
+      )}
     </div>
   );
 }
@@ -204,4 +210,9 @@ export function ManageBtn({ icon, children, danger, primary, disabled, onClick, 
       {chevron && <i class="fa-solid fa-chevron-down rbt-mbar-chev" aria-hidden="true" />}
     </button>
   );
+}
+
+/** 「全选」三种样子：一个都没选 / 选了一部分 / 全选了（只算现在看得到的） */
+export function pickState(picked: number, total: number): 'none' | 'some' | 'all' {
+  return total > 0 && picked >= total ? 'all' : picked > 0 ? 'some' : 'none';
 }

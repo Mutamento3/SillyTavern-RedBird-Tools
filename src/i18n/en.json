@@ -1121,9 +1121,6 @@
   "已是全局": "Already global",
   "已停用": "Off",
   "已停止": "Stopped",
-  "已选 {n} 个": "{n} selected",
-  "已选 {n} 条": "{n} selected",
-  "已选 {n} 张": "{n} selected",
   "已移回全局。": "Moved back to Global.",
   "已隐藏": "Hidden",
   "已用卡里的世界书替换「{name}」。原来的版本已备份。": "Replaced “{name}” with the lorebook from the card. The old version was backed up.",
@@ -1525,5 +1522,6 @@
   "卡绑定了世界书「{world}」，卡里的跟着它变": "Card is linked to lorebook “{world}”; its embedded lorebook follows it",
   "删除存档": "Delete chat",
   "移动": "Move",
-  "删除（{n}）": "Delete ({n})"
+  "删除 ({n})": "Delete ({n})",
+  "退出管理": "Exit"
 }

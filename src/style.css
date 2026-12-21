@@ -2005,53 +2005,81 @@ html.rbt-look body.rbt-usage #chat .mes .tokenCounterDisplay { display: none !im
 
 /* ======================================================== 管理条（多选时底部那一条） ===
    首页的角色、全局工具箱的各个库、全局正则都用这一条（ui/common.tsx 的 ManageBar）。
-   浮在列表上面（圆角、阴影），一眼看出它是钉住的；左边已选几个和「全选」，中间操作，最右边「完成」。 */
+   条占满列表的宽度、浮在底部：[◯ 全选] …… 操作（按字宽）| ✕。手机上操作在第二行。 */
 .rbt-mbar {
   position: sticky; bottom: var(--rbd-s-3, 12px); z-index: 5;
-  display: flex; align-items: center; gap: var(--rbd-s-2, 8px);
-  margin-top: var(--rbd-s-3, 12px); padding: var(--rbd-s-2, 8px) var(--rbd-s-2, 8px) var(--rbd-s-2, 8px) var(--rbd-s-4, 16px);
+  display: flex; align-items: center; gap: var(--rbd-s-1, 4px); box-sizing: border-box;
+  margin-top: var(--rbd-s-3, 12px); padding: 6px;
   border-radius: var(--rbd-r-l, 14px);
-  background: var(--rbd-bg1, #1e1e21);
-  box-shadow: 0 0 0 1px var(--rbd-hairline, rgba(255, 255, 255, 0.07)), 0 12px 32px rgba(0, 0, 0, 0.4);
+  background: var(--rbd-menu, #2c2c30);
+  box-shadow: 0 0 0 1px var(--rbd-hairline, rgba(255, 255, 255, 0.08)), 0 12px 32px rgba(0, 0, 0, 0.45);
 }
-.rbt-mbar-sel { display: flex; align-items: center; gap: var(--rbd-s-2, 8px); min-width: 0; }
-.rbt-mbar-count { font-size: 13px; font-weight: 600; color: var(--rbd-text1, var(--SmartThemeBodyColor)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rbt-mbar-acts { display: flex; align-items: center; gap: var(--rbd-s-2, 8px); margin-left: auto; }
-.rbt-mbar-end { display: flex; align-items: center; gap: var(--rbd-s-2, 8px); }
-.rbt-mbar-acts + .rbt-mbar-end { padding-left: var(--rbd-s-2, 8px); }
-.rbt-mbar-sel + .rbt-mbar-end { margin-left: auto; }
+.rbt-mbar > .rbt-mbar-acts { margin-left: auto !important; }
+.rbt-mbar > .rbt-mbar-acts::before { display: none; }
+/* 三块之间一条细竖线 */
+.rbt-mbar > * + * { position: relative; }
+.rbt-mbar > :is(.rbt-mbar-acts, .rbt-mbar-end, .rbt-mbar-exit) { margin-left: 9px; }
+.rbt-mbar > :is(.rbt-mbar-acts, .rbt-mbar-end, .rbt-mbar-exit)::before {
+  content: ''; position: absolute; left: -7px; top: 50%; width: 1px; height: 20px; transform: translateY(-50%);
+  background: var(--rbd-hairline, rgba(255, 255, 255, 0.12));
+}
+.rbt-mbar button { margin: 0; border: 0; font: inherit; cursor: pointer; }
+.rbt-mbar button:disabled { opacity: 0.4; cursor: default; }
+/* 全选：和每一行一样的圆形勾选 +「已选 N」，整块都能点 */
+button.rbt-mbar-all {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 10px 0 7px;
+  border-radius: var(--rbd-r-s, 8px); background: transparent;
+  color: var(--rbd-text1, var(--SmartThemeBodyColor)); font-size: 13px; font-weight: 600; white-space: nowrap;
+}
+button.rbt-mbar-all:hover:not(:disabled) { background: var(--rbd-fill, color-mix(in srgb, var(--rbd-text1, #dcdcd2) 12%, transparent)); }
+.rbt-mbar-check {
+  display: grid; place-items: center; flex: none; width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%;
+  border: 1.5px solid var(--rbd-text3, #6b707a); color: #fff; font-size: 10px;
+}
+.rbt-mbar-check:is(.some, .all) { border-color: var(--rbd-accent, #0a84ff); background: var(--rbd-accent, #0a84ff); }
+.rbt-mbar-count { overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.rbt-mbar-acts, .rbt-mbar-end { display: flex; align-items: center; gap: var(--rbd-s-1, 4px); }
+/* 操作：按字宽，灰底小按钮 */
 button.rbt-mbar-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  margin: 0; padding: 7px 14px; border: 0; border-radius: var(--rbd-r-s, 8px);
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box;
+  min-height: 32px; padding: 0 12px; border-radius: var(--rbd-r-s, 8px);
   background: var(--rbd-fill, color-mix(in srgb, var(--rbd-text1, #dcdcd2) 12%, transparent));
-  color: var(--rbd-text1, var(--SmartThemeBodyColor)); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer;
+  color: var(--rbd-text1, var(--SmartThemeBodyColor)); font-size: 13px; font-weight: 500; white-space: nowrap;
 }
-button.rbt-mbar-btn:hover { background: var(--rbd-fill-hover, color-mix(in srgb, var(--rbd-text1, #dcdcd2) 18%, transparent)); }
-button.rbt-mbar-btn[aria-expanded='true'] { background: var(--rbd-fill-hover, color-mix(in srgb, var(--rbd-text1, #dcdcd2) 18%, transparent)); }
+button.rbt-mbar-btn:hover:not(:disabled), button.rbt-mbar-btn[aria-expanded='true'] { background: var(--rbd-fill-hover, color-mix(in srgb, var(--rbd-text1, #dcdcd2) 18%, transparent)); }
+button.rbt-mbar-btn i { font-size: 12px; opacity: 0.85; }
+button.rbt-mbar-btn i.rbt-mbar-chev { font-size: 9px; opacity: 0.6; }
 button.rbt-mbar-btn.danger { color: #ff6b61; }
 button.rbt-mbar-btn.primary { background: var(--rbd-accent, #0a84ff); color: #fff; }
-button.rbt-mbar-btn.primary:hover { background: color-mix(in srgb, var(--rbd-accent, #0a84ff) 88%, #fff); }
-button.rbt-mbar-btn:disabled { opacity: 0.4; cursor: default; }
-button.rbt-mbar-btn i { font-size: 12px; }
-button.rbt-mbar-btn i.rbt-mbar-chev { font-size: 9px; opacity: 0.7; }
+button.rbt-mbar-btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--rbd-accent, #0a84ff) 88%, #fff); }
+/* ✕ 退出管理：和顶上的「退出管理」一样 */
+button.rbt-mbar-exit {
+  display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%;
+  background: transparent; color: var(--rbd-text2, #9ca1aa); font-size: 15px;
+}
+button.rbt-mbar-exit:hover { background: var(--rbd-fill, color-mix(in srgb, var(--rbd-text1, #dcdcd2) 12%, transparent)); color: var(--rbd-text1, #dcdcd2); }
 /* 从这条弹出的菜单往上开，不被屏幕底边截掉 */
-.rbt-mbar .rbt-pick .rbt-menu { top: auto; bottom: calc(100% + 8px); }
+.rbt-mbar .rbt-pick .rbt-menu { top: auto; bottom: calc(100% + 10px); }
 .rbt-mbar .rbt-pick.rbt-move .rbt-menu { left: 0; right: auto; }
-/* 「管理」按钮：管理时是按下去的样子（再点一次也是结束） */
+/* 顶上的「管理 / 退出管理」：管理时是按下去的样子 */
 .rbt-panel .rbt-btn.active, .rbt-scope .rbt-btn.active { background: var(--rbd-accent-soft, rgba(10, 132, 255, 0.18)); color: color-mix(in srgb, var(--rbd-accent, #0a84ff) 40%, var(--rbd-text1, #dcdcd2)); }
+/* 管理时，列表标题那一行（标题 +「退出管理」）钉在顶上 */
+.rbt-card-section:has(> .rbt-mbar) > .rbt-card-section-head {
+  /* 钉的位置减掉滚动区上方的内边距（电脑 16、手机 12），不然上面露出一截列表 */
+  position: sticky; top: calc(-1 * var(--rbd-s-4, 16px)); z-index: 6;
+  margin: calc(-1 * var(--rbd-card, 12px)) calc(-1 * var(--rbd-card, 12px)) 0; padding: var(--rbd-card, 12px) var(--rbd-card, 12px) var(--rbd-s-2, 8px);
+  border-radius: var(--rbd-r-m, 12px) var(--rbd-r-m, 12px) 0 0; background: var(--g2, var(--rbd-bg2, #242427));
+}
 
-/* 手机：两行。上面「已选 N 个 · 全选 … 完成」；下面操作平分一行。按钮和电脑上同一个样子（灰底、图标在字前面） */
+/* 手机：两行。上面「◯ 全选 … ✕」；下面操作，按字宽从左排 */
 @media (max-width: 1000px) {
-  .rbt-mbar { flex-wrap: wrap; row-gap: var(--rbd-s-2, 8px); padding: var(--rbd-s-2, 8px) var(--rbd-s-2, 8px) var(--rbd-s-2, 8px) var(--rbd-s-3, 12px); }
-  .rbt-mbar-sel { order: 1; flex: 1 1 auto; }
-  .rbt-mbar-end { order: 2; margin-left: auto; padding-left: 0 !important; }
-  /* 按字的长短分这一行：「删除（12）」比「置顶」长，多给它一点，字不被截断 */
-  .rbt-mbar-acts { order: 3; flex: 1 1 100%; margin-left: 0; gap: var(--rbd-s-1, 4px); }
-  .rbt-mbar-acts > * { flex: 1 1 auto; min-width: 0; }
-  .rbt-mbar-acts button.rbt-mbar-btn { box-sizing: border-box; min-height: 40px; padding: 0 8px; gap: 5px; }
-  /* 外面多包一层的（「标签」「移动」要贴着它弹菜单）：里面的按钮占满这一层 */
-  .rbt-mbar-acts > :not(button) { display: flex; }
-  .rbt-mbar-acts > :not(button) > button.rbt-mbar-btn { flex: 1 1 auto; }
-  .rbt-mbar-acts button.rbt-mbar-btn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  button.rbt-mbar-btn { min-height: 36px; }
+  .rbt-mbar { flex-wrap: wrap; row-gap: 6px; }
+  .rbt-mbar > .rbt-mbar-all { order: 1; flex: 1 1 auto; justify-content: flex-start; min-height: 40px; }
+  .rbt-mbar > :is(.rbt-mbar-exit, .rbt-mbar-end) { order: 2; }
+  .rbt-mbar > .rbt-mbar-exit { width: 40px; height: 40px; }
+  .rbt-mbar > .rbt-mbar-acts { order: 3; flex: 1 1 100%; margin-left: 0 !important; flex-wrap: wrap; }
+  .rbt-mbar > :is(.rbt-mbar-acts, .rbt-mbar-exit, .rbt-mbar-end)::before { display: none; }
+  .rbt-mbar-acts button.rbt-mbar-btn { min-height: 40px; padding: 0 8px; gap: 5px; }
+  .rbt-mbar-end button.rbt-mbar-btn { min-height: 40px; }
+  .rbt-card-section:has(> .rbt-mbar) > .rbt-card-section-head { top: calc(-1 * var(--rbd-s-3, 12px)); }
 }

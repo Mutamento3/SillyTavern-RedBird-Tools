@@ -764,6 +764,13 @@ body.rbt-shell.rbt-home #sheld { visibility: hidden; }
 
 /* 电脑：筛选、排序、管理在搜索框下面，靠右 */
 .rbt-home-filters { display: flex; align-items: center; justify-content: flex-end; margin-bottom: var(--rbd-s-5); }
+/* 管理时，「筛选 · 排序 · 退出管理」这一行钉在顶上：列表再长也能退出 */
+.rbt-home-filters.managing {
+  /* 钉的位置要减掉首页上方的内边距（电脑 --rbd-s-6，手机 --rbd-s-4），不然上面露出一截卡片 */
+  position: sticky; top: calc(-1 * var(--rbd-s-6)); z-index: 6;
+  margin: 0 calc(-1 * var(--rbd-inset)) var(--rbd-s-5); padding: var(--rbd-s-3) var(--rbd-inset);
+  background: var(--rbd-canvas, #0f1012);
+}
 .rbt-home-select {
   width: auto !important; min-width: 0; margin: 0 !important;
   padding: 5px 10px !important; border: 0 !important; border-radius: var(--rbd-r-s) !important;
@@ -1189,6 +1196,7 @@ body.rbt-shell #top-settings-holder .menu_button { white-space: nowrap; }
 
   /* ---- 首页：角色画廊手机一行两张；iPad 竖着这种宽度按宽度排（一行三到五张），两张太大 ---- */
   .rbt-home-gallery { padding: var(--rbd-s-4) var(--rbd-inset) var(--rbd-s-6); }
+  .rbt-home-filters.managing { top: calc(-1 * var(--rbd-s-4)); margin-bottom: var(--rbd-s-3); }
   .rbt-home-head { gap: 10px; }
   .rbt-home-head h1 { font-size: 22px; }
   .rbt-home-search { order: 3; width: 100%; }

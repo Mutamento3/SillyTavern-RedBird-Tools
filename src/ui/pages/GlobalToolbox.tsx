@@ -40,7 +40,7 @@ import { compareVersions, renameSeries, setSeries, sourceFor, sourcesTick, sugge
 import { openDrawer } from '../../shell/drawers';
 import { shortSaveName } from '../../shell/recent';
 import { openBookInEditor } from '../../shell/worldNote';
-import { Empty, NavRow, CheckRow, ManageBar, ManageBtn, Tag, Tip, Toggle, useTokenCount } from '../common';
+import { Empty, NavRow, CheckRow, ManageBar, ManageBtn, Tag, Tip, Toggle, pickState, useTokenCount } from '../common';
 import { attachBook, detachBook, globalValue, heldByCard, keptForCard, modelHolder, presetModel, setCardItem, setGlobal, setGlobalModel, setPresetModel, trueGlobalWorlds } from '../../tools/env/setup';
 import { currentModel, modelLabel, modelsApply, presetBindsConnection, presetConnection, sameModel, SOURCE_LABEL, stModelList, type ModelChoice } from '../../tools/model';
 import { currentDetail, detailStack, GLOBAL_TAB_ICONS, GLOBAL_TAB_LABELS, GLOBAL_TABS, globalTab, goBack, openDetail, setGlobalTab, VIEW_LABELS, type GlobalTab } from '../views';
@@ -292,9 +292,10 @@ function FolderList({ kind, names: allNames, title, search, hint, back, sub, tra
   return (
     <Section sub={embed} title={title} hint={managing ? undefined : hint} actions={
       <>
-        <button type="button" class="rbt-btn rbt-btn-small" onClick={() => { void newFolder(); }}><i class="fa-solid fa-folder-plus" /> {t('新建文件夹')}</button>
-        {/* 「管理」一直在这里：管理时按下去的样子，再点一次也是结束（和底部的「完成」一样） */}
-        <button type="button" class={`rbt-btn rbt-btn-small ${managing ? 'active' : ''}`} aria-pressed={managing} onClick={managing ? done : org.start}><i class="fa-solid fa-list-check" /> {t('管理')}</button>
+        {/* 管理时藏起和多选无关的（新建文件夹：底部「移动」里也能新建） */}
+        {!managing && <button type="button" class="rbt-btn rbt-btn-small" onClick={() => { void newFolder(); }}><i class="fa-solid fa-folder-plus" /> {t('新建文件夹')}</button>}
+        {/* 「管理」点了变成「退出管理」，在同一个位置；管理时这一行钉在顶上 */}
+        <button type="button" class={`rbt-btn rbt-btn-small ${managing ? 'active' : ''}`} onClick={managing ? done : org.start}><i class={`fa-solid ${managing ? 'fa-xmark' : 'fa-list-check'}`} /> {managing ? t('退出管理') : t('管理')}</button>
       </>
     }>
       <ListSearch q={q} setQ={setQ} count={allNames.length} placeholder={search} />
@@ -314,20 +315,21 @@ function FolderList({ kind, names: allNames, title, search, hint, back, sub, tra
       </div>
       {managing && (
         <ManageBar label={t('对选中的{label}', { label })}
-          count={target ? t('选择要移入「{name}」的{label}', { name: target, label }) : t('已选 {n} 个', { n: picked.length })}
-          all={{ on: allOn, disabled: !names.length, onClick: () => setPicked(allOn ? [] : names) }}
-          end={target ? (
+          count={target ? t('选择要移入「{name}」的{label}', { name: target, label }) : undefined}
+          all={{ state: allOn ? 'all' : pickState(picked.length, Infinity), disabled: !names.length, onClick: () => setPicked(allOn ? [] : names) }}
+          onExit={done}
+          end={target && (
             <>
               <ManageBtn onClick={done}>{t('取消')}</ManageBtn>
               <ManageBtn primary disabled={!picked.length} onClick={() => { setSeries(kind, picked, target); done(); }}>{picked.length ? t('移入 {n} 个', { n: picked.length }) : t('移入')}</ManageBtn>
             </>
-          ) : <ManageBtn primary onClick={done}>{t('完成')}</ManageBtn>}>
+          )}>
           {!target && (
             <>
               <Popup title={t('移到文件夹')} open={moving} onClose={() => setMoving(false)} options={folderOptions} cls="rbt-move">
                 <ManageBtn icon="fa-folder-open" chevron disabled={!picked.length} pressed={moving} onClick={() => setMoving(!moving)}>{t('移动')}</ManageBtn>
               </Popup>
-              <ManageBtn icon="fa-trash-can" danger disabled={!deletable.length || busy} onClick={() => { void del(); }}>{busy ? t('正在删除…') : deletable.length ? t('删除（{n}）', { n: deletable.length }) : t('删除')}</ManageBtn>
+              <ManageBtn icon="fa-trash-can" danger disabled={!deletable.length || busy} onClick={() => { void del(); }}>{busy ? t('正在删除…') : deletable.length ? t('删除 ({n})', { n: deletable.length }) : t('删除')}</ManageBtn>
             </>
           )}
         </ManageBar>
