@@ -1630,7 +1630,6 @@
   "把当前排序写成顺序…": "Set order from current sort…",
   "删除世界书": "Delete lorebook",
   "关联的角色卡和备注": "Linked characters and notes",
-  "酒馆原版界面": "SillyTavern UI",
   "红鸟版界面": "RedBird UI",
   "全局设置": "Global settings",
   "对所有聊天都起作用": "Applies to all chats",
@@ -1692,5 +1691,6 @@
   "在酒馆原版里改": "Edit in SillyTavern's editor",
   "不受预算限制": "Ignore budget",
   "超出世界书预算时也照样放进去": "Inserted even when the lorebook budget is used up",
-  "自动化 ID": "Automation ID"
+  "自动化 ID": "Automation ID",
+  "全局世界书设置": "Global lorebook settings"
 }
