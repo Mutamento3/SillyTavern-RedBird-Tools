@@ -28,6 +28,7 @@ import { openFloatMenu } from '../ui/floatMenu';
 import {
   currentChatKey,
   deleteRecentChat,
+  renameRecentChat,
   isCurrentChat,
   openRecentChat,
   refreshRecentSoon,
@@ -240,11 +241,12 @@ function GlobalButton() {
   );
 }
 
-/** 每一行右下角一个「⋯」：置顶、这张卡的所有存档、删除这个存档。 */
+/** 每一行右下角一个「⋯」：置顶、重命名这个存档、这张卡（群组）的所有存档、删除这个存档。 */
 function recentMenu(r: RecentChat, anchor: HTMLElement): void {
   openFloatMenu(anchor, `${r.name} · ${prettyChatName(r.chatId, r.name)}`, [
     { label: r.pinned ? t('取消置顶') : t('置顶'), icon: 'fa-thumbtack', run: () => togglePinnedChat(r) },
-    { label: t('所有存档'), icon: 'fa-clock-rotate-left', run: async () => {
+    { label: t('重命名'), icon: 'fa-pen', run: () => renameRecentChat(r) },
+    { label: r.group ? t('本群组所有存档') : t('本角色所有存档'), icon: 'fa-clock-rotate-left', run: async () => {
       await openRecentChat(r);
       // 等真的换到这个聊天再打开存档页（大聊天载入慢，不等的话会列出上一张卡的存档）
       for (let i = 0; i < 50 && String(ctx().getCurrentChatId?.() ?? '') !== r.chatId; i++) await new Promise((ok) => setTimeout(ok, 100));
@@ -270,7 +272,7 @@ function RecentRow({ r, current }: { r: RecentChat; current: boolean }) {
         <span class="rbt-recent-preview">{r.preview}</span>
       </span>
     </button>
-    <button type="button" class="rbt-recent-more" title={t('置顶、所有存档、删除')} aria-label={t('更多')} aria-haspopup="menu" onClick={(e) => { e.stopPropagation(); recentMenu(r, e.currentTarget as HTMLElement); }}>
+    <button type="button" class="rbt-recent-more" title={t('置顶、重命名、所有存档、删除')} aria-label={t('更多')} aria-haspopup="menu" onClick={(e) => { e.stopPropagation(); recentMenu(r, e.currentTarget as HTMLElement); }}>
       <i class="fa-solid fa-ellipsis" />
     </button>
     </div>
@@ -315,7 +317,7 @@ function ChatList({ q }: { q: string }) {
 
 // 左栏「最近」：按最近聊过排（一行一个存档），或按最近导入排（一行一个角色；刚导入、还没聊过的卡在前一种里看不到）
 type LeftMode = 'chats' | 'added';
-const LEFT_MODE_TEXT: Record<LeftMode, string> = { chats: t('最近聊过'), added: t('最近导入') };
+const LEFT_MODE_TEXT: Record<LeftMode, string> = { chats: t('最近聊过的存档'), added: t('最近导入的角色') };
 const LEFT_MODE_KEY = 'rbt-left-mode';
 const leftMode = signal<LeftMode>((() => { try { return localStorage.getItem(LEFT_MODE_KEY) === 'added' ? 'added' : 'chats'; } catch { return 'chats'; } })());
 function setLeftMode(m: LeftMode): void {
@@ -475,7 +477,7 @@ function LeftColumn() {
         <div class="rbt-left-search">
           <label class="rbt-search">
             <i class="fa-solid fa-magnifying-glass" />
-            <input type="search" placeholder={leftMode.value === 'chats' ? t('搜索聊天') : t('搜索角色')} value={q} onInput={(e) => setQ((e.currentTarget as HTMLInputElement).value)} />
+            <input type="search" placeholder={leftMode.value === 'chats' ? t('搜索存档') : t('搜索角色')} value={q} onInput={(e) => setQ((e.currentTarget as HTMLInputElement).value)} />
           </label>
           {/* 只显示图标；按「最近导入」排时亮起来，下面的分组标题也写着「…导入」 */}
           <IconPicker icon="fa-arrow-down-wide-short" name={t('排序')} label={LEFT_MODE_TEXT[leftMode.value]} title={t('排序方式')} value={leftMode.value} active={leftMode.value === 'added'}
@@ -614,7 +616,7 @@ function NavBar() {
             和电脑状态栏里的人设是同一个入口（打开人设面板） */}
         <div class="rbt-nav-actions">
           {chatId && !open && (
-            <button type="button" class="rbt-icon-btn" title={t('「{name}」的所有存档：换一个、改名、删除', { name })} aria-label={t('存档')} onClick={() => trigger('#option_select_chat')}>
+            <button type="button" class="rbt-icon-btn" title={t('「{name}」的所有存档：换一个、重命名、删除', { name })} aria-label={t('存档')} onClick={() => trigger('#option_select_chat')}>
               <i class="fa-solid fa-clock-rotate-left" />
             </button>
           )}
@@ -645,7 +647,7 @@ function NavBar() {
             </button>
             {/* 顺序（电脑、手机一样）：名字（点了编辑角色）→ 存档 → 新聊天 */}
             {chatId && (
-              <button type="button" class="rbt-gbtn compact rbt-nav-save" title={t('「{name}」的所有存档：换一个、改名、删除', { name })} onClick={() => trigger('#option_select_chat')}>
+              <button type="button" class="rbt-gbtn compact rbt-nav-save" title={t('「{name}」的所有存档：换一个、重命名、删除', { name })} onClick={() => trigger('#option_select_chat')}>
                 <i class="fa-solid fa-clock-rotate-left fa-fw" />
                 <span>{t('存档 · {name}', { name: shortSaveName(chatId, name) })}</span>
                 <i class="fa-solid fa-chevron-down rbt-nav-save-chev" />

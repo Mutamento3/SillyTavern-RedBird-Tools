@@ -5,7 +5,8 @@
  */
 import { signal } from '@preact/signals';
 import { t } from '../i18n/i18n';
-import { canSwitchChat, confirmText, ctx, currentCharacter, openGroup, stModule, toast, type Any } from '../st/st';
+import { askText, canSwitchChat, confirmText, ctx, currentCharacter, openGroup, stModule, toast, type Any } from '../st/st';
+import { cleanChatName } from '../core/chatName';
 import { opening } from '../tools/env/autoapply';
 
 export interface RecentChat {
@@ -210,6 +211,56 @@ export async function deleteRecentChat(r: RecentChat): Promise<void> {
   } catch (e) {
     toast('error', t('没能删除存档「{save}」。请刷新页面再试一次。（{err}）', { save, err: String((e as Error)?.message ?? e) }));
   }
+}
+
+/**
+ * 重命名「最近聊过」里的一个存档。改名用酒馆自己的方法（和存档页里的「重命名」一样，失败时酒馆自己弹窗说明），
+ * 它只顾得上正在聊的这张卡，下面补两件：
+ * - 别的卡：卡上记的「上次打开的存档」是旧名字时改成新名字，不然下次点这张卡会打开一个不存在的存档；
+ * - 置顶：酒馆按页面加载时缓存的置顶改名，加载后在工具箱里点过的置顶会被它盖掉，所以按改名前的置顶重写一遍。
+ */
+export async function renameRecentChat(r: RecentChat): Promise<void> {
+  const input = await askText(t('重命名存档'), r.chatId, t('保存'));
+  if (input === null) return;
+  const to = cleanChatName(input);
+  if (!to) { toast('error', t('存档名不能为空，也不能只有符号。')); return; }
+  if (to === r.chatId) return;
+  const c = ctx();
+  const wasCurrent = isCurrentChat(r);
+  if (wasCurrent && !canSwitchChat()) return;
+  const pinsBefore = pinnedState();
+  const script = await stModule('/script.js');
+  if (!script?.renameGroupOrCharacterChat) { toast('error', t('没能重命名存档「{save}」。请刷新页面再试一次。', { save: prettyChatName(r.chatId, r.name) })); return; }
+  // 酒馆改名成功才发 CHAT_RENAMED；失败时它自己弹窗，这里不再提示
+  let renamed = false;
+  const onRenamed = () => { renamed = true; };
+  c.eventSource?.on?.(c.eventTypes.CHAT_RENAMED, onRenamed);
+  try {
+    // 改正在聊的这个：先把酒馆还没到点的自动保存做掉，不然改名后它会按旧名字再写出一个文件
+    if (wasCurrent) await c.saveChat?.();
+    const characterId = r.group ? undefined : (c.characters ?? []).findIndex((x: Any) => x.avatar === r.avatar);
+    await script.renameGroupOrCharacterChat({ characterId, groupId: r.group || undefined, oldFileName: r.chatId, newFileName: to, loader: true });
+  } finally {
+    c.eventSource?.removeListener?.(c.eventTypes.CHAT_RENAMED, onRenamed);
+  }
+  if (!renamed) return;
+  const char = r.group ? null : (ctx().characters ?? []).find((x: Any) => x.avatar === r.avatar);
+  if (char && char.chat === r.chatId) {
+    char.chat = to;
+    await fetch('/api/characters/merge-attributes', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ avatar: r.avatar, chat: to }) }).catch(() => undefined);
+  }
+  const oldPin = { group: r.group || undefined, avatar: r.avatar || undefined, file_name: r.fileName };
+  if (pinKey(oldPin) in pinsBefore) {
+    const pins = { ...pinsBefore };
+    delete pins[pinKey(oldPin)];
+    const newPin = { ...oldPin, file_name: `${to}.jsonl` };
+    pins[pinKey(newPin)] = newPin;
+    ctx().accountStorage.setItem('pinnedChats', JSON.stringify(pins));
+  } else {
+    ctx().accountStorage.setItem('pinnedChats', JSON.stringify(pinsBefore));
+  }
+  refreshRecentSoon(300);
+  toast('success', t('已将存档重命名为「{save}」。', { save: to }));
 }
 
 /** Group label for the list: 置顶 / 今天 / 昨天 / 7 天内 / 30 天内 / 更早 */

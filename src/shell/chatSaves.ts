@@ -1,7 +1,7 @@
 /**
  * 存档页（酒馆的聊天记录列表）每一条的排法，只在三栏界面里：
  *
- *   存档名 ……………………………… ⋯      （⋯ 里是 改名 / 导出 JSONL / 导出 TXT / 删除…）
+ *   存档名 ……………………………… ⋯      （⋯ 里是 重命名 / 导出 JSONL / 导出 TXT / 删除…）
  *   最后一条消息，最多两行
  *   11/7 15:37 · 3.6 KB · 7 条消息
  *
@@ -47,7 +47,7 @@ function press(el: Element | null): void {
 function openMenu(block: Element, anchor: HTMLElement): void {
   const name = block.querySelector('.select_chat_block_filename')?.textContent?.trim() ?? t('存档');
   openFloatMenu(anchor, name, [
-    { label: t('改名'), icon: 'fa-pen', run: () => press(block.querySelector('.renameChatButton')) },
+    { label: t('重命名'), icon: 'fa-pen', run: () => press(block.querySelector('.renameChatButton')) },
     { label: t('导出 JSONL'), icon: 'fa-file-export', run: () => press(block.querySelector('.exportRawChatButton')) },
     { label: t('导出 TXT'), icon: 'fa-file-lines', run: () => press(block.querySelector('.exportChatButton')) },
     { label: t('删除…'), icon: 'fa-trash-can', danger: true, run: () => press(block.querySelector('.PastChat_cross')) },
@@ -62,7 +62,7 @@ function enhance(block: Element): void {
   const more = document.createElement('button');
   more.type = 'button';
   more.className = 'rbt-chat-more';
-  more.title = t('改名、导出、删除');
+  more.title = t('重命名、导出、删除');
   more.setAttribute('aria-label', t('更多'));
   more.setAttribute('aria-haspopup', 'menu');
   more.innerHTML = '<i class="fa-solid fa-ellipsis"></i>';
