@@ -286,7 +286,8 @@ export interface RbtSettings {
   /** 当作思考的标签名；没有就用默认名单（core/think.ts）。 */
   thinkTags?: string[];
   /** Lorebook backups written to data/<user>/user/files before overwriting. */
-  worldBackups: { file: string; world: string; at: string }[];
+  /** card = 卡里那份的头像文件名，n = 条目数：备份时记下，列表不用下载整个文件（旧的备份第一次打开时补上） */
+  worldBackups: { file: string; world: string; at: string; card?: string; n?: number }[];
   /** 每张卡里自带的几样东西，看到完整的卡时记下（见 cards.ts cardFacts）。不进 redbird-tools.json：丢了下次打开卡再记。 */
   cardFacts?: Record<string, CardFacts>;
 }

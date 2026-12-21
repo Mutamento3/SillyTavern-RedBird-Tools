@@ -32,7 +32,7 @@ import {
   worldNames,
   type CardInfo,
 } from '../../tools/cards/cards';
-import { backupCardName, backupInfo, backupInfoTick, loadBackupInfos, restoreBackup, worldBackups, type WorldBackup } from '../../tools/cards/worldBackups';
+import { backupCardName, backupInfoTick, backupMissing, cardBoundWorld, loadBackupInfos, restoreBackup, worldBackups, type WorldBackup } from '../../tools/cards/worldBackups';
 import { backupTime } from '../../core/cards';
 import { envReport, refreshEnv, type EnvItem } from '../../tools/env/env';
 import { currentBookScopes } from '../../tools/flow/capture';
@@ -1022,16 +1022,20 @@ function BackupRow({ b }: { b: WorldBackup }) {
   // 行自己读一下：@preact/signals 下，属性没变的子组件不跟着父组件重画
   void backupInfoTick.value;
   void archiveVersion.value;
-  const info = backupInfo(b.file);
   const [busy, setBusy] = useState(false);
-  const name = info?.card ? t('「{card}」卡里的世界书', { card: backupCardName(b, info) }) : t('「{name}」', { name: b.world });
-  const parts = [info?.card ? t('更新角色卡前') : t('替换世界书前'), backupTime(b.at)];
-  let can = !!info && !info.missing;
-  if (info?.missing) parts.push(t('备份文件已不在'));
-  else if (info) {
-    parts.push(t('{n} 条', { n: info.count }));
-    if (info.card && !findChar(info.avatar)) { parts.push(t('角色卡已删除')); can = false; }
-    else if (!info.card && !worldNames().includes(b.world)) parts.push(t('世界书已删除'));
+  // 0.6.76 以前的备份第一次打开时才知道是哪种、几条；还没查到时先不给按钮
+  const known = b.n !== undefined;
+  const isCard = !!b.card;
+  const name = isCard ? t('「{card}」卡里的世界书', { card: backupCardName(b) }) : t('「{name}」', { name: b.world });
+  const parts = [isCard ? t('更新角色卡前') : t('替换世界书前'), backupTime(b.at)];
+  let can = known;
+  if (backupMissing(b.file)) { parts.push(t('备份文件已不在')); can = false; }
+  else if (known) {
+    parts.push(t('{n} 条', { n: b.n! }));
+    const bound = isCard ? cardBoundWorld(b) : '';
+    if (isCard && !findChar(b.card!)) { parts.push(t('角色卡已删除')); can = false; }
+    else if (bound) { parts.push(t('卡绑定了世界书「{world}」，卡里的跟着它变', { world: bound })); can = false; }
+    else if (!isCard && !worldNames().includes(b.world)) parts.push(t('世界书已删除'));
   }
   return (
     <div class="rbt-link-row rbt-backup-row" title={t('酒馆的 user/files 文件夹里：{file}', { file: b.file })}>

@@ -343,9 +343,14 @@ export async function backupWorld(name: string): Promise<string> {
     body: JSON.stringify({ name: file, data: toBase64(JSON.stringify({ ...data, rbtBackupOf: name }, null, 2)) }),
   });
   if (!res.ok) throw new Error(t('备份失败：{status} {text}', { status: res.status, text: await res.text() }));
-  settings().worldBackups.push({ file, world: name, at: new Date().toISOString() });
+  settings().worldBackups.push({ file, world: name, at: new Date().toISOString(), n: Object.keys(data.entries ?? {}).length });
   saveSettings();
   return file;
+}
+
+/** 条目数：卡里的 entries 是数组，世界书文件里是对象 */
+export function entryCount(entries: unknown): number {
+  return Array.isArray(entries) ? entries.length : entries && typeof entries === 'object' ? Object.keys(entries).length : 0;
 }
 
 /** 把卡里自带的世界书存一个备份文件（全局工具箱 › 备份里能恢复）。world = 列表里写的名字（卡绑的世界书名）。 */
@@ -353,7 +358,7 @@ export async function backupCardBook(avatar: string, world: string, book: Any): 
   const file = backupFileName(`${world}（卡里原来的）`, new Date());
   const res = await fetch('/api/files/upload', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ name: file, data: toBase64(JSON.stringify({ character_book: book, rbtBackupOf: avatar }, null, 2)) }) });
   if (!res.ok) throw new Error(t('备份失败：{status}', { status: res.status }));
-  settings().worldBackups.push({ file, world, at: new Date().toISOString() });
+  settings().worldBackups.push({ file, world, at: new Date().toISOString(), card: avatar, n: entryCount(book.entries) });
   saveSettings();
 }
 

@@ -1523,8 +1523,11 @@
   "更新角色卡前": "Before updating the character",
   "替换世界书前": "Before replacing the lorebook",
   "备份文件已不在": "Backup file is gone",
-  "{n} 条": "{n} entries",
+  "{n} 条": "{n} {n|entry|entries}",
   "角色卡已删除": "Character deleted",
   "世界书已删除": "Lorebook deleted",
-  "全部更新（{n}）": "Update all ({n})"
+  "全部更新（{n}）": "Update all ({n})",
+  "没能读取备份文件。请再试一次。": "Couldn't read the backup file. Please try again.",
+  "「{card}」绑定了世界书「{world}」，卡里的世界书会跟着它变，没有恢复。": "“{card}” is linked to lorebook “{world}”, and its embedded lorebook follows that one, so nothing was restored.",
+  "卡绑定了世界书「{world}」，卡里的跟着它变": "Card is linked to lorebook “{world}”; its embedded lorebook follows it"
 }
