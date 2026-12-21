@@ -59,9 +59,14 @@ function scopeOf(name: string): string {
 export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded?: boolean; onGone?: () => void } = {}) {
   void wiTick.value;
   const book = fixed ?? editorBook();
-  const [data, setData] = useState<WiData | null>(null);
+  // 书名和它的数据放在一起：换书后、新书还没读到时，data 是空的，不会把上一本的条目当成这本来改、来存
+  const [loadedBook, setLoaded] = useState<{ name: string; data: WiData | null } | null>(null);
+  const data = loadedBook && loadedBook.name === book ? loadedBook.data : null;
+  const loading = !!book && (!loadedBook || loadedBook.name !== book);
+  // rev：重画；order：重新筛选、排序。打字（标题、内容这些）只加 rev，正在改的那条不会跳走、也不会因为不再符合搜索而消失
   const [rev, setRev] = useState(0);
-  const touch = () => setRev((r) => r + 1);
+  const [order, setOrder] = useState(0);
+  const touch = (reorder = true) => { setRev((r) => r + 1); if (reorder) setOrder((r) => r + 1); };
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<Filter>(() => remembered('rbt-wi-filter', 'all', FILTERS));
   const [sort, setSort] = useState<Sort>(() => remembered('rbt-wi-sort', 'order', SORTS));
@@ -70,17 +75,22 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const listRef = useRef<HTMLDivElement>(null);
 
-  // 书换了、或者别处改了这本书：重新拿（拿到的是酒馆缓存里的同一个对象，别处可能直接改了它，所以总是重新算一遍）
+  // 书换了、或者别处改了这本书：重新拿（酒馆缓存每次给一份新拷贝，里面是最后一次存的内容）
   useEffect(() => {
     let live = true;
-    if (!book) { setData(null); return; }
-    void loadBook(book).then((d) => { if (live) { setData(d); touch(); } });
+    if (!book) { setLoaded(null); return; }
+    void loadBook(book).then((d) => {
+      if (!live) return;
+      // 全局工具箱里这本书没了（别处重命名、删掉了）：回到书库
+      if (!d && fixed && !bookNames().includes(fixed)) { onGone?.(); return; }
+      setLoaded({ name: book, data: d }); touch();
+    });
     return () => { live = false; };
   }, [book, wiTick.value]);
   // 换书时清掉展开、选择和搜索
   useEffect(() => { setOpen(new Set()); setPicked(new Set()); setManaging(false); setQ(''); }, [book]);
 
-  const list = useMemo(() => visibleEntries(data, { q, filter, sort }), [data, rev, q, filter, sort]);
+  const list = useMemo(() => visibleEntries(data, { q, filter, sort }), [data, order, q, filter, sort]);
   const { total, on } = useMemo(() => counts(data), [data, rev]);
   const scroller = useRef<HTMLElement | null>(null);
   // 分批画：面板里看酒馆面板的滚动；全局工具箱里看屏幕（null）
@@ -89,8 +99,10 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
   useEffect(() => setN(STEP), [q, filter, sort, book]);
 
   const save = (now: boolean) => { if (book && data) void saveBook(book, data, now); };
-  const edit = (e: WiEntry, patch: Partial<WiEntry>, now = false) => { Object.assign(e, patch); touch(); save(now); };
-  const toggleOpen = (uid: number) => setOpen((s) => { const x = new Set(s); if (x.has(uid)) x.delete(uid); else x.add(uid); return x; });
+  // now=false 是打字类的改动：只重画，不重新排序（见上面 rev / order）
+  const edit = (e: WiEntry, patch: Partial<WiEntry>, now = false) => { Object.assign(e, patch); touch(now); save(now); };
+  // 收起一条时重新排一次序（打字时没排）
+  const toggleOpen = (uid: number) => { setOpen((s) => { const x = new Set(s); if (x.has(uid)) x.delete(uid); else x.add(uid); return x; }); setOrder((r) => r + 1); };
 
   const add = () => {
     if (!book || !data) return;
@@ -113,10 +125,24 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
     const kept = uids.map((u) => data.entries[u]).filter(Boolean).map((e) => structuredClone(e));
     for (const u of uids) await deleteEntry(data, u);
     setPicked(new Set()); touch(); save(true);
-    const target = data;
     toast('success', t('已删除 {n} 条。点这里撤销。', { n: kept.length }), undefined, {
       timeOut: 8000,
-      onclick: () => { for (const e of kept) if (!target.entries[e.uid]) target.entries[e.uid] = e; touch(); void saveBook(book, target, true); },
+      // 酒馆的缓存每次读都给一份新拷贝，这 8 秒里存过、重读过，手上这份可能已经旧了：先拿最新的再放回去
+      onclick: async () => {
+        const target = await loadBook(book);
+        if (!target) return;
+        for (const e of kept) {
+          // 这 8 秒里新建或复制的条目可能占了原来的编号：换一个空的
+          let uid = e.uid;
+          if (target.entries[uid]) {
+            const free = loaded.worldInfo?.getFreeWorldEntryUid?.(target);
+            if (!Number.isInteger(free)) continue;
+            uid = free;
+          }
+          target.entries[uid] = { ...e, uid };
+        }
+        touch(); void saveBook(book, target, true);
+      },
     });
   };
 
@@ -214,7 +240,7 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
           onClick={() => (managing ? stopManaging() : setManaging(true))}>
           <i class={`fa-solid ${managing ? 'fa-xmark' : 'fa-list-check'} fa-fw`} /> <span class="rbt-home-picker-text">{managing ? t('退出管理') : t('管理')}</span>
         </button>
-        {!managing && <button type="button" class="rbt-home-btn accent rbt-wi-new" onClick={add}><i class="fa-solid fa-plus" /> {t('新建条目')}</button>}
+        {!managing && <button type="button" class="rbt-home-btn accent rbt-wi-new" disabled={!data} onClick={add}><i class="fa-solid fa-plus" /> {t('新建条目')}</button>}
       </div>
 
       {/* 列表的表头：条数，电脑上再写出右边两列是什么 */}
@@ -233,7 +259,8 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
       )}
 
       <div class="rbt-wi-list" ref={listRef} role="list">
-        {!total && <Empty>{t('这本世界书还没有条目。')}</Empty>}
+        {loading && <Empty>{t('正在打开「{name}」', { name: book })}</Empty>}
+        {!loading && !total && <Empty>{t('这本世界书还没有条目。')}</Empty>}
         {total > 0 && !list.length && <Empty>{t('没有符合的条目。')}</Empty>}
         {shown.map((e) => (managing
           ? <PickRowItem key={e.uid} e={e} picked={picked.has(e.uid)} onPick={() => setPicked((s) => { const x = new Set(s); if (x.has(e.uid)) x.delete(e.uid); else x.add(e.uid); return x; })} />
@@ -817,8 +844,8 @@ function MoreSettings({ e, a }: { e: WiEntry; a: RowActs }) {
 /** 关键字：一个个小块，输入后回车（或逗号）加上，退格删掉最后一个。 */
 function KeyInput({ keys, onChange }: { keys: string[]; onChange: (keys: string[]) => void }) {
   const [text, setText] = useState('');
-  const commit = () => {
-    const add = splitKeys(text).filter((k) => !keys.includes(k));
+  const commit = (value = text) => {
+    const add = splitKeys(value).filter((k) => !keys.includes(k));
     setText('');
     if (add.length) onChange([...keys, ...add]);
   };
@@ -833,14 +860,14 @@ function KeyInput({ keys, onChange }: { keys: string[]; onChange: (keys: string[
       <input class="rbt-wi-keyin" value={text} placeholder={keys.length ? '' : t('输入后回车')} aria-label={t('添加关键字')}
         onInput={(ev) => {
           const v = (ev.currentTarget as HTMLInputElement).value;
-          if (/[,，]$/.test(v) && !/^\//.test(v)) { setText(v.slice(0, -1)); setTimeout(commit); return; }
+          if (/[,，]$/.test(v) && !/^\//.test(v)) { commit(v.slice(0, -1)); return; }
           setText(v);
         }}
         onKeyDown={(ev) => {
           if (ev.key === 'Enter') { ev.preventDefault(); commit(); }
           else if (ev.key === 'Backspace' && !text && keys.length) onChange(keys.slice(0, -1));
         }}
-        onBlur={commit} />
+        onBlur={() => commit()} />
     </div>
   );
 }

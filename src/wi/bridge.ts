@@ -2,7 +2,8 @@
  * 红鸟版世界书编辑器和酒馆之间的那一层。原则：不另存一份数据、不另记一份状态。
  * - 正在编辑哪本书：就是酒馆编辑器下拉框（#world_editor_select）选的那本。工具箱别处（自动打开这张卡的书、
  *   从全局工具箱点书名打开）都是改这个下拉框，红鸟版跟着变。
- * - 书的数据：酒馆缓存里的那个对象（loadWorldInfo 给的就是它，酒馆自己的编辑器也改它），改完用酒馆的 saveWorldInfo 存。
+ * - 书的数据：loadWorldInfo 从酒馆缓存里拿，每次拿到的都是一份新拷贝；改完用酒馆的 saveWorldInfo 存，它会把缓存换成我们这份。
+ *   所以隔了一段时间（比如撤销）再改，要先重新拿一次，不要改手上那份旧的。
  * - 全局设置：改酒馆面板里原来的那些输入框并触发事件，由酒馆自己的代码记下、存档、通知别的插件。
  * - 整本书的操作（新建、导入、导出、重命名、复制、删除）：点酒馆原来的按钮，用酒馆自己的确认框和流程。
  */
@@ -36,6 +37,9 @@ export function openBook(name: string): void {
 
 export async function loadBook(name: string): Promise<WiData | null> {
   if (!name) return null;
+  // 已经不在了（比如刚重命名、刚删掉）：不要去拿，酒馆会当成一本空书缓存起来，再存就又建出一本空的
+  const names = bookNames();
+  if (names.length && !names.includes(name)) return null;
   const data = await loaded.worldInfo?.loadWorldInfo?.(name);
   return data && typeof data === 'object' && data.entries ? (data as WiData) : null;
 }
@@ -60,19 +64,30 @@ function clickSt(id: string): void {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** 酒馆按钮上现在绑的 click 处理函数（酒馆每画一次编辑器就换一个新的） */
+function stHandler(id: string): unknown {
+  const el = document.getElementById(id);
+  const $ = window.jQuery as unknown as { _data?: (el: Element, key: string) => Record<string, { handler: unknown }[]> | undefined } | undefined;
+  return el && $?._data ? $._data(el, 'events')?.click?.[0]?.handler ?? null : null;
+}
+
 /**
- * 酒馆的「重命名」「复制」按钮只认它编辑器里正在显示的那本书。
- * 先让编辑器换到这本（全局工具箱里打开的书不一定是编辑器里那本），等它换好再点。
+ * 酒馆的「重命名」「复制」按钮记着它上次画编辑器时拿到的那份书（不一定是我们在改的那份：两边同时读一本
+ * 没读过的书，会各拿到一份）。所以总是先让酒馆按缓存里的这本重新画一次（我们每次存都会把缓存换成我们这份），
+ * 等按钮重新绑好再点。
  */
-async function withStBook(name: string, id: string): Promise<void> {
-  if (editorBook() !== name) {
-    openBook(name);
-    for (let i = 0; i < 30 && editorBook() !== name; i++) await sleep(100);
-    if (editorBook() !== name) return;
-    // 酒馆换书后要重新画编辑器、重新绑按钮
-    await sleep(500);
+async function withStBook(name: string, id: string): Promise<boolean> {
+  const before = stHandler(id);
+  if (editorBook() !== name) openBook(name);
+  else loaded.worldInfo?.reloadEditor?.(name, true);
+  for (let i = 0; i < 40; i++) {
+    await sleep(100);
+    const now = stHandler(id);
+    if (editorBook() === name && now && now !== before) break;
   }
+  if (editorBook() !== name) return false;
   clickSt(id);
+  return true;
 }
 
 /** 新建、导入：和哪本书无关，直接点酒馆的按钮。重命名、复制：先确认编辑器里是这本书。 */
