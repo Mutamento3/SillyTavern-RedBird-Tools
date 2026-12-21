@@ -10,7 +10,14 @@ import { t } from '../i18n/i18n';
 export function Sheet({ title, sub, onClose, wide, children }: { title: string; sub?: string; onClose: () => void; wide?: boolean; children: ComponentChildren }) {
   useEffect(() => {
     // Esc 只关这一块，不要连带关掉下面的酒馆面板
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      // 面板里开着的下拉菜单、正在输入的数值框先处理这一下 Esc（关菜单、取消输入），面板不关
+      const el = e.target as HTMLElement | null;
+      if (el?.closest?.('.rbt-sheet2') && el.matches('input, textarea, select')) return;
+      if (document.querySelector('.rbt-sheet2 .rbt-menu, .rbt-menu-portal .rbt-menu')) return;
+      e.stopPropagation(); onClose();
+    };
     document.addEventListener('keydown', esc, true);
     return () => document.removeEventListener('keydown', esc, true);
   }, []);
