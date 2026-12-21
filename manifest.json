@@ -7,9 +7,9 @@
   "css": "dist/style.css",
   "generate_interceptor": "rbtThinkInterceptor",
   "author": "RedBird",
-  "version": "0.6.74",
+  "version": "0.6.75",
   "auto_update": true,
   "homePage": "https://github.com/RebBirdTD/SillyTavern-RedBird-Tools",
-  "rbt_whats_new": "用红鸟适配美化、聊天设了背景图时，消息里透明的状态栏和正则美化不再显示成白底。以前会整块变白，浅色字看不清。位置：聊天区。",
-  "rbt_whats_new_en": "With the RedBird look and a chat background image, transparent status bars and regex-styled blocks in messages no longer show a white backdrop. Before, the whole block turned white and light text was hard to read. Where: the chat."
+  "rbt_whats_new": "左栏的存档可以重命名了：点一行右边的「⋯」›「重命名存档」。同一个菜单里「所有存档」改为「本角色所有存档」；排序里的两项写明列的是存档还是角色。位置：左栏 › 最近。",
+  "rbt_whats_new_en": "You can now rename a chat from the left sidebar: “⋯” on a row › Rename chat. In the same menu, “Chat History” is now “All chats of this character”, and the two list options now say whether they list chats or characters. Where: left sidebar › Recent."
 }
