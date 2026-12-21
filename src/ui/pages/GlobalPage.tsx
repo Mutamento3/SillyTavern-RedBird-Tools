@@ -415,7 +415,7 @@ export function PluginList() {
             {((e.id in want && want[e.id] !== e.enabled) || st === 'updated') && <Tag color="#f0a43a">{t('刷新后生效')}</Tag>}
             {(st === 'new' || st === 'updating') && (
               <button type="button" class="rbt-btn rbt-btn-small rbt-plugin-up" disabled={st === 'updating'} onClick={() => { void updatePlugins([e]); }}>
-                {st === 'updating' ? t('正在更新…') : <>{t('更新')}<span class="rbt-ver-dot" aria-hidden="true" /></>}
+                {st === 'updating' ? t('正在更新…') : t('更新')}
               </button>
             )}
             {openSettings && (
