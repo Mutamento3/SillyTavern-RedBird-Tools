@@ -47,7 +47,7 @@ import { currentDetail, detailStack, GLOBAL_TAB_ICONS, GLOBAL_TAB_LABELS, GLOBAL
 import { installPlugin } from '../../tools/importer';
 import { importOpen, openImport } from '../ImportDialog';
 import { CardPage } from './CardPage';
-import { AddGlobalWorld, GlobalRegexList, GlobalWorldList, ItemRow, openRegexManager, PluginList, PresetPicker, SubItemList } from './GlobalPage';
+import { AddGlobalWorld, GlobalRegexList, GlobalWorldList, ItemRow, openRegexManager, PluginList, PluginUpdateAll, PresetPicker, SubItemList } from './GlobalPage';
 import { trash, TRASH_LABEL, type TrashKind } from '../../tools/trash';
 import { charsTick } from '../../shell/characters';
 import { bindPersona, ListSearch, matchText, NotesSection, organizing, personaTick, Section, unbindPersona, useOrganize, watchPersonas } from './parts';
@@ -954,7 +954,7 @@ function PluginsPage() {
       <Section title={t('安装插件')} hint={t('粘贴插件仓库链接，由酒馆安装。')}>
         <InstallPlugin />
       </Section>
-      <Section title={t('已安装')}>
+      <Section title={t('已安装')} actions={<PluginUpdateAll />}>
         <PluginList />
       </Section>
     </div>

@@ -349,6 +349,24 @@ function pluginSettings(name: string, id: string): (() => void) | null {
   return null;
 }
 
+/**
+ * 「已安装」标题右边的「全部更新（n）」：两个及以上插件有新版本时出现，n 是还没更新完的个数。
+ * 只有一个时用那一行自己的「更新」就够了。有插件正在更新时点不了，免得同一个插件更新两遍。
+ */
+export function PluginUpdateAll() {
+  const states = pluginStates.value;
+  const list = installedExtensions();
+  const fresh = list.filter((e) => states[e.id] === 'new');
+  const updating = list.filter((e) => states[e.id] === 'updating').length;
+  const left = fresh.length + updating;
+  if (left < 2) return null;
+  return (
+    <button type="button" class="rbt-btn rbt-btn-small rbt-plugin-up" disabled={updating > 0} onClick={() => { void updatePlugins(fresh); }}>
+      {updating ? t('正在更新…') : t('全部更新（{n}）', { n: left })}
+    </button>
+  );
+}
+
 export function PluginList() {
   const list = installedExtensions().sort((x, y) => Number(y.enabled) - Number(x.enabled) || x.name.localeCompare(y.name));
   const [want, setWant] = useState<Record<string, boolean>>({});
@@ -360,7 +378,6 @@ export function PluginList() {
   // 打开插件页时查一遍哪些插件有新版本
   useEffect(() => { checkPluginUpdates(list.map((e) => e.id)); }, []);
   const states = pluginStates.value;
-  const fresh = list.filter((e) => states[e.id] === 'new');
   const updated = list.filter((e) => states[e.id] === 'updated');
   const apply = async () => {
     const ext = loaded.extensions;
@@ -375,12 +392,6 @@ export function PluginList() {
   };
   return (
     <>
-      {fresh.length > 1 && (
-        <div class="rbt-row-between rbt-plugin-news">
-          <span>{t('{n} 个插件有新版本', { n: fresh.length })}</span>
-          <button type="button" class="rbt-btn rbt-btn-small" onClick={() => { void updatePlugins(fresh); }}>{t('全部更新')}</button>
-        </div>
-      )}
       <ListSearch q={q} setQ={setQ} count={list.length} placeholder={t('搜索插件')} />
       {list.length > 0 && !shown.length && <small class="rbt-muted">{t('没有符合的{label}。', { label: t('插件') })}</small>}
       {shown.map((e) => {
@@ -403,7 +414,9 @@ export function PluginList() {
             </button>
             {((e.id in want && want[e.id] !== e.enabled) || st === 'updated') && <Tag color="#f0a43a">{t('刷新后生效')}</Tag>}
             {(st === 'new' || st === 'updating') && (
-              <button type="button" class="rbt-btn rbt-btn-small rbt-plugin-up" disabled={st === 'updating'} onClick={() => { void updatePlugins([e]); }}>{st === 'updating' ? t('正在更新…') : t('更新')}</button>
+              <button type="button" class="rbt-btn rbt-btn-small rbt-plugin-up" disabled={st === 'updating'} onClick={() => { void updatePlugins([e]); }}>
+                {st === 'updating' ? t('正在更新…') : <>{t('更新')}<span class="rbt-ver-dot" aria-hidden="true" /></>}
+              </button>
             )}
             {openSettings && (
               <button type="button" class="rbt-btn rbt-btn-small rbt-plugin-set" title={t('打开「{name}」的设置', { name: e.name })} onClick={openSettings}>{t('设置')} <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" /></button>

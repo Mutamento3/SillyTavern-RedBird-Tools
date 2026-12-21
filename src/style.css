@@ -995,7 +995,10 @@ input.rbt-cb.rbt-cb[type='checkbox']:focus-visible { outline: 2px solid var(--rb
 /* 插件一行不折行：名字和作者让出位置，「更新」和开关总在同一行最右边 */
 .rbt-plugin .rbt-env-item { flex-wrap: nowrap; }
 .rbt-plugin .rbt-env-item > small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rbt-plugin-news { padding: var(--rbd-s-2) 0; font-size: 13px; color: var(--t2); }
+/* 「更新」右上角的小红点：和首页工具箱自己的「更新」一样，说明有新版本 */
+.rbt-plugin-up { position: relative; }
+/* 有新版本的「更新」：灰底蓝字，像应用商店；正在更新时回到普通灰字 */
+.rbt-plugin-up:not([disabled]) { color: var(--accent); font-weight: 600; }
 
 /* ---- 信息流的层级 ----
    卡片：标题（13.5px 粗、正文色）+ 同一行的灰色说明。

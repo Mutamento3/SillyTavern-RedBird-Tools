@@ -40,7 +40,6 @@
   "{n} 个{label}@@删除": "{n} {n|item|items}",
   "{n} 个@@脚本": "{n} {n|script|scripts}",
   "{n} 个插件已更新，刷新页面后生效。": "{n} {n|extension was|extensions were} updated. Refresh the page to apply.",
-  "{n} 个插件有新版本": "{n} {n|extension has an update|extensions have updates}",
   "{n} 个脚本": "{n} {n|script|scripts}",
   "{n} 个脚本里 {running} 个正在运行": "{running} of {n} {n|script|scripts} running",
   "{n} 个链接": "{n} {n|link|links}",
@@ -777,7 +776,6 @@
   "全部": "All",
   "全部（{n}）": "All ({n})",
   "全部导入": "Import all",
-  "全部更新": "Update all",
   "全价": "Full price",
   "全局": "Global",
   "全局：{v}": "Global: {v}",
@@ -1527,5 +1525,6 @@
   "备份文件已不在": "Backup file is gone",
   "{n} 条": "{n} entries",
   "角色卡已删除": "Character deleted",
-  "世界书已删除": "Lorebook deleted"
+  "世界书已删除": "Lorebook deleted",
+  "全部更新（{n}）": "Update all ({n})"
 }
