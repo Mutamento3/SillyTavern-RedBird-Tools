@@ -44,9 +44,27 @@ export async function loadBook(name: string): Promise<WiData | null> {
   return data && typeof data === 'object' && data.entries ? (data as WiData) : null;
 }
 
+/** 酒馆原版编辑器现在是不是看得到的那个（没开三栏界面，或者世界书面板选了原版界面） */
+function stEditorShown(): boolean {
+  return !(document.body.classList.contains('rbt-shell') && document.getElementById('WorldInfo')?.classList.contains('rbt-wi-own'));
+}
+
+let redrawTimer: ReturnType<typeof setTimeout> | undefined;
+/**
+ * 酒馆原版编辑器手上留着它上次画的那份书，改一条就把那一整份存回去。我们存了同一本书、而原版编辑器正显示着它时
+ * （比如面板是原版界面，在全局工具箱里改了这本），让它按缓存重画一次，免得它之后把我们的改动盖掉。
+ * 看不到原版编辑器时不用画：切到原版界面、关掉三栏界面时会重画。
+ */
+function redrawStLater(name: string): void {
+  if (editorBook() !== name || !stEditorShown()) return;
+  clearTimeout(redrawTimer);
+  redrawTimer = setTimeout(() => { if (editorBook() === name) loaded.worldInfo?.reloadEditor?.(name); }, 1500);
+}
+
 /** 存：文字类的改动传 now=false（酒馆自己会等一会儿再存，连续打字只存一次），开关、批量改传 true。 */
 export async function saveBook(name: string, data: WiData, now: boolean): Promise<void> {
   await loaded.worldInfo?.saveWorldInfo?.(name, data, now);
+  redrawStLater(name);
 }
 
 /** 酒馆编辑器重新画这本书（切回酒馆原版、或别处改了书之后）。 */
