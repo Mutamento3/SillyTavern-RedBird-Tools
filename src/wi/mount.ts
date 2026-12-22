@@ -4,7 +4,8 @@
  * 两个版本在面板标题栏「世界书」右边切换（二选一）。
  * 选哪个版本记在工具箱设置里（wiEditor），默认红鸟版。
  */
-import { signal } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
+import { shellOn } from '../shell/Shell';
 import { Fragment, h, render } from 'preact';
 import { createPortal } from 'preact/compat';
 import { saveSettings, settings } from '../st/st';
@@ -91,4 +92,11 @@ export function installWorldEditor(): void {
   holder.prepend(root);
   applyClass();
   render(h(Root, {}), root);
+  // 关掉三栏界面后看到的是酒馆原版编辑器：按缓存里最新的重画一次（红鸟版改过的书，它手上那份是旧的）
+  let wasOn = shellOn.peek();
+  effect(() => {
+    const on = shellOn.value;
+    if (wasOn && !on) redrawStEditor(editorBook());
+    wasOn = on;
+  });
 }

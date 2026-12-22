@@ -52,6 +52,12 @@ function scopeOf(name: string): string {
   return '';
 }
 
+/** 两份书的条目编号一样（没有增减） */
+function sameUids(a: WiData, b: WiData): boolean {
+  const x = Object.keys(a.entries), y = Object.keys(b.entries);
+  return x.length === y.length && x.every((k) => k in b.entries);
+}
+
 /**
  * fixed：只编辑这一本（全局工具箱的世界书页）；不传就是酒馆世界书面板里，跟着编辑器选的书走。
  * embedded：放在全局工具箱里——没有「切换」（工具箱有自己的返回），删掉书后 onGone 回到上一页。
@@ -62,6 +68,8 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
   // 书名和它的数据放在一起：换书后、新书还没读到时，data 是空的，不会把上一本的条目当成这本来改、来存
   const [loadedBook, setLoaded] = useState<{ name: string; data: WiData | null } | null>(null);
   const data = loadedBook && loadedBook.name === book ? loadedBook.data : null;
+  const loadedRef = useRef(loadedBook);
+  loadedRef.current = loadedBook;
   const loading = !!book && (!loadedBook || loadedBook.name !== book);
   // rev：重画；order：重新筛选、排序。打字（标题、内容这些）只加 rev，正在改的那条不会跳走、也不会因为不再符合搜索而消失
   const [rev, setRev] = useState(0);
@@ -71,6 +79,10 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
   const [filter, setFilter] = useState<Filter>(() => remembered('rbt-wi-filter', 'all', FILTERS));
   const [sort, setSort] = useState<Sort>(() => remembered('rbt-wi-sort', 'order', SORTS));
   const [open, setOpen] = useState<Set<number>>(new Set());
+  // 刚新建、刚复制的条目：排在最上面，收起后再回到它按排序该在的位置（不然可能排到很后面、看起来像没反应）
+  const [fresh, setFresh] = useState<Set<number>>(new Set());
+  const bookRef = useRef(book);
+  bookRef.current = book;
   const [managing, setManaging] = useState(false);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const listRef = useRef<HTMLDivElement>(null);
@@ -83,14 +95,25 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
       if (!live) return;
       // 全局工具箱里这本书没了（别处重命名、删掉了）：回到书库
       if (!d && fixed && !bookNames().includes(fixed)) { onGone?.(); return; }
-      setLoaded({ name: book, data: d }); touch();
+      // 同一本书重新读（比如打字后酒馆存完了）：条目没增减就不重新筛选、排序，正在改的那条不跳、不消失
+      const prev = loadedRef.current;
+      const same = !!(prev && prev.name === book && prev.data && d && sameUids(prev.data, d));
+      setLoaded({ name: book, data: d });
+      touch(!same);
     });
     return () => { live = false; };
   }, [book, wiTick.value]);
   // 换书时清掉展开、选择和搜索
-  useEffect(() => { setOpen(new Set()); setPicked(new Set()); setManaging(false); setQ(''); }, [book]);
+  useEffect(() => { setOpen(new Set()); setPicked(new Set()); setManaging(false); setQ(''); setFresh(new Set()); }, [book]);
 
-  const list = useMemo(() => visibleEntries(data, { q, filter, sort }), [data, order, q, filter, sort]);
+  // 排好的顺序只记编号：只在搜索、筛选、排序变了，或者有意重排（order）时重算；每次画的时候再从手上这份数据里取条目
+  const ids = useMemo(() => {
+    const sorted = visibleEntries(data, { q, filter, sort }).map((e) => e.uid);
+    if (!fresh.size) return sorted;
+    const top = [...fresh].filter((u) => data?.entries[u]);
+    return [...top, ...sorted.filter((u) => !fresh.has(u))];
+  }, [book, order, q, filter, sort, fresh, !!data]);
+  const list = ids.map((u) => data?.entries[u]).filter((e): e is WiEntry => !!e);
   const { total, on } = useMemo(() => counts(data), [data, rev]);
   const scroller = useRef<HTMLElement | null>(null);
   // 分批画：面板里看酒馆面板的滚动；全局工具箱里看屏幕（null）
@@ -98,19 +121,26 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
   const [n, setN, end] = useBatch(scroller, list.length, STEP);
   useEffect(() => setN(STEP), [q, filter, sort, book]);
 
+  const scrollTop = () => requestAnimationFrame(() => listRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
   const save = (now: boolean) => { if (book && data) void saveBook(book, data, now); };
   // now=false 是打字类的改动：只重画，不重新排序（见上面 rev / order）
   const edit = (e: WiEntry, patch: Partial<WiEntry>, now = false) => { Object.assign(e, patch); touch(now); save(now); };
   // 收起一条时重新排一次序（打字时没排）
-  const toggleOpen = (uid: number) => { setOpen((s) => { const x = new Set(s); if (x.has(uid)) x.delete(uid); else x.add(uid); return x; }); setOrder((r) => r + 1); };
+  const toggleOpen = (uid: number) => {
+    setOpen((s) => { const x = new Set(s); if (x.has(uid)) x.delete(uid); else x.add(uid); return x; });
+    setFresh((s) => { if (!s.has(uid)) return s; const x = new Set(s); x.delete(uid); return x; });
+    setOrder((r) => r + 1);
+  };
 
   const add = () => {
     if (!book || !data) return;
     const uid = newEntry(book, data);
     if (uid === null) { toast('error', t('没能新建条目。请再试一次。')); return; }
-    // 新条目放在最上面看得到的地方：清掉搜索和筛选
+    // 新条目放在最上面看得到的地方：清掉搜索和筛选，收起之前排在最上面
     setQ(''); setFilter('all');
+    setFresh((s) => new Set(s).add(uid));
     setOpen((s) => new Set(s).add(uid));
+    scrollTop();
     touch(); save(true);
   };
 
@@ -141,6 +171,7 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
           }
           target.entries[uid] = { ...e, uid };
         }
+        if (bookRef.current === book) setLoaded({ name: book, data: target });
         touch(); void saveBook(book, target, true);
       },
     });
@@ -150,7 +181,9 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
     if (!book || !data) return;
     const nu = duplicateEntry(data, uid);
     if (nu === null) return;
+    setFresh((s) => new Set(s).add(nu));
     setOpen((s) => new Set(s).add(nu));
+    scrollTop();
     touch(); save(true);
   };
 
@@ -170,8 +203,9 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
       if (!keep) delete data.entries[u];
       moved++;
     }
+    // 源书也马上存：酒馆只有一个延迟存的计时器，先存别的书会把这本书刚打的字的那次存取消掉
+    await saveBook(book, data, true);
     await saveBook(to, target, true);
-    if (!keep) await saveBook(book, data, true);
     setPicked(new Set()); touch();
     toast('success', keep ? t('已复制 {n} 条到「{book}」。', { n: moved, book: to }) : t('已移动 {n} 条到「{book}」。', { n: moved, book: to }));
   };
@@ -508,8 +542,11 @@ function EnabledBooks({ on }: { on: string[] }) {
 function NumBox({ value, min, max, none, onChange, label }: { value: number; min?: number; max?: number; none?: boolean; onChange: (n: number) => void; label?: string }) {
   const shown = none && !value ? '' : String(value);
   return (
-    <input type="number" class="text_pole rbt-input rbt-wi-num" inputMode="numeric" aria-label={label} min={min} max={max} value={shown} placeholder={none ? t('不限') : ''}
-      onChange={(e) => {
+    // 不受控（defaultValue）：受控的话，打到一半有别的原因重画（Token 数、存完重读），框里的字会被换回原来的值。存下的值变了才换一个新框
+    <input key={shown} type="number" class="text_pole rbt-input rbt-wi-num" inputMode="numeric" aria-label={label} min={min} max={max} defaultValue={shown} placeholder={none ? t('不限') : ''}
+      // 离开输入框或按回车时才存：工具箱载入了 preact/compat，onChange 会变成每打一个字就触发
+      onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.currentTarget as HTMLInputElement).blur(); }}
+      onBlur={(e) => {
         const el = e.currentTarget as HTMLInputElement;
         const raw = el.value.trim();
         let n = raw === '' ? (none ? 0 : value) : Number(raw);
@@ -727,8 +764,9 @@ function filterSummary(f: unknown): string {
 function OptNum({ label, value, empty, min = 0, max = 10000, onChange }: { label: string; value: unknown; empty: string; min?: number; max?: number; onChange: (n: number | null) => void }) {
   const n = value === null || value === undefined || value === '' ? null : Number(value);
   return (
-    <input type="number" class="text_pole rbt-input rbt-wi-num" inputMode="numeric" aria-label={label} min={min} max={max} value={n === null || !Number.isFinite(n) ? '' : String(n)} placeholder={empty}
-      onChange={(ev) => {
+    <input key={String(n)} type="number" class="text_pole rbt-input rbt-wi-num" inputMode="numeric" aria-label={label} min={min} max={max} defaultValue={n === null || !Number.isFinite(n) ? '' : String(n)} placeholder={empty}
+      onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.currentTarget as HTMLInputElement).blur(); }}
+      onBlur={(ev) => {
         const raw = (ev.currentTarget as HTMLInputElement).value.trim();
         if (raw === '') { if (n !== null) onChange(null); return; }
         const v = Math.min(max, Math.max(min, Math.round(Number(raw))));
@@ -805,7 +843,7 @@ function MoreSettings({ e, a }: { e: WiEntry; a: RowActs }) {
         <div>
           <h4>{t('分组')}</h4>
           <div class="rbt-wi-grp">
-            <Row label={t('组名')}><input class="text_pole rbt-input rbt-wi-textin" value={String(e.group ?? '')} placeholder={t('多个组用逗号分开')} onChange={(ev) => set({ group: (ev.currentTarget as HTMLInputElement).value.trim() })} /></Row>
+            <Row label={t('组名')}><input key={String(e.group ?? '')} class="text_pole rbt-input rbt-wi-textin" defaultValue={String(e.group ?? '')} placeholder={t('多个组用逗号分开')} onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.currentTarget as HTMLInputElement).blur(); }} onBlur={(ev) => set({ group: (ev.currentTarget as HTMLInputElement).value.trim() })} /></Row>
             <Row label={t('权重')}><NumBox label={t('权重')} value={Number(e.groupWeight ?? 100)} min={1} max={10000} onChange={(n) => set({ groupWeight: n })} /></Row>
             <Row label={t('使用群组评分')}><TriSeg label={t('使用群组评分')} value={e.useGroupScoring} onChange={(v) => set({ useGroupScoring: v })} /></Row>
             <CheckLine label={t('组内优先')} detail={t('同组好几条都触发时，按顺序挑（大的优先），不按权重随机抽')} checked={!!e.groupOverride} onChange={(v) => set({ groupOverride: v })} />
@@ -833,7 +871,7 @@ function MoreSettings({ e, a }: { e: WiEntry; a: RowActs }) {
           <h4>{t('其他')}</h4>
           <div class="rbt-wi-grp">
             <CheckLine label={t('不受预算限制')} detail={t('超出世界书预算时也照样放进去')} checked={!!e.ignoreBudget} onChange={(v) => set({ ignoreBudget: v })} />
-            <Row label={t('自动化 ID')}><input class="text_pole rbt-input rbt-wi-textin" value={String(e.automationId ?? '')} onChange={(ev) => set({ automationId: (ev.currentTarget as HTMLInputElement).value.trim() })} /></Row>
+            <Row label={t('自动化 ID')}><input key={String(e.automationId ?? '')} class="text_pole rbt-input rbt-wi-textin" defaultValue={String(e.automationId ?? '')} onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.currentTarget as HTMLInputElement).blur(); }} onBlur={(ev) => set({ automationId: (ev.currentTarget as HTMLInputElement).value.trim() })} /></Row>
           </div>
         </div>
       </div>
