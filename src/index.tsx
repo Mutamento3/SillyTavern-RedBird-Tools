@@ -12,10 +12,12 @@ import { render } from 'preact';
 import './style.css';
 import './shell/shell.css';
 import './look/look.css';
+import { installErrorLog } from './st/errorLog';
 import './wi/wi.css';
 import './persona/persona.css';
 import { LOOK_COPY } from './ui/copy';
-import { installLongTaskLog, installStartupLog, mark, slow, withTimeout } from './st/perf';
+import { installLongTaskLog, installStartupLog, mark, slow, withTimeout, READY } from './st/perf';
+import { watchPanelSpot } from './tools/report';
 import { applyLook, lookOn, setLook, useBuiltInLook, watchStThemeSwitch, watchSurface } from './look/look';
 import { watchStatusBar } from './look/statusBar';
 import { watchBackground } from './look/bgShade';
@@ -306,6 +308,7 @@ async function init(): Promise<void> {
   render(<Panel />, root);
 
   installDrawers();
+  watchPanelSpot();
   installRecentWatch();
   installCharactersWatch();
 
@@ -380,11 +383,13 @@ async function init(): Promise<void> {
   // Debug handle for the browser console.
   (window as unknown as { RedBirdTools: unknown }).RedBirdTools = { captures, openPanel, openView, openGlobal, setShellEnabled, reloadChatSafe };
   console.log('[RedBird] 工具箱已加载');
-  mark('工具箱准备好');
+  mark(READY);
 }
 
 // 启动记录（导出诊断文件里的 startupLog）：从工具箱的脚本开始跑记起
 installStartupLog();
+// 没人处理的报错：「排查信息」里用，越早装上越好
+installErrorLog();
 mark('工具箱脚本开始跑');
 // 最先装上：酒馆一启动就可能读上次的聊天，读失败时会把存档覆盖成只剩开场白（见 st/chatGuard.ts）
 installChatGuard();

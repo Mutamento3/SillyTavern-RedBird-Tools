@@ -2,6 +2,7 @@
  * 换卡体检：list everything that is active right now, grouped by scope (global / preset /
  * character / chat), flag things that leak across cards, and remember a per-card environment.
  */
+import { emptyScope, plainName, type ReportData } from '../../core/report';
 import { t } from '../../i18n/i18n';
 import { signal } from '@preact/signals';
 import {
@@ -258,6 +259,26 @@ export function buildEnvReport(): EnvReport {
   for (const name of scopes.persona) items.push({ id: `wb:p:${name}`, scope: 'persona', kind: 'worldbook', name, enabled: true, leaks: true, detail: t('绑在用户人设上，换卡后仍然生效') });
 
   return { cardName: char?.name ?? '', avatar, presetApi: preset.api, presetName: preset.name, items };
+}
+
+/** 酒馆里还有这本世界书吗（列表还没读到时当作有，免得误判）。 */
+/** 「排查信息」用：现在真的会运行的正则，只要名字。预设、角色卡里有但没允许运行的，单独标出来。 */
+export function activeRegex(): Pick<ReportData, 'regex' | 'regexBlocked' | 'regexOff' | 'preset'> {
+  const es = ctx().extensionSettings ?? {};
+  const char = currentCharacter();
+  const preset = presetInfo();
+  // 坏卡里这一项可能不是列表，酒馆当作没有
+  const on = (list: unknown) => (Array.isArray(list) ? list : []).filter((r) => r && !r.disabled).map((r) => plainName(regexKey(r)));
+  const cardRegex = on(char?.data?.extensions?.regex_scripts);
+  const presetRegex = on(preset.regex);
+  const presetOk = (es.preset_allowed_regex?.[preset.api] ?? []).includes(preset.name);
+  const cardOk = !!char && (es.character_allowed_regex ?? []).includes(char.avatar);
+  return {
+    preset: preset.name,
+    regexOff: (es.disabledExtensions ?? []).includes('regex'),
+    regex: { ...emptyScope(), global: on(es.regex), preset: presetOk ? presetRegex : [], character: cardOk ? cardRegex : [] },
+    regexBlocked: { preset: !presetOk && presetRegex.length > 0, character: !cardOk && cardRegex.length > 0 },
+  };
 }
 
 /** 酒馆里还有这本世界书吗（列表还没读到时当作有，免得误判）。 */

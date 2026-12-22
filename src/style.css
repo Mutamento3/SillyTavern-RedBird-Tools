@@ -1037,6 +1037,37 @@ input.rbt-cb.rbt-cb[type='checkbox']:focus-visible { outline: 2px solid var(--rb
 }
 .rbt-titlebar-x { order: 99; margin-left: auto; background: var(--rbd-bg2, color-mix(in srgb, var(--rbd-text1, #ececf1) 8%, transparent)); color: var(--SmartThemeBodyColor, var(--rbd-text1)); }
 .rbt-titlebar-x:hover, .rbt-titlebar-btn:hover { background: var(--rbd-bg2-hover, color-mix(in srgb, var(--rbd-text1, #ececf1) 12%, transparent)); color: var(--SmartThemeBodyColor, var(--rbd-text1)); }
+.rbt-titlebar-pill {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; margin: 0 0 0 auto; padding: 0 12px;
+  border: 0; border-radius: 8px; background: var(--rbd-bg2, color-mix(in srgb, var(--rbd-text1, #ececf1) 8%, transparent));
+  color: var(--SmartThemeBodyColor, var(--rbd-text1)); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer;
+}
+.rbt-titlebar-pill > i { color: var(--rbd-text2, #9ca1aa); font-size: 12px; }
+.rbt-titlebar-pill:hover { background: var(--rbd-bg2-hover, color-mix(in srgb, var(--rbd-text1, #ececf1) 12%, transparent)); }
+/* 两个 auto 会把按钮挤到中间：有它在，✕ 就不用自己靠右 */
+.rbt-titlebar-pill ~ .rbt-titlebar-x { margin-left: 0; }
+/* 「排查信息」窗口（ui/Report.tsx） */
+/* 长文字分段，滚到才排版（手机上几十万字的 CSS 一次排完要两秒多） */
+.rbt-report-part { content-visibility: auto; contain-intrinsic-size: auto 600px; }
+.rbt-report {
+  margin: 0; padding: 14px 16px; max-height: min(300px, 32vh); overflow: auto; border: 0; border-radius: 10px;
+  background: var(--rbd-bg0, #141416); color: var(--rbd-text1, #ececf1); font-family: inherit; font-size: 12.5px; line-height: 1.65;
+  white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text;
+}
+.rbt-scope textarea.rbt-report-ask {
+  box-sizing: border-box; width: 100%; min-height: 58px; margin: 0; padding: 10px 12px; resize: vertical; flex: none;
+  border: 0; border-radius: 10px; background: var(--rbd-bg2, #2a2a2e); color: var(--rbd-text1, #ececf1); font-family: inherit; font-size: 13px; line-height: 1.5;
+}
+.rbt-scope textarea.rbt-report-ask::placeholder { color: var(--rbd-text2, #9ca1aa); opacity: 1; }
+@media (max-width: 1000px) { .rbt-scope textarea.rbt-report-ask { font-size: 16px; } } /* 小于 16px 时 iPhone 会放大页面 */
+.rbt-dock-titlebar { container-type: inline-size; }
+@container (max-width: 330px) { .rbt-titlebar-pill > span { display: none; } }
+.rbt-report-acts { display: flex; gap: 8px; }
+.rbt-scope .rbt-report-acts .rbt-btn { min-height: 38px; }
+.rbt-report-acts .rbt-btn-primary { flex: 1; }
+.rbt-report-full { display: flex; align-items: center; gap: 12px; padding-top: 14px; border-top: 1px solid var(--rbd-hairline, rgba(255, 255, 255, 0.08)); }
+.rbt-report-full > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.rbt-report-full small { font-size: 12px; color: var(--rbd-text2, #9ca1aa); }
 .rbt-titlebar-x:disabled { opacity: 0.4; cursor: default; }
 .rbt-titlebar-back {
   flex: none; display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 8px 0 4px; margin-left: -8px;
@@ -1602,7 +1633,8 @@ html.rbt-en .rbt-pick-k { padding-top: 8px; }
 .rbt-fold-sum.ok { color: var(--ok, #4cb782); }
 .rbt-fold-sum.warn { color: var(--warnc, #e0a040); }
 .rbt-fold-sum.dim { color: var(--t3); }
-.rbt-fold-body { display: flex; flex-direction: column; gap: 2px; margin-top: var(--rbd-s-3); padding-top: var(--rbd-s-2); border-top: 1px solid var(--hair); }
+/* 标题下面的线通到卡片两边（分的是整块），里面小节之间的线留边距，一眼能分出两级 */
+.rbt-fold-body { display: flex; flex-direction: column; gap: 2px; margin: var(--rbd-s-3) calc(-1 * var(--rbd-card)) 0; padding: var(--rbd-s-2) var(--rbd-card) 0; border-top: 1px solid var(--hair); }
 .rbt-fold-list { display: flex; flex-direction: column; gap: var(--rbd-s-2); }
 
 /* 角色档案里的一条：圆点（绿 = 启用，灰 = 停用）、名字和原因、动作按钮、编辑 */
