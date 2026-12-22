@@ -157,3 +157,12 @@ button.rbt-pe-back > i { font-size: 14px; }
 /* 取消类按钮：只有描边，和「设为」「锁定」分开 */
 #rbt-pe-root button.rbt-pe-undo { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t1) 38%, transparent); }
 #rbt-pe-root button.rbt-pe-undo:hover { background: color-mix(in srgb, var(--t1) 8%, transparent); }
+
+/* 电脑：顶部不做成卡片，模糊背景贴到标题栏和面板两边，往下渐隐到面板底色 */
+@media (min-width: 1001px) {
+  .rbt-pe-hero { margin: calc(-1 * var(--rbd-s-4, 16px)) calc(-1 * var(--rbd-inset, 24px)) 0 -20px; border-radius: 0; }
+  .rbt-pe-bg { position: absolute; inset: 0; overflow: hidden; -webkit-mask-image: linear-gradient(180deg, #000 35%, transparent 100%); mask-image: linear-gradient(180deg, #000 35%, transparent 100%); }
+  .rbt-pe-fade { display: none; }
+  .rbt-pe-pic { box-shadow: none; }
+  .rbt-pe-hin { padding: 28px var(--rbd-inset, 24px) 12px 20px; }
+}

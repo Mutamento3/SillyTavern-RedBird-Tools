@@ -17,6 +17,7 @@ import { Popup, Select, type Opt } from '../ui/pages/setupParts';
 import { Sheet } from '../ui/Sheet';
 import { bindPersona, boundPersonas, matchText, personaTick, unbindPersona, watchPersonas } from '../ui/pages/parts';
 import { setGlobalPersona } from '../ui/pages/GlobalToolbox';
+import { isTempChat } from '../shell/Shell';
 import { allCharacters, thumbnailUrl } from '../tools/cards/cards';
 import { shortSaveName } from '../shell/recent';
 import { bookNames } from '../wi/bridge';
@@ -27,7 +28,7 @@ const selected = signal('');
 const phoneDetail = signal(false);
 /** 每次打开面板：选中现在用的人设。从聊天里打开时手机上直接进它的详情，在首页打开先看列表。 */
 export function resetPersonaView(): void {
-  selected.value = currentPersona();
+  selected.value = chatPersona() || globalId() || currentPersona();
   phoneDetail.value = !!ctx().getCurrentChatId?.();
 }
 
@@ -45,6 +46,8 @@ function chatTarget(): { key: string; name: string; group: boolean } | null {
   return ch ? { key: String(ch.avatar), name: String(ch.name), group: false } : null;
 }
 const chatName = (): string => { const c = ctx(); const id = String(c.getCurrentChatId?.() ?? ''); return id ? shortSaveName(id, chatTarget()?.name) : ''; };
+/** 有聊天时才有「当前人设」；首页没有 */
+const chatPersona = (): string => (ctx().getCurrentChatId?.() || isTempChat() ? currentPersona() : '');
 const lockedId = (): string => String(ctx().chatMetadata?.persona ?? '');
 
 export function PersonaPanel() {
@@ -71,10 +74,11 @@ export function PersonaPanel() {
 function PersonaList({ ids, cur, onPick }: { ids: string[]; cur: string; onPick: (id: string) => void }) {
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
-  const now = currentPersona();
+  const now = chatPersona();
   const def = globalId();
-  // 现在用的人设排在最上面
-  const shown = ids.filter((x) => matchText(q, personaName(x), personaTitle(x))).sort((a, b) => Number(b === now) - Number(a === now));
+  // 当前人设排在最上面；在首页时是全局人设
+  const top = now || def;
+  const shown = ids.filter((x) => matchText(q, personaName(x), personaTitle(x))).sort((a, b) => Number(b === top) - Number(a === top));
   const create = async () => {
     setBusy(true);
     try {
@@ -115,7 +119,8 @@ function Detail({ id, onGone }: { id: string; onGone: (next: string) => void }) 
     setBusy(true);
     try { await f(); } catch (e) { toast('error', t('没能保存人设「{name}」。请再试一次。（{error}）', { name: personaName(id), error: (e as Error).message })); } finally { setBusy(false); personaTick.value++; }
   };
-  const isNow = currentPersona() === id;
+  const now = chatPersona();
+  const isNow = now === id;
   const img = personaImage(id);
   const target = chatTarget();
   const cards = personaCards(id);
@@ -148,7 +153,7 @@ function Detail({ id, onGone }: { id: string; onGone: (next: string) => void }) 
   return (
     <div class="rbt-pe-detail">
       <div class="rbt-pe-hero">
-        <div class="rbt-pe-blur" style={{ backgroundImage: `url("${img}")` }} />
+        <div class="rbt-pe-bg"><div class="rbt-pe-blur" style={{ backgroundImage: `url("${img}")` }} /></div>
         <div class="rbt-pe-fade" />
         <div class="rbt-pe-hin">
           <div class="rbt-pe-htx">
@@ -162,9 +167,9 @@ function Detail({ id, onGone }: { id: string; onGone: (next: string) => void }) 
                 {locked && <span class="rbt-pe-use"><i class="fa-solid fa-lock" aria-hidden="true" />{t('锁定在存档「{name}」', { name: chatName() })}</span>}
               </div>
             )}
-            {!isNow && pu().personas?.[currentPersona()] !== undefined && <div class="rbt-pe-cur"><img src={personaImage(currentPersona())} alt="" />{t('当前人设：{name}', { name: personaName(currentPersona()) })}</div>}
+            {!isNow && pu().personas?.[now] !== undefined && <div class="rbt-pe-cur"><img src={personaImage(now)} alt="" />{t('当前人设：{name}', { name: personaName(now) })}</div>}
             <div class="rbt-pe-acts">
-              {!isNow && <button type="button" class="rbt-btn rbt-btn-primary" disabled={busy} onClick={() => void use()}><i class="fa-solid fa-check" aria-hidden="true" /> {t('换成这个人设')}</button>}
+              {now && !isNow && <button type="button" class="rbt-btn rbt-btn-primary" disabled={busy} onClick={() => void use()}><i class="fa-solid fa-check" aria-hidden="true" /> {t('当前聊天换成这个人设')}</button>}
               <button type="button" class={`rbt-btn ${isGlobal ? 'rbt-pe-undo' : ''}`} disabled={busy} title={t('没有专用人设、也没锁定的聊天都用它')} onClick={() => void toggleGlobal()}><i class={`fa-solid ${isGlobal ? 'fa-xmark' : 'fa-crown'}`} aria-hidden="true" /> {isGlobal ? t('取消全局人设') : t('设为全局人设')}</button>
               <button type="button" class="rbt-btn" disabled={busy} onClick={() => void copy()}><i class="fa-regular fa-copy" aria-hidden="true" /> {t('复制一份')}</button>
             </div>

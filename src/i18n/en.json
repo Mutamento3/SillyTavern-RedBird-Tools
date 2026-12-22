@@ -1702,7 +1702,6 @@
   "搜索 {n} 个人设": "Search {n} personas",
   "没有名字里带「{q}」的人设。": "No persona name contains “{q}”.",
   "{name}的专用人设": "{name}'s persona",
-  "换成这个人设": "Switch to this persona",
   "资料": "Profile",
   "发给 AI，作为故事里你的称呼": "Sent to the AI as your name in the story",
   "不发给 AI，用来区分同名人设": "Not sent to the AI. Tells personas with the same name apart",
@@ -1765,5 +1764,6 @@
   "存档「{chat}」": "Chat \"{chat}\"",
   "其他所有聊天都用{name}": "All other chats use {name}",
   "这些聊天会自动用{name}": "These chats use {name} automatically",
-  "冲突时的优先顺序：存档 > 角色卡 > 全局": "Priority if they conflict: chat > character > global"
+  "冲突时的优先顺序：存档 > 角色卡 > 全局": "Priority if they conflict: chat > character > global",
+  "当前聊天换成这个人设": "Use in this chat"
 }

@@ -83,6 +83,8 @@ export function connectingApi(): string | null {
 
 /** ST's temporary assistant chat has no character and fires no CHAT_CHANGED; we know it only because we opened it. */
 let inTempChat = false;
+/** 正在临时聊天：没有角色卡和存档，但不是首页 */
+export const isTempChat = (): boolean => inTempChat;
 
 // 用媒体查询判断窄屏：读 window.innerWidth 会在酒馆改页面的同时强制重新排版（手机上每次换聊天 6–14 毫秒）
 const compactQuery = typeof matchMedia === 'function' ? matchMedia(`(max-width: ${COMPACT_MAX}px)`) : null;
