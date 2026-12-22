@@ -209,7 +209,6 @@
   "编辑器里正在显示这本": "Showing in the editor",
   "编辑群组": "Edit group",
   "编辑人设": "Edit persona",
-  "编辑世界书": "Edit lorebook",
   "编辑预设": "Edit preset",
   "编辑这条正则": "Edit this regex",
   "编辑正则": "Edit regex",
@@ -1690,12 +1689,13 @@
   "换触发方式": "Change how it triggers",
   "改成{type}": "Change to {type}",
   "看关联的角色卡和备注": "See linked characters and notes",
-  "在全局工具箱里看全部 {n} 本世界书": "See all {n} lorebooks in the Global Toolbox",
   "关联：{names}": "Linked: {names}",
   "关联：{names}等 {n} 张卡": "Linked: {names} and others ({n} characters)",
-  "在这里查看和修改世界书。打开一本只是为了编辑，不会让它在聊天里生效。": "View and edit lorebooks here. Opening one is only for editing; it does not turn it on in your chats.",
-  "进入一个角色的聊天后，这里会自动打开那张卡关联的世界书。": "When you enter a character’s chat, the lorebook linked to that character opens here.",
-  "这个聊天现在没有用到世界书。": "This chat uses no lorebook right now.",
-  "全局世界书 · 所有聊天都会用到": "Global lorebooks · used in every chat",
-  "选一本来编辑": "Pick one to edit"
+  "选一本世界书来编辑": "Pick a lorebook to edit",
+  "现在在首页。进入角色的聊天后，这里会直接打开那张卡的世界书。": "You are on the home page. When you enter a character’s chat, that character’s lorebook opens here.",
+  "在这里打开只是编辑，不会改变哪些聊天用它。": "Opening a book here is only for editing; it does not change which chats use it.",
+  "在全局工具箱里管理": "Manage in the Global Toolbox",
+  "选择世界书": "Choose a lorebook",
+  "编辑世界书": "Edit lorebook",
+  "这个聊天没有用到世界书。": "This chat uses no lorebook."
 }
