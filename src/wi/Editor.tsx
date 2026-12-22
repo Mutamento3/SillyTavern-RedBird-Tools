@@ -22,6 +22,8 @@ import { trash } from '../tools/trash';
 import { saveFiles } from '../st/saveFile';
 import { openWorldInST } from '../ui/pages/parts';
 import { IconPicker } from '../shell/Home';
+import { homeActive } from '../shell/Shell';
+import { openGlobal } from '../ui/views';
 import { currentBookScopes } from '../tools/flow/capture';
 import {
   applyAll, chance, counts, FILTERS, filterLabel, fillTitles, ops, orderFromList, POS, positionChoices, positionLabel, samePos, SORTS, sortLabel, sortShort, splitKeys,
@@ -50,6 +52,37 @@ function scopeOf(name: string): string {
   if (s.persona.has(name)) return t('用户人设');
   if (s.global.has(name)) return t('全局');
   return '';
+}
+
+/**
+ * 没打开哪本书时：说清楚为什么空着（首页没有在聊的角色 / 这个聊天没用世界书），再给几条路：
+ * 全局世界书点了就打开，新建，或者到全局工具箱看全部。
+ */
+function NoBook() {
+  void wiTick.value;
+  const home = homeActive.value;
+  const globals = trueGlobalWorlds().filter((n) => bookNames().includes(n));
+  const total = bookNames().length;
+  return (
+    <div class="rbt-wi-nobook">
+      <i class="fa-solid fa-book-atlas rbt-wi-nobook-ic" aria-hidden="true" />
+      <h3>{t('还没打开世界书')}</h3>
+      <p>{home ? t('现在在首页，没有正在聊的角色，所以没有自动打开哪本书。打开一个角色的聊天时，会自动打开这张卡的世界书。') : t('这个聊天没有用到世界书。可以选一本来编辑，或者新建一本。')}</p>
+      {globals.length > 0 && (
+        <div class="rbt-wi-nobook-sec">
+          <div class="rbt-wi-nobook-h">{t('全局世界书 · 所有聊天都用')}</div>
+          <div class="rbt-wi-nobook-pills">
+            {globals.map((n) => <button key={n} type="button" class="rbt-wi-nobook-pill" onClick={() => openBook(n)}><i class="fa-solid fa-globe" aria-hidden="true" />{n}</button>)}
+          </div>
+        </div>
+      )}
+      <div class="rbt-wi-nobook-acts">
+        <button type="button" class="rbt-home-btn" onClick={() => bookActions.create()}><i class="fa-solid fa-plus" aria-hidden="true" /> {t('新建世界书')}</button>
+        <button type="button" class="rbt-home-btn" onClick={() => bookActions.import()}><i class="fa-solid fa-file-import" aria-hidden="true" /> {t('导入世界书')}</button>
+      </div>
+      {total > 0 && <button type="button" class="rbt-linkbtn rbt-wi-nobook-all" onClick={() => openGlobal('worlds')}>{t('在全局工具箱里看全部 {n} 本世界书', { n: total })}<i class="fa-solid fa-chevron-right" aria-hidden="true" /></button>}
+    </div>
+  );
 }
 
 /** 两份书的条目编号一样（没有增减） */
@@ -244,7 +277,7 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
     return (
       <div class="rbt-wi">
         <EditorHead book="" total={0} />
-        <Empty>{t('选一本世界书来编辑，或者新建一本。')}</Empty>
+        <NoBook />
       </div>
     );
   }
@@ -329,8 +362,10 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
 function ownerOf(book: string): { cards: { avatar: string; name: string }[]; text: string; icon?: string } {
   const cards = worldCards(book);
   const s = currentBookScopes();
-  if (cards.length === 1) return { cards, text: t('{name}的世界书', { name: cards[0].name }) };
-  if (cards.length > 1) return { cards, text: t('{n} 张角色卡共用', { n: cards.length }) };
+  // 「关联：卡名」：书不一定是从卡里来的（也可能是手动关联的），所以不写「xx的世界书」「来自」
+  if (cards.length === 1) return { cards, text: t('关联：{names}', { names: cards[0].name }) };
+  if (cards.length === 2) return { cards, text: t('关联：{names}', { names: cards.map((c) => c.name).join(t('、')) }) };
+  if (cards.length > 2) return { cards, text: t('关联：{names}等 {n} 张卡', { names: cards.slice(0, 2).map((c) => c.name).join(t('、')), n: cards.length }) };
   if (trueGlobalWorlds().includes(book)) return { cards, text: t('所有聊天都用'), icon: 'fa-globe' };
   if (s.chat.has(book)) return { cards, text: t('这个聊天加的'), icon: 'fa-comment' };
   if (s.persona.has(book)) return { cards, text: t('用户人设的世界书'), icon: 'fa-user' };
@@ -360,8 +395,10 @@ function OwnerLine({ book, total, onOpen }: { book: string; total: number; onOpe
 /** 切换世界书的列表：这个聊天用到的在前（带头像），下面是全部。 */
 function bookOptions(book: string, pick: (name: string) => void): Opt[] {
   const s = currentBookScopes();
-  const used = new Set([...s.character, ...s.chat, ...s.persona, ...s.global]);
-  const usedGroup = t('这个聊天用到');
+  // 首页（没有在聊的角色）：只有全局世界书算「用到」，小标题也写清是全局的，不写「这个聊天」
+  const home = homeActive.value;
+  const used = home ? new Set(trueGlobalWorlds()) : new Set([...s.character, ...s.chat, ...s.persona, ...s.global]);
+  const usedGroup = home ? t('全局世界书') : t('这个聊天用到');
   const allGroup = t('全部世界书');
   const opt = (name: string, group: string): Opt => {
     const o = ownerOf(name);

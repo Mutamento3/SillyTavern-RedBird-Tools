@@ -1527,7 +1527,6 @@
   "把 {n} 条的顺序改成": "Set the order of {n} entries to",
   "确定": "OK",
   "顺序要填数字。": "Order must be a number.",
-  "选一本世界书来编辑，或者新建一本。": "Pick a lorebook to edit, or create one.",
   "搜索标题、关键字、内容": "Search titles, keywords, content",
   "只看开着的、关着的，或某种触发方式的条目": "Show only enabled, disabled, or entries with one trigger type",
   "找到 {n} 条（共 {total}）": "{n} found (of {total})",
@@ -1613,8 +1612,6 @@
   "写顺序": "Set order",
   "已改好 {n} 条的顺序。": "Set the order of {n} entries.",
   "全部收起": "Collapse all",
-  "{name}的世界书": "{name}'s lorebook",
-  "{n} 张角色卡共用": "Shared by {n} characters",
   "所有聊天都用": "Used in all chats",
   "这个聊天加的": "Added to this chat",
   "用户人设的世界书": "Persona lorebook",
@@ -1693,5 +1690,12 @@
   "在原版界面里改": "Edit in Original UI",
   "换触发方式": "Change how it triggers",
   "改成{type}": "Change to {type}",
-  "看关联的角色卡和备注": "See linked characters and notes"
+  "看关联的角色卡和备注": "See linked characters and notes",
+  "全局世界书 · 所有聊天都用": "Global lorebooks · used in every chat",
+  "还没打开世界书": "No lorebook open",
+  "现在在首页，没有正在聊的角色，所以没有自动打开哪本书。打开一个角色的聊天时，会自动打开这张卡的世界书。": "You are on the home page with no character chat open, so no lorebook was opened for you. When you open a character’s chat, that character’s lorebook opens here.",
+  "这个聊天没有用到世界书。可以选一本来编辑，或者新建一本。": "This chat uses no lorebook. Pick one to edit, or create one.",
+  "在全局工具箱里看全部 {n} 本世界书": "See all {n} lorebooks in the Global Toolbox",
+  "关联：{names}": "Linked: {names}",
+  "关联：{names}等 {n} 张卡": "Linked: {names} and others ({n} characters)"
 }
