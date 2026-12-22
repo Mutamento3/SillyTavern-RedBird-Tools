@@ -612,7 +612,7 @@ function TrigPick({ e, a }: { e: WiEntry; a: RowActs }) {
 /** 一条的「⋯」：复制、移动到、删除。手机上这一行没有「触发方式」那一列，换触发方式也放在这里 */
 function rowMenu(e: WiEntry, a: RowActs, pickBook: () => void, withTrigger = false) {
   const cur = triggerOf(e);
-  const trig = withTrigger ? TRIGGERS.filter((x) => x.v !== cur).map((x) => ({ icon: 'fa-circle-dot', text: t('改成{type}', { type: x.label }), onClick: () => setTrig(e, a, x.v) })) : [];
+  const trig = withTrigger ? TRIGGERS.filter((x) => x.v !== cur).map((x) => ({ icon: '', dot: x.v, text: t('改成{type}', { type: x.label }), onClick: () => setTrig(e, a, x.v) })) : [];
   return <MoreMenu title={titleOf(e)} items={[
     ...trig,
     { icon: 'fa-clone', text: t('复制'), onClick: a.onDuplicate },

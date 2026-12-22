@@ -1728,3 +1728,7 @@ body.rbt-shell #send_form > .rbt-to-latest {
 }
 body.rbt-shell #send_form > .rbt-to-latest.on { opacity: 1; visibility: visible; transition: opacity 0.2s ease; }
 body.rbt-shell.rbt-compact #send_form > .rbt-to-latest { width: 40px; height: 40px; }
+/* 手机上的操作单：字居中；有下一步的那一项，「›」贴在右边，不把字挤歪 */
+.rbt-asheet-items button { position: relative; }
+.rbt-asheet-items button > .rbt-menu-next { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); margin: 0; padding: 0; font-size: 13px; opacity: .6; }
+.rbt-menu-dot { width: 10px !important; height: 10px !important; margin: 0 3px; }

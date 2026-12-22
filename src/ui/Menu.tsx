@@ -30,7 +30,8 @@ export function Menu({ title, img, cls, menuRef, onClose, children, closeLabel =
 }
 
 /** next：点了还有下一步（选东西、弹面板、确认）——右边一个「›」，不在文字后面加「…」 */
-export interface MoreItem { icon: string; text: string; danger?: boolean; next?: boolean; onClick: () => void }
+/** dot：用一个彩色圆点代替图标（比如世界书的触发方式：常驻蓝、关键字绿、向量紫） */
+export interface MoreItem { icon: string; text: string; danger?: boolean; next?: boolean; dot?: string; onClick: () => void }
 
 /**
  * 一行末尾的 ⋯：点开是这一行的其他操作（重命名、删除等）。电脑上贴着按钮弹出，手机上从底部弹出。
@@ -81,7 +82,7 @@ export function MoreMenu({ title, img, items, children }: { title: string; img?:
       {open && (
         <Menu title={title} img={img} cls="rbt-more-menu" menuRef={menuRef} style={pos} onClose={() => setOpen(false)}>
           {items.map((it) => (
-            <button key={it.text} type="button" role="menuitem" class={it.danger ? 'danger' : ''} onClick={() => { setOpen(false); it.onClick(); }}><i class={`fa-solid ${it.icon} fa-fw`} /> {it.text}{it.next && <i class="fa-solid fa-chevron-right rbt-menu-next" aria-hidden="true" />}</button>
+            <button key={it.text} type="button" role="menuitem" class={it.danger ? 'danger' : ''} onClick={() => { setOpen(false); it.onClick(); }}>{it.dot ? <span class={`rbt-wi-dot ${it.dot} rbt-menu-dot`} aria-hidden="true" /> : <i class={`fa-solid ${it.icon} fa-fw`} />} {it.text}{it.next && <i class="fa-solid fa-chevron-right rbt-menu-next" aria-hidden="true" />}</button>
           ))}
         </Menu>
       )}
