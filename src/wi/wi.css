@@ -370,3 +370,6 @@ button.rbt-wi-pickcta { min-height: 40px; padding: 0 20px; font-size: 14.5px; ma
 
 .rbt-wi-nobook-note { margin-top: 2px; font-size: 12px; color: var(--t3); }
 .rbt-wi-nobook-acts { margin-top: 22px; }
+
+.rbt-wi-nobook-acts .rbt-home-btn { min-height: 36px; }
+button.rbt-wi-nobook-all { margin-top: 10px; }

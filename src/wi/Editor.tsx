@@ -71,10 +71,10 @@ function NoBook() {
       <BookPicker book="" cta />
       <small class="rbt-wi-nobook-note">{t('在这里打开只是编辑，不会改变哪些聊天用它。')}</small>
       <div class="rbt-wi-nobook-acts">
-        <button type="button" class="rbt-linkbtn" onClick={() => bookActions.create()}><i class="fa-solid fa-plus" aria-hidden="true" /> {t('新建世界书')}</button>
-        <button type="button" class="rbt-linkbtn" onClick={() => bookActions.import()}><i class="fa-solid fa-file-import" aria-hidden="true" /> {t('导入世界书')}</button>
-        {total > 0 && <button type="button" class="rbt-linkbtn rbt-wi-nobook-all" onClick={() => openGlobal('worlds')}>{t('在全局工具箱里管理')}<i class="fa-solid fa-chevron-right" aria-hidden="true" /></button>}
+        <button type="button" class="rbt-home-btn" onClick={() => bookActions.create()}><i class="fa-solid fa-plus" aria-hidden="true" /> {t('新建世界书')}</button>
+        <button type="button" class="rbt-home-btn" onClick={() => bookActions.import()}><i class="fa-solid fa-file-import" aria-hidden="true" /> {t('导入世界书')}</button>
       </div>
+      {total > 0 && <button type="button" class="rbt-linkbtn rbt-wi-nobook-all" onClick={() => openGlobal('worlds')}>{t('查看全部 {n} 本世界书（全局工具箱）', { n: total })}<i class="fa-solid fa-chevron-right" aria-hidden="true" /></button>}
     </div>
   );
 }
