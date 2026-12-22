@@ -68,6 +68,7 @@ function NoBook() {
       <i class="fa-solid fa-book-atlas rbt-wi-nobook-ic" aria-hidden="true" />
       <h3>{t('还没打开世界书')}</h3>
       <p>{home ? t('现在在首页，没有正在聊的角色，所以没有自动打开哪本书。打开一个角色的聊天时，会自动打开这张卡的世界书。') : t('这个聊天没有用到世界书。可以选一本来编辑，或者新建一本。')}</p>
+      <BookPicker book="" cta />
       {globals.length > 0 && (
         <div class="rbt-wi-nobook-sec">
           <div class="rbt-wi-nobook-h">{t('全局世界书 · 所有聊天都用')}</div>
@@ -76,11 +77,12 @@ function NoBook() {
           </div>
         </div>
       )}
+      {/* 次要的几条路：字链接，不和上面的主按钮抢 */}
       <div class="rbt-wi-nobook-acts">
-        <button type="button" class="rbt-home-btn" onClick={() => bookActions.create()}><i class="fa-solid fa-plus" aria-hidden="true" /> {t('新建世界书')}</button>
-        <button type="button" class="rbt-home-btn" onClick={() => bookActions.import()}><i class="fa-solid fa-file-import" aria-hidden="true" /> {t('导入世界书')}</button>
+        <button type="button" class="rbt-linkbtn" onClick={() => bookActions.create()}><i class="fa-solid fa-plus" aria-hidden="true" /> {t('新建世界书')}</button>
+        <button type="button" class="rbt-linkbtn" onClick={() => bookActions.import()}><i class="fa-solid fa-file-import" aria-hidden="true" /> {t('导入世界书')}</button>
+        {total > 0 && <button type="button" class="rbt-linkbtn rbt-wi-nobook-all" onClick={() => openGlobal('worlds')}>{t('在全局工具箱里看全部 {n} 本世界书', { n: total })}<i class="fa-solid fa-chevron-right" aria-hidden="true" /></button>}
       </div>
-      {total > 0 && <button type="button" class="rbt-linkbtn rbt-wi-nobook-all" onClick={() => openGlobal('worlds')}>{t('在全局工具箱里看全部 {n} 本世界书', { n: total })}<i class="fa-solid fa-chevron-right" aria-hidden="true" /></button>}
     </div>
   );
 }
@@ -434,22 +436,11 @@ async function deleteBook(name: string): Promise<boolean> {
 /** 这本书：书名（大标题，一行，太长省略）、「切换 ⌄」、⋯；下面一行是谁的书、几条。管理时不能换书，⋯ 也收起来。 */
 function EditorHead({ book, total, locked, embedded, onGone, onFill, onApplyOrder }: { book: string; total: number; locked?: boolean; embedded?: boolean; onGone?: () => void; onFill?: () => void; onApplyOrder?: () => void }) {
   void wiTick.value;
-  const [open, setOpen] = useState(false);
   const [about, setAbout] = useState(false);
   const global = !!book && trueGlobalWorlds().includes(book);
-  const picker = (
-    <Popup title={t('切换世界书')} placeholder={t('搜索 {n} 本世界书', { n: bookNames().length })} open={open && !locked} onClose={() => setOpen(false)} cls="rbt-wi-bookpop" groupLines
-      top={<>
-        <MenuAct icon="fa-plus" title={t('新建世界书')} onPick={() => { setOpen(false); bookActions.create(); }} />
-        <MenuAct icon="fa-file-import" title={t('导入世界书')} onPick={() => { setOpen(false); bookActions.import(); }} />
-      </>}
-      options={bookOptions(book, (name) => { setOpen(false); openBook(name); })}>
-      <button type="button" class={`rbt-wi-switch ${open ? 'open' : ''}`} disabled={locked} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {book ? t('切换') : t('选择世界书')} <i class={`fa-solid ${open ? 'fa-chevron-up' : 'fa-chevron-down'}`} aria-hidden="true" />
-      </button>
-    </Popup>
-  );
-  if (!book) return <div class="rbt-wi-head">{picker}</div>;
+  // 没打开书时不画标题行：「选择世界书」是空状态中间那个主按钮
+  if (!book) return null;
+  const picker = <BookPicker book={book} disabled={locked} />;
   return (
     <div class="rbt-wi-headwrap">
       <div class="rbt-wi-head">
@@ -469,6 +460,26 @@ function EditorHead({ book, total, locked, embedded, onGone, onFill, onApplyOrde
       <OwnerLine book={book} total={total} onOpen={locked ? undefined : () => setAbout(true)} />
       {about && <Sheet title={book} sub={t('关联的角色卡和备注')} onClose={() => setAbout(false)}><WorldAbout name={book} /></Sheet>}
     </div>
+  );
+}
+
+/**
+ * 选书：「切换 ⌄」（打开了一本书时，书名旁边）或者「选择世界书 ⌄」（没打开书时，空状态中间的主按钮）。
+ * 弹出的列表最上面是新建、导入，然后是这个聊天用到的（首页是全局的），最后是全部。
+ */
+function BookPicker({ book, disabled, cta }: { book: string; disabled?: boolean; cta?: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popup title={t('切换世界书')} placeholder={t('搜索 {n} 本世界书', { n: bookNames().length })} open={open && !disabled} onClose={() => setOpen(false)} cls="rbt-wi-bookpop" groupLines
+      top={<>
+        <MenuAct icon="fa-plus" title={t('新建世界书')} onPick={() => { setOpen(false); bookActions.create(); }} />
+        <MenuAct icon="fa-file-import" title={t('导入世界书')} onPick={() => { setOpen(false); bookActions.import(); }} />
+      </>}
+      options={bookOptions(book, (name) => { setOpen(false); openBook(name); })}>
+      <button type="button" class={cta ? 'rbt-home-btn accent rbt-wi-pickcta' : `rbt-wi-switch ${open ? 'open' : ''}`} disabled={disabled} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {book ? t('切换') : t('选择世界书')} <i class={`fa-solid ${open ? 'fa-chevron-up' : 'fa-chevron-down'}`} aria-hidden="true" />
+      </button>
+    </Popup>
   );
 }
 

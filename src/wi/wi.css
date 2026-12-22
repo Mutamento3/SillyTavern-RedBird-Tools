@@ -360,3 +360,10 @@ button.rbt-wi-nobook-pill:focus-visible { outline: 2px solid var(--accent); outl
 button.rbt-wi-nobook-all { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 13px; }
 button.rbt-wi-nobook-all > i { font-size: 10px; }
 @media (max-width: 1000px) { button.rbt-wi-nobook-pill { min-height: 40px; } .rbt-wi-nobook { margin-top: 32px; } }
+
+/* 空状态：「选择世界书」是主按钮；新建、导入、看全部是下面一行字链接 */
+button.rbt-wi-pickcta { min-height: 40px; padding: 0 20px; font-size: 14.5px; margin-top: 6px; }
+.rbt-wi-nobook-acts { gap: 6px 18px; margin-top: 14px; }
+.rbt-wi-nobook-acts .rbt-linkbtn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.rbt-wi-nobook-acts .rbt-linkbtn > i { font-size: 11px; }
+@media (max-width: 1000px) { button.rbt-wi-pickcta { min-height: 44px; } .rbt-wi-nobook-acts .rbt-linkbtn { min-height: 36px; } }
