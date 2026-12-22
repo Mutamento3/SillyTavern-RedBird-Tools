@@ -95,7 +95,7 @@ function PersonaList({ ids, cur, onPick }: { ids: string[]; cur: string; onPick:
           <button type="button" key={x} class={`rbt-pe-row ${x === cur ? 'on' : ''}`} onClick={() => onPick(x)}>
             <img class="rbt-pe-av" src={personaThumb(x)} alt="" loading="lazy" />
             <span class="rbt-pe-rt"><b>{personaName(x)}</b>{personaTitle(x) && <small>{personaTitle(x)}</small>}</span>
-            {x === now && <span class="rbt-pe-live sm">{t('正在用')}</span>}
+            {x === now && <span class="rbt-pe-live sm">{t('当前')}</span>}
             {x === def && <span class="rbt-pe-global"><i class="fa-solid fa-crown" aria-hidden="true" />{t('全局')}</span>}
             {cards.length > 0 && <span class="rbt-avstack" title={cards.map((c) => c.name).join('、')}>{cards.slice(0, 3).map((c) => <img key={c.avatar} src={thumbnailUrl(c.avatar)} alt="" loading="lazy" />)}{cards.length > 3 && <span class="rbt-avstack-more">+{cards.length - 3}</span>}</span>}
             {isPhone() && <i class="fa-solid fa-chevron-right rbt-pe-go" aria-hidden="true" />}
@@ -152,20 +152,20 @@ function Detail({ id, onGone }: { id: string; onGone: (next: string) => void }) 
         <div class="rbt-pe-fade" />
         <div class="rbt-pe-hin">
           <div class="rbt-pe-htx">
-            {isNow ? <div class="rbt-pe-live"><i />{t('现在用的就是它')}</div>
-              : currentPersona() && <div class="rbt-pe-live off"><i />{t('现在用的是{other}', { other: personaName(currentPersona()) })}</div>}
             <h2 class="rbt-pe-name">{personaName(id)}</h2>
             {personaTitle(id) && <div class="rbt-pe-nick">{personaTitle(id)}</div>}
-            {(isGlobal || cards.length > 0 || locked) && (
+            {(isNow || isGlobal || cards.length > 0 || locked) && (
               <div class="rbt-pe-uses">
+                {isNow && <span class="rbt-pe-use now"><i class="fa-solid fa-check" aria-hidden="true" />{t('当前人设')}</span>}
                 {isGlobal && <span class="rbt-pe-use"><i class="fa-solid fa-crown" aria-hidden="true" />{t('全局人设')}</span>}
                 {cards.map((c) => <span key={c.avatar} class="rbt-pe-use"><img src={thumbnailUrl(c.avatar)} alt="" />{t('{name}的专用人设', { name: c.name })}</span>)}
                 {locked && <span class="rbt-pe-use"><i class="fa-solid fa-lock" aria-hidden="true" />{t('锁定在存档「{name}」', { name: chatName() })}</span>}
               </div>
             )}
+            {!isNow && pu().personas?.[currentPersona()] !== undefined && <div class="rbt-pe-cur"><img src={personaImage(currentPersona())} alt="" />{t('当前人设：{name}', { name: personaName(currentPersona()) })}</div>}
             <div class="rbt-pe-acts">
               {!isNow && <button type="button" class="rbt-btn rbt-btn-primary" disabled={busy} onClick={() => void use()}><i class="fa-solid fa-check" aria-hidden="true" /> {t('换成这个人设')}</button>}
-              <button type="button" class="rbt-btn" disabled={busy} title={t('没有专用人设、也没锁定的聊天都用它')} onClick={() => void toggleGlobal()}><i class="fa-solid fa-crown" aria-hidden="true" /> {isGlobal ? t('取消全局人设') : t('设为全局人设')}</button>
+              <button type="button" class={`rbt-btn ${isGlobal ? 'rbt-pe-undo' : ''}`} disabled={busy} title={t('没有专用人设、也没锁定的聊天都用它')} onClick={() => void toggleGlobal()}><i class={`fa-solid ${isGlobal ? 'fa-xmark' : 'fa-crown'}`} aria-hidden="true" /> {isGlobal ? t('取消全局人设') : t('设为全局人设')}</button>
               <button type="button" class="rbt-btn" disabled={busy} onClick={() => void copy()}><i class="fa-regular fa-copy" aria-hidden="true" /> {t('复制一份')}</button>
             </div>
           </div>
@@ -256,23 +256,22 @@ function Where({ id, run, isGlobal, toggleGlobal }: { id: string; run: Run; isGl
   const isLocked = !!target && locked === id;
   const lockedOther = locked && locked !== id && pu().personas?.[locked] !== undefined ? personaName(locked) : '';
   const def = globalId();
-  const state = (on: boolean, text: string) => <small class={on ? 'on' : ''}>{on && <i class="fa-solid fa-check" aria-hidden="true" />}{text}</small>;
   // 从上到下就是酒馆选人设的顺序：存档锁定 > 角色卡 > 全局
   return (
     <section class="rbt-pe-card">
-      <h4>{t('哪些聊天会自动用这个人设')}</h4>
-      <div class="rbt-pe-hint">{t('几项冲突时，上面的优先')}</div>
+      <h4>{t('使用范围')}</h4>
+      <div class="rbt-pe-hint">{t('这些聊天会自动用{name}', { name })}<br />{t('冲突时的优先顺序：存档 > 角色卡 > 全局')}</div>
       <div class="rbt-pe-wr" data-row="chat">
         <span class="rbt-pe-wic"><i class="fa-solid fa-lock" aria-hidden="true" /></span>
         <div class="rbt-pe-wt">
-          <b>{target ? t('这个存档：{chat}', { chat: chatName() }) : t('单个存档')}</b>
-          {!target ? state(false, t('打开一个存档后，可以在这里锁定'))
-            : isLocked ? state(true, t('已锁定{name}。{card}的其他存档不受影响', { name, card: target.name }))
-              : lockedOther ? state(false, t('已锁定{other}，所以不会用{name}', { other: lockedOther, name }))
-                : state(false, t('没有锁定人设。锁定后一直用{name}，{card}的其他存档不受影响', { name, card: target.name }))}
+          <b>{target ? t('存档「{chat}」', { chat: chatName() }) : t('存档')}</b>
+          <small>{!target ? t('打开一个存档后，可以在这里锁定')
+            : isLocked ? t('已锁定{name}。{card}的其他存档不受影响', { name, card: target.name })
+              : lockedOther ? t('已锁定{other}，所以不会用{name}', { other: lockedOther, name })
+                : t('没有锁定人设。锁定后一直用{name}，{card}的其他存档不受影响', { name, card: target.name })}</small>
           {target && (
-            <button type="button" class="rbt-btn rbt-btn-small rbt-pe-act" onClick={() => void run(() => lock(!isLocked))}>
-              <i class={`fa-solid ${isLocked ? 'fa-lock-open' : 'fa-lock'}`} aria-hidden="true" /> {isLocked ? t('取消锁定') : lockedOther ? t('改为锁定{name}', { name }) : t('锁定{name}', { name })}
+            <button type="button" class={`rbt-btn rbt-btn-small rbt-pe-act ${isLocked ? 'rbt-pe-undo' : ''}`} onClick={() => void run(() => lock(!isLocked))}>
+              <i class={`fa-solid ${isLocked ? 'fa-xmark' : 'fa-lock'}`} aria-hidden="true" /> {isLocked ? t('取消锁定') : lockedOther ? t('改为锁定{name}', { name }) : t('锁定{name}', { name })}
             </button>
           )}
         </div>
@@ -281,7 +280,7 @@ function Where({ id, run, isGlobal, toggleGlobal }: { id: string; run: Run; isGl
         <span class="rbt-pe-wic"><i class="fa-solid fa-address-card" aria-hidden="true" /></span>
         <div class="rbt-pe-wt">
           <b>{t('角色卡')}</b>
-          {cards.length ? state(true, t('和这些角色卡聊天时用{name}', { name })) : state(false, t('没有添加角色卡。添加后，和它聊天时用{name}', { name }))}
+          <small>{cards.length ? t('和这些角色卡聊天时用{name}', { name }) : t('没有添加角色卡。添加后，和它聊天时用{name}', { name })}</small>
           {cards.length > 0 && (
             <div class="rbt-pe-chips">
               {cards.map((c) => (
@@ -299,10 +298,9 @@ function Where({ id, run, isGlobal, toggleGlobal }: { id: string; run: Run; isGl
       <div class="rbt-pe-wr" data-row="global">
         <span class="rbt-pe-wic"><i class="fa-solid fa-crown" aria-hidden="true" /></span>
         <div class="rbt-pe-wt">
-          <b>{t('其他所有聊天')}</b>
-          {isGlobal ? state(true, t('用{name}，它是全局人设', { name }))
-            : state(false, def && pu().personas?.[def] !== undefined ? t('用{other}，它是全局人设', { other: personaName(def) }) : t('没有设全局人设'))}
-          <button type="button" class="rbt-btn rbt-btn-small rbt-pe-act" onClick={() => void toggleGlobal()}><i class="fa-solid fa-crown" aria-hidden="true" /> {isGlobal ? t('取消全局人设') : t('设为全局人设')}</button>
+          <b>{t('全局')}</b>
+          <small>{def && pu().personas?.[def] !== undefined ? t('其他所有聊天都用{name}', { name: personaName(def) }) : t('没有设全局人设')}</small>
+          <button type="button" class={`rbt-btn rbt-btn-small rbt-pe-act ${isGlobal ? 'rbt-pe-undo' : ''}`} onClick={() => void toggleGlobal()}><i class={`fa-solid ${isGlobal ? 'fa-xmark' : 'fa-crown'}`} aria-hidden="true" /> {isGlobal ? t('取消全局人设') : t('设为全局人设')}</button>
         </div>
       </div>
     </section>

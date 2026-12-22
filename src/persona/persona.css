@@ -12,7 +12,6 @@ body.rbt-shell #PersonaManagement > .rbt-sheet-head > .rbt-pe-headright:not(:emp
 
 /* 正在用：绿色，列表和详情一样 */
 .rbt-pe-live { display: inline-flex; align-items: center; gap: 7px; align-self: flex-start; height: 28px; padding: 0 12px; border-radius: 14px; background: color-mix(in srgb, #30d158 16%, transparent); color: #5be37f; font-size: 13px; font-weight: 600; }
-.rbt-pe-live > i { width: 8px; height: 8px; border-radius: 50%; background: #30d158; }
 .rbt-pe-live.sm { height: 18px; padding: 0 8px; border-radius: 9px; font-size: 11px; flex: none; }
 .rbt-pe-global { display: inline-flex; align-items: center; gap: 4px; flex: none; color: #f5c542; font-size: 11px; }
 
@@ -136,14 +135,10 @@ button.rbt-pe-back > i { font-size: 14px; }
 }
 
 /* 哪些聊天会自动用：每项都是 名称 / 现在的状态 / 一个按钮 */
-.rbt-pe-live.off { background: rgba(0, 0, 0, 0.6); color: rgba(255, 255, 255, 0.85); }
-.rbt-pe-live.off > i { background: rgba(255, 255, 255, 0.5); }
 .rbt-pe-wt { align-items: flex-start; }
 .rbt-pe-wt > b { font-size: 14px; font-weight: 600; color: var(--t1); overflow-wrap: anywhere; }
 .rbt-pe small { opacity: 1; }
 .rbt-pe-wt > small { font-size: 13px; line-height: 1.5; color: var(--t2); margin-top: 2px; overflow-wrap: anywhere; }
-.rbt-pe-wt > small.on { color: #5be37f; }
-.rbt-pe-wt > small.on > i { margin-right: 6px; font-size: 11px; }
 #rbt-pe-root button.rbt-pe-act { margin-top: 10px; min-height: 32px; }
 @media (max-width: 1000px) {
   #rbt-pe-root button.rbt-pe-act { min-height: 40px; padding: 0 16px; }
@@ -153,3 +148,12 @@ button.rbt-pe-back > i { font-size: 14px; }
   button.rbt-pe-morehead > b { flex: 1; }
   button.rbt-pe-morehead > small { order: 1; flex: 0 0 100%; white-space: normal; color: var(--t2); line-height: 1.5; }
 }
+
+/* 当前人设：和「全局人设」这些标签排在一起；看别的人设时，按钮上面写当前是谁 */
+.rbt-pe-use.now { background: color-mix(in srgb, #30d158 24%, rgba(0, 0, 0, 0.45)); color: #7bed98; font-weight: 600; }
+.rbt-pe-use.now > i { color: inherit; }
+.rbt-pe-cur { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; color: rgba(255, 255, 255, 0.8); overflow-wrap: anywhere; }
+.rbt-pe-cur > img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; object-position: center 20%; flex: none; }
+/* 取消类按钮：只有描边，和「设为」「锁定」分开 */
+#rbt-pe-root button.rbt-pe-undo { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t1) 38%, transparent); }
+#rbt-pe-root button.rbt-pe-undo:hover { background: color-mix(in srgb, var(--t1) 8%, transparent); }
