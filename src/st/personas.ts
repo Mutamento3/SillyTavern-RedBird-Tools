@@ -26,6 +26,19 @@ const stamp: Record<string, number> = {};
 const stamped = (id: string, url: string): string => (stamp[id] ? `${url}${url.includes('?') ? '&' : '?'}t=${stamp[id]}` : url);
 export const personaThumb = (id: string): string => stamped(id, ctx().getThumbnailUrl?.('persona', id) ?? `User Avatars/${id}`);
 /** 原图：详情页的大图用，缩略图放大了会糊。 */
+/**
+ * 打开这个存档时会用的人设，顺序和酒馆进聊天时一样：存档锁定的 > 角色卡或群组绑定的（绑了几个用第一个）> 默认人设 > 当前选着的。
+ * key = 角色卡头像文件名或群组 id；locked = 存档里记的锁定人设。人设已被删掉的那一档跳过。
+ */
+export function personaForChat(key: string, locked: string): string {
+  const all = pu().personas ?? {};
+  if (locked && locked in all) return locked;
+  const linked = Object.entries(pu().persona_descriptions ?? {}).find(([id, d]: [string, Any]) => id in all && d?.connections?.some((x: Any) => x?.id === key));
+  if (linked) return linked[0];
+  const def = String(pu().default_persona ?? '');
+  if (def && def in all) return def;
+  return currentPersona();
+}
 export const personaImage = (id: string): string => stamped(id, `User Avatars/${id}`);
 
 /** 专用这个人设的卡（酒馆的「连接」里绑了的角色卡）。 */
