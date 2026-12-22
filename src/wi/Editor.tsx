@@ -142,6 +142,7 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
   }, [book, order, q, filter, sort, fresh, !!data]);
   const list = ids.map((u) => data?.entries[u]).filter((e): e is WiEntry => !!e);
   const { total, on } = useMemo(() => counts(data), [data, rev]);
+  const hasVector = useMemo(() => Object.values(data?.entries ?? {}).some((e) => triggerOf(e) === 'vector'), [data, rev]);
   const scroller = useRef<HTMLElement | null>(null);
   // 分批画：面板里看酒馆面板的滚动；全局工具箱里看屏幕（null）
   useEffect(() => { scroller.current = embedded ? null : document.getElementById('WorldInfo'); }, []);
@@ -291,9 +292,6 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
           <i class="fa-solid fa-magnifying-glass" />
           <input type="search" placeholder={t('搜索标题、关键字、内容')} value={q} onInput={(e) => setQ((e.currentTarget as HTMLInputElement).value)} />
         </label>
-        <IconPicker icon="fa-filter" name={t('筛选')} label={filter === 'all' ? t('筛选') : filterLabel(filter)} title={t('只看开着的、关着的，或某种触发方式的条目')} active={filter !== 'all'}
-          value={filter} onChange={(v) => { setFilter(v as Filter); remember('rbt-wi-filter', v); }}
-          options={FILTERS.map((f) => ({ value: f, text: filterLabel(f) }))} />
         <IconPicker icon="fa-arrow-down-wide-short" name={t('排序')} label={isPhone() ? t('排序') : t('排序：{by}', { by: sortShort(sort) })} title={t('排序方式')}
           value={sort} onChange={(v) => { setSort(v as Sort); remember('rbt-wi-sort', v); }}
           options={SORTS.map((s) => ({ value: s, text: sortLabel(s) }))} />
@@ -303,6 +301,18 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
         </button>
         {!managing && <button type="button" class="rbt-home-btn accent rbt-wi-new" disabled={!data} onClick={add}><i class="fa-solid fa-plus" /> {t('新建条目')}</button>}
       </div>
+
+      {/* 快速筛选：点一下只看这一种（再点「全部」回来）。没有向量条目时不显示「向量」 */}
+      {total > 0 && (
+        <div class="rbt-wi-pills" role="radiogroup" aria-label={t('筛选')}>
+          {FILTERS.filter((f) => f !== 'vector' || hasVector || filter === 'vector').map((f) => (
+            <button key={f} type="button" role="radio" aria-checked={filter === f} class={'rbt-wi-pill' + (filter === f ? ' on' : '')}
+              onClick={() => { setFilter(f); remember('rbt-wi-filter', f); }}>
+              {(f === 'constant' || f === 'keyword' || f === 'vector') && <span class={`rbt-wi-dot ${f}`} aria-hidden="true" />}{filterLabel(f)}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* 列表的表头：条数，电脑上再写出右边两列是什么 */}
       {total > 0 && (

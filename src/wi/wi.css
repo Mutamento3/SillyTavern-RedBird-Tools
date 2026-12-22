@@ -373,3 +373,11 @@ button.rbt-wi-pickcta { min-height: 40px; padding: 0 20px; font-size: 14.5px; ma
 
 .rbt-wi-nobook-acts .rbt-home-btn { min-height: 36px; }
 button.rbt-wi-nobook-all { margin-top: 10px; }
+/* 搜索下面的快速筛选：一排药丸，选中的蓝底 */
+.rbt-wi-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -4px; }
+button.rbt-wi-pill { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 14px; background: var(--g2); color: var(--t2); font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+button.rbt-wi-pill:hover { background: var(--g2h); color: var(--t1); }
+button.rbt-wi-pill.on { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+button.rbt-wi-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.rbt-wi-pill > .rbt-wi-dot { margin: 0; }
+@media (max-width: 1000px) { button.rbt-wi-pill { height: 34px; padding: 0 14px; } .rbt-wi-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } }

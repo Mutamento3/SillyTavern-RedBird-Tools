@@ -25,6 +25,11 @@ import { setPeMode } from './mount';
 /** 正在看的人设；手机上是不是在详情页 */
 const selected = signal('');
 const phoneDetail = signal(false);
+/** 每次打开面板：选中现在用的人设。从聊天里打开时手机上直接进它的详情，在首页打开先看列表。 */
+export function resetPersonaView(): void {
+  selected.value = currentPersona();
+  phoneDetail.value = !!ctx().getCurrentChatId?.();
+}
 
 const pu = () => ctx().powerUserSettings ?? {};
 const globalId = (): string => { const d = String(pu().default_persona ?? ''); return d && pu().personas?.[d] !== undefined ? d : ''; };
@@ -68,7 +73,8 @@ function PersonaList({ ids, cur, onPick }: { ids: string[]; cur: string; onPick:
   const [busy, setBusy] = useState(false);
   const now = currentPersona();
   const def = globalId();
-  const shown = ids.filter((x) => matchText(q, personaName(x), personaTitle(x)));
+  // 现在用的人设排在最上面
+  const shown = ids.filter((x) => matchText(q, personaName(x), personaTitle(x))).sort((a, b) => Number(b === now) - Number(a === now));
   const create = async () => {
     setBusy(true);
     try {
@@ -120,6 +126,24 @@ function Detail({ id, onGone }: { id: string; onGone: (next: string) => void }) 
     toast('success', t('已复制成「{name}」。', { name: to }));
     selected.value = nid;
   });
+  const isGlobal = globalId() === id;
+  const toggleGlobal = () => run(async () => {
+    const name = personaName(id);
+    if (isGlobal) {
+      pu().default_persona = null; ctx().saveSettingsDebounced();
+      toast('success', t('「{name}」不再是全局人设。', { name }));
+      return;
+    }
+    await setGlobalPersona(id);
+    // 正在聊的这段还用别的人设时，说出原因
+    const lockId = target ? lockedId() : '';
+    const lockName = lockId && lockId !== id && pu().personas?.[lockId] !== undefined ? personaName(lockId) : '';
+    const bound = target && !target.group ? boundPersonas(target.key) : [];
+    const other = bound.length && !bound.includes(id) ? personaName(bound[0]) : '';
+    const why = lockName ? t('这个存档还是用{other}，因为它锁定在这个存档。', { other: lockName })
+      : other && target ? t('和{card}聊天时还是用{other}，因为{other}是{card}的专用人设。', { card: target.name, other }) : '';
+    toast('success', t('「{name}」现在是全局人设：没有专用人设、也没锁定的聊天都用它。', { name }) + why);
+  });
   const use = () => run(() => loaded.personas?.setUserAvatar?.(id));
   return (
     <div class="rbt-pe-detail">
@@ -131,14 +155,16 @@ function Detail({ id, onGone }: { id: string; onGone: (next: string) => void }) 
             {isNow && <div class="rbt-pe-live"><i />{t('现在用的就是它')}</div>}
             <h2 class="rbt-pe-name">{personaName(id)}</h2>
             {personaTitle(id) && <div class="rbt-pe-nick">{personaTitle(id)}</div>}
-            {(cards.length > 0 || locked) && (
+            {(isGlobal || cards.length > 0 || locked) && (
               <div class="rbt-pe-uses">
+                {isGlobal && <span class="rbt-pe-use"><i class="fa-solid fa-crown" aria-hidden="true" />{t('全局人设')}</span>}
                 {cards.map((c) => <span key={c.avatar} class="rbt-pe-use"><img src={thumbnailUrl(c.avatar)} alt="" />{t('{name}的专用人设', { name: c.name })}</span>)}
-                {locked && <span class="rbt-pe-use"><i class="fa-solid fa-lock" aria-hidden="true" />{t('锁定在「{name}」', { name: chatName() })}</span>}
+                {locked && <span class="rbt-pe-use"><i class="fa-solid fa-lock" aria-hidden="true" />{t('锁定在存档「{name}」', { name: chatName() })}</span>}
               </div>
             )}
             <div class="rbt-pe-acts">
               {!isNow && <button type="button" class="rbt-btn rbt-btn-primary" disabled={busy} onClick={() => void use()}><i class="fa-solid fa-check" aria-hidden="true" /> {t('换成这个人设')}</button>}
+              <button type="button" class="rbt-btn" disabled={busy} title={t('没有专用人设、也没锁定的聊天都用它')} onClick={() => void toggleGlobal()}><i class="fa-solid fa-crown" aria-hidden="true" /> {isGlobal ? t('取消全局人设') : t('设为全局人设')}</button>
               <button type="button" class="rbt-btn" disabled={busy} onClick={() => void copy()}><i class="fa-regular fa-copy" aria-hidden="true" /> {t('复制一份')}</button>
             </div>
           </div>
@@ -191,20 +217,24 @@ function Profile({ id, run }: { id: string; run: Run }) {
   );
 }
 
-/** 哪些聊天会自动用这个人设：角色卡（一列卡）、锁定在这个存档、所有聊天（全局人设）。可以同时选几项。 */
+/** 哪些聊天会自动用这个人设：角色卡（一列卡）、锁定在这个存档、全局人设。几项可以同时设，每项右边一个按钮。 */
 function Where({ id, run }: { id: string; run: Run }) {
   void personaTick.value;
   const [open, setOpen] = useState(false);
   const target = chatTarget();
   const cards = personaCards(id);
   const have = new Set(cards.map((c) => c.avatar));
-  const name = personaName(id);
-  const def = globalId();
-  const isGlobal = def === id;
   const locked = lockedId();
-  const options: Opt[] = open ? allCharacters().filter((c) => !have.has(c.avatar)).map((c) => ({
-    key: c.avatar, title: c.name, lead: thumbnailUrl(c.avatar), onPick: () => { setOpen(false); void run(() => bind(c.avatar)); },
-  })) : [];
+  const multi = !!pu().persona_allow_multi_connections;
+  // 添加角色卡：正在聊的卡排最上面；没开「一张卡几个专用人设」时，写出加上会换掉谁
+  const cur = target && !target.group ? target.key : '';
+  const options: Opt[] = open ? allCharacters().filter((c) => !have.has(c.avatar))
+    .sort((a, b) => Number(b.avatar === cur) - Number(a.avatar === cur))
+    .map((c) => {
+      const other = multi ? '' : boundPersonas(c.avatar).find((x) => x !== id) ?? '';
+      const sub = [c.avatar === cur ? t('正在聊的卡') : '', other ? t('现在的专用人设是{other}，加上会换成它', { other: personaName(other) }) : ''].filter(Boolean).join(' · ');
+      return { key: c.avatar, title: c.name, sub: sub || undefined, lead: thumbnailUrl(c.avatar), onPick: () => { setOpen(false); void run(() => bind(c.avatar)); } };
+    }) : [];
   // 绑定后，正在聊的就是这张卡、又没锁定别的人设：眼前这段聊天马上换过去（和打开这张卡时一样）
   const bind = async (avatar: string) => {
     bindPersona(id, avatar);
@@ -221,23 +251,14 @@ function Where({ id, run }: { id: string; run: Run }) {
     if (on) await lockChatPersona(id);
     else await lockChatPersona(null, target ? personaForChat(target.key, '') : '');
   };
-  const global = async (on: boolean) => {
-    if (on) await setGlobalPersona(id);
-    else { pu().default_persona = null; ctx().saveSettingsDebounced(); }
-  };
   // 冲突：只在真的冲突时写一句
-  const cardOther = target && !target.group ? boundPersonas(target.key).find((x) => x !== id) : undefined;
-  const cardNote = target && have.has(target.key) && locked && locked !== id && pu().personas?.[locked] !== undefined
-    ? t('这个存档锁定了「{other}」，所以这里还是用{other}。', { other: personaName(locked) }) : '';
-  const globalNote = isGlobal && target && !locked && cardOther && !have.has(target.key)
-    ? t('和{card}聊天时还是用{other}，因为{other}是{card}的专用人设。', { card: target.name, other: personaName(cardOther) })
-    : isGlobal && target && locked && locked !== id && pu().personas?.[locked] !== undefined
-      ? t('这个存档还是用{other}，因为它锁定在这个存档。', { other: personaName(locked) }) : '';
-  const suggest = target && !target.group && !have.has(target.key) ? target : null;
+  const lockedOther = locked && locked !== id && pu().personas?.[locked] !== undefined ? locked : '';
+  const cardNote = target && have.has(target.key) && lockedOther ? t('这个存档锁定了「{other}」，所以这里还是用{other}。', { other: personaName(lockedOther) }) : '';
+  const isLocked = !!target && locked === id;
   return (
     <section class="rbt-pe-card">
       <h4>{t('哪些聊天会自动用这个人设')}</h4>
-      <div class="rbt-pe-hint">{t('可以同时选几项')}</div>
+      <div class="rbt-pe-hint">{t('两项可以同时设')}</div>
       <div class="rbt-pe-wr">
         <span class="rbt-pe-wic"><i class="fa-regular fa-address-card" aria-hidden="true" /></span>
         <div class="rbt-pe-wt">
@@ -249,27 +270,24 @@ function Where({ id, run }: { id: string; run: Run }) {
                 <button type="button" aria-label={t('不再是「{card}」的专用人设', { card: c.name })} title={t('不再是「{card}」的专用人设', { card: c.name })} onClick={() => void run(() => unbind(c.avatar))}><i class="fa-solid fa-xmark" aria-hidden="true" /></button>
               </span>
             ))}
-            {suggest && <button type="button" class="rbt-pe-chip add" onClick={() => void run(() => bind(suggest.key))}><img src={thumbnailUrl(suggest.key)} alt="" /><i class="fa-solid fa-plus" aria-hidden="true" />{suggest.name}</button>}
             <Popup title={t('添加角色卡')} placeholder={t('搜角色卡')} open={open} onClose={() => setOpen(false)} options={options} cls="rbt-move">
-              <button type="button" class="rbt-pe-chip add" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}><i class="fa-solid fa-plus" aria-hidden="true" />{t('添加角色卡')}</button>
+              <button type="button" class="rbt-btn rbt-btn-small rbt-pe-addcard" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}><i class="fa-solid fa-plus" aria-hidden="true" /> {t('添加角色卡')}</button>
             </Popup>
           </div>
-          {cardOther && suggest && <small class="rbt-pe-sub2">{t('{card}现在的专用人设是{other}，加上{card}就换成{name}。', { card: suggest.name, other: personaName(cardOther), name })}</small>}
           {cardNote && <div class="rbt-pe-note"><i class="fa-solid fa-circle-info" aria-hidden="true" />{cardNote}</div>}
         </div>
       </div>
-      {target && (
-        <div class="rbt-pe-wr chk">
-          <CheckRow checked={locked === id} onChange={(v) => void run(() => lock(v))} label={t('锁定在这个存档')}
-            detail={t('只有「{chat}」用它，{card}的其他存档不受影响', { chat: chatName(), card: target.name })} />
+      <div class="rbt-pe-wr">
+        <span class="rbt-pe-wic"><i class="fa-solid fa-lock" aria-hidden="true" /></span>
+        <div class="rbt-pe-wt">
+          <b>{target ? t('锁定在这个存档') : t('锁定在存档')}</b>
+          {target && <span class="rbt-pe-chat"><i class="fa-regular fa-comment" aria-hidden="true" />{chatName()}</span>}
+          <small>{target ? t('只有这个存档用它，{card}的其他存档不受影响', { card: target.name }) : t('进入一段聊天后，才能把它锁定在那个存档')}</small>
         </div>
-      )}
-      <div class="rbt-pe-wr chk">
-        <CheckRow checked={isGlobal} onChange={(v) => void run(() => global(v))} label={t('所有聊天（全局人设）')}
-          detail={<>{isGlobal || !def ? t('没有专用人设、也没锁定的聊天都用它') : t('没有专用人设、也没锁定的聊天都用它。勾上后，全局人设从{other}换成它', { other: personaName(def) })}
-            {globalNote && <span class="rbt-pe-note"><i class="fa-solid fa-circle-info" aria-hidden="true" />{globalNote}</span>}</>} />
+        {target && (isLocked
+          ? <span class="rbt-pe-wact"><span class="rbt-pe-state"><i class="fa-solid fa-check" aria-hidden="true" />{t('已锁定')}</span><button type="button" class="rbt-btn rbt-btn-small" onClick={() => void run(() => lock(false))}>{t('解除')}</button></span>
+          : <span class="rbt-pe-wact"><button type="button" class="rbt-btn rbt-btn-small" onClick={() => void run(() => lock(true))}>{t('锁定')}</button></span>)}
       </div>
-      {!target && <div class="rbt-pe-foot2">{t('进入一段聊天后，这里还可以把它锁定在那个存档。')}</div>}
     </section>
   );
 }

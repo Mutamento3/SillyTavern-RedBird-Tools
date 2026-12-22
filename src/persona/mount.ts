@@ -3,13 +3,13 @@
  * 红鸟版：酒馆自己的内容藏起来（CSS，元素不动）。酒馆原版：原样显示。
  * 两个版本在面板标题栏「人设」右边切换，选哪个记在工具箱设置里（personaEditor），默认红鸟版。
  */
-import { signal } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import { Fragment, h, render } from 'preact';
 import { createPortal } from 'preact/compat';
 import { t } from '../i18n/i18n';
 import { loaded, saveSettings, settings } from '../st/st';
 import { openDrawers } from '../shell/drawers';
-import { PersonaPanel, PersonaSettingsButton } from './Panel';
+import { PersonaPanel, PersonaSettingsButton, resetPersonaView } from './Panel';
 
 export type PeMode = 'red' | 'st';
 export const peMode = signal<PeMode>('red');
@@ -68,4 +68,11 @@ export function installPersonaPanel(): void {
   p.append(root);
   applyClass();
   render(h(Root, {}), root);
+  // 面板每次打开时回到现在用的人设
+  let was = false;
+  effect(() => {
+    const on = openDrawers.value.includes('persona');
+    if (on && !was) resetPersonaView();
+    was = on;
+  });
 }
