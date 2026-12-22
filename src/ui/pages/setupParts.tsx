@@ -174,11 +174,12 @@ export function MenuOpt({ title, sub, subLeads, lead, wideLead, trail, side, sel
 export const MenuHead = ({ children }: { children: ComponentChildren }) => <div class="rbt-menu-head">{children}</div>;
 const MenuLine = () => <div class="rbt-menu-line" />;
 /** 菜单里的一个动作（不是选项）：左边灰色图标。 */
-export function MenuAct({ icon, title, sub, onPick }: { icon: string; title: string; sub?: string; onPick: () => void }) {
+export function MenuAct({ icon, title, sub, next, onPick }: { icon: string; title: string; sub?: string; next?: boolean; onPick: () => void }) {
   return (
     <button type="button" class="rbt-menu-opt rbt-menu-all" onClick={onPick}>
       <span class="rbt-menu-tick"><i class={`fa-solid ${icon}`} aria-hidden="true" /></span>
       <span class="rbt-menu-t">{title}{sub && <small>{sub}</small>}</span>
+      {next && <i class="fa-solid fa-chevron-right rbt-menu-next" aria-hidden="true" />}
     </button>
   );
 }

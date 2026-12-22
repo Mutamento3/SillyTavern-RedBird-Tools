@@ -270,7 +270,7 @@ function ChatBgRow() {
         top={<>
           <MenuOpt title={t('跟着全局背景')} selected={!locked} onPick={() => { void pick(null); }} />
           {/* 背景库可能有几十张，放最上面不用往下翻 */}
-          <MenuAct icon="fa-upload" title={t('上传图片…')} onPick={() => fileRef.current?.click()} />
+          <MenuAct icon="fa-upload" title={t('上传图片')} next onPick={() => fileRef.current?.click()} />
         </>}
         head={t('只给这个存档用')} options={options} />
       {hasAvatar && locked !== AVATAR_BG && (

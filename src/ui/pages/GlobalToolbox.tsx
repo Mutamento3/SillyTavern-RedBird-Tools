@@ -288,7 +288,7 @@ function FolderList({ kind, names: allNames, title, search, hint, back, sub, tra
   const folderOptions: Opt[] = [
     { key: ' none', title: t('移出文件夹'), onPick: () => moveTo('') },
     ...groupBySeries(kind, allNames).filter((g) => g.series).map((g) => ({ key: g.series, title: g.series, onPick: () => moveTo(g.series) })),
-    { key: ' new', title: t('新建文件夹…'), onPick: () => { void moveToNew(); } },
+    { key: ' new', title: t('新建文件夹'), trail: <i class="fa-solid fa-chevron-right rbt-menu-next" aria-hidden="true" />, onPick: () => { void moveToNew(); } },
   ];
   return (
     <Section sub={embed} title={title} hint={managing ? undefined : hint} actions={

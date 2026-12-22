@@ -2100,3 +2100,5 @@ button.rbt-mbar-exit:hover { background: var(--rbd-fill, color-mix(in srgb, var(
 .rbt-menu-avs { display: inline-flex; flex: none; }
 .rbt-menu-avs > img { width: 16px; height: 16px; border-radius: 50%; object-fit: cover; margin-left: -5px; box-shadow: 0 0 0 1.5px var(--rbd-menu, var(--rbd-bg1, #2a2a2f)); }
 .rbt-menu-avs > img:first-child { margin-left: 0; }
+/* 菜单项还有下一步时右边一个「›」（不用「…」：看着像字被截断） */
+.rbt-menu-next { margin-left: auto; padding-left: 12px; font-size: 10px; color: var(--rbd-text3, var(--t3)); }

@@ -111,7 +111,7 @@ export function SubItemList({ items, groupOff }: { items: EnvSubItem[]; groupOff
       {groupOff && <div class="rbt-hint">{t('上面的总开关关着，所以下面这些都不会运行。')}</div>}
       {items.length > 10 && (
         <div class="rbt-sub-tools">
-          <input class="text_pole rbt-input" placeholder={t('搜索正则…')} value={filter} onInput={(e) => setFilter((e.currentTarget as HTMLInputElement).value)} />
+          <input class="text_pole rbt-input" placeholder={t('搜索正则')} value={filter} onInput={(e) => setFilter((e.currentTarget as HTMLInputElement).value)} />
           <label class="rbt-check-row rbt-check-inline"><CheckMark checked={onlyOn} onChange={setOnlyOn} /><span class="rbt-check-text"><span>{t('只看开着的')}</span></span></label>
         </div>
       )}
@@ -136,7 +136,7 @@ function RegexMore({ id, name, busy, onMove }: { id: string; name: string; busy:
     <Popup title={t('把「{name}」移到', { name })} placeholder={t('搜角色卡或预设')} open={open} onClose={() => setOpen(false)} options={options} cls="rbt-move">
       <MoreMenu title={name} items={[
         { icon: 'fa-pen', text: t('编辑'), onClick: () => editRegex(id) },
-        ...(busy ? [] : [{ icon: 'fa-arrow-right-to-bracket', text: t('移到角色卡或预设…'), onClick: () => setOpen(true) }]),
+        ...(busy ? [] : [{ icon: 'fa-arrow-right-to-bracket', text: t('移到角色卡或预设'), next: true, onClick: () => setOpen(true) }]),
       ]} />
     </Popup>
   );

@@ -428,8 +428,8 @@ export function ExtSection({ info, bare }: { info: CardInfo; bare?: boolean }) {
         );
       })}
       <div class="rbt-form-row">
-        <Select title={t('添加需要的插件…')} value={pick} placeholder={t('添加需要的插件…')} onChange={setPick}
-          options={[...installed.filter((e) => !listed.has(e.id)).map((e) => ({ value: e.id, label: e.enabled ? e.name : t('{name}（未启用）', { name: e.name }) })), { value: '__other', label: t('没装的插件（手动填写）…') }]} />
+        <Select title={t('添加需要的插件')} value={pick} placeholder={t('添加需要的插件')} onChange={setPick}
+          options={[...installed.filter((e) => !listed.has(e.id)).map((e) => ({ value: e.id, label: e.enabled ? e.name : t('{name}（未启用）', { name: e.name }) })), { value: '__other', label: t('没装的插件（手动填写）') }]} />
         {pick && pick !== '__other' && <button class="rbt-btn" onClick={add}>{t('添加')}</button>}
       </div>
       {pick === '__other' && (

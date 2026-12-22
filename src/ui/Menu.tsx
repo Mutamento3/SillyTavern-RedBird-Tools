@@ -29,7 +29,8 @@ export function Menu({ title, img, cls, menuRef, onClose, children, closeLabel =
   );
 }
 
-export interface MoreItem { icon: string; text: string; danger?: boolean; onClick: () => void }
+/** next：点了还有下一步（选东西、弹面板、确认）——右边一个「›」，不在文字后面加「…」 */
+export interface MoreItem { icon: string; text: string; danger?: boolean; next?: boolean; onClick: () => void }
 
 /**
  * 一行末尾的 ⋯：点开是这一行的其他操作（重命名、删除等）。电脑上贴着按钮弹出，手机上从底部弹出。
@@ -80,7 +81,7 @@ export function MoreMenu({ title, img, items, children }: { title: string; img?:
       {open && (
         <Menu title={title} img={img} cls="rbt-more-menu" menuRef={menuRef} style={pos} onClose={() => setOpen(false)}>
           {items.map((it) => (
-            <button key={it.text} type="button" role="menuitem" class={it.danger ? 'danger' : ''} onClick={() => { setOpen(false); it.onClick(); }}><i class={`fa-solid ${it.icon} fa-fw`} /> {it.text}</button>
+            <button key={it.text} type="button" role="menuitem" class={it.danger ? 'danger' : ''} onClick={() => { setOpen(false); it.onClick(); }}><i class={`fa-solid ${it.icon} fa-fw`} /> {it.text}{it.next && <i class="fa-solid fa-chevron-right rbt-menu-next" aria-hidden="true" />}</button>
           ))}
         </Menu>
       )}

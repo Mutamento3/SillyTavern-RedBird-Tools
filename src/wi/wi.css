@@ -59,9 +59,9 @@ input.rbt-wi-keyin::placeholder { color: var(--t3); }
 
 /* 条目：一行一条 */
 .rbt-wi-list { display: flex; flex-direction: column; gap: 6px; }
-.rbt-wi-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 76px minmax(90px, 150px) 56px 28px; align-items: center; gap: 10px; min-height: 48px; padding: 4px 6px 4px 10px; border-radius: var(--rbd-r-m); background: var(--g2); }
+.rbt-wi-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 88px minmax(90px, 150px) 56px 32px 28px; align-items: center; gap: 10px; min-height: 48px; padding: 4px 6px 4px 10px; border-radius: var(--rbd-r-m); background: var(--g2); }
 .rbt-wi-row:hover { background: var(--g2h); }
-button.rbt-wi-row.pick { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 40px minmax(0, 1fr) 76px minmax(90px, 150px) 56px 28px; align-items: center; gap: 10px; min-height: 48px; padding: 4px 6px 4px 10px; border-radius: var(--rbd-r-m); background: var(--g2); cursor: pointer; color: var(--t1); }
+button.rbt-wi-row.pick { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 40px minmax(0, 1fr) 88px minmax(90px, 150px) 56px 32px 28px; align-items: center; gap: 10px; min-height: 48px; padding: 4px 6px 4px 10px; border-radius: var(--rbd-r-m); background: var(--g2); cursor: pointer; color: var(--t1); }
 button.rbt-wi-row.pick:hover { background: var(--g2h); }
 button.rbt-wi-row.pick.picked { background: var(--accent-soft); }
 button.rbt-wi-row.pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -76,7 +76,7 @@ button.rbt-wi-main:focus-visible { outline: 2px solid var(--accent); outline-off
 .rbt-wi-pos { color: var(--t2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rbt-wi-order { color: var(--t2); font-size: 12px; text-align: right; padding-right: 6px; font-variant-numeric: tabular-nums; }
 /* 表头：和条目同样的列，左边条数，右边写出两列是什么 */
-.rbt-wi-colhead { display: grid; grid-template-columns: 40px minmax(0, 1fr) 76px minmax(90px, 150px) 56px 28px; align-items: end; gap: 10px; padding: 0 6px 0 10px; margin-bottom: -4px; }
+.rbt-wi-colhead { display: grid; grid-template-columns: 40px minmax(0, 1fr) 88px minmax(90px, 150px) 56px 32px 28px; align-items: end; gap: 10px; padding: 0 6px 0 10px; margin-bottom: -4px; }
 .rbt-wi-colname { color: var(--t3); font-size: 11px; white-space: nowrap; }
 .rbt-wi-colname.end { text-align: right; padding-right: 6px; }
 .rbt-wi-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #4cb782; }
@@ -117,7 +117,7 @@ input.rbt-wi-outlet { width: 160px !important; margin: 0 !important; }
   .rbt-wi-search { flex: 1 1 100%; }
   .rbt-wi-colhead { grid-template-columns: minmax(0, 1fr); }
   .rbt-wi-colname { display: none; }
-  .rbt-wi-row, button.rbt-wi-row.pick { grid-template-columns: 40px minmax(0, 1fr) 28px; gap: 10px; min-height: 56px; }
+  .rbt-wi-row, button.rbt-wi-row.pick { grid-template-columns: 40px minmax(0, 1fr) 36px 28px; gap: 8px; min-height: 56px; }
   .rbt-wi-colhead { grid-template-columns: minmax(0, 1fr); }
   .rbt-wi-colhead > :not(.rbt-wi-count) { display: none; }
   /* 手机：位置和顺序收进第二行灰字后面，这里不单独占一列 */
@@ -316,3 +316,31 @@ button.rbt-wi-pill:focus-visible { outline: 2px solid var(--accent); outline-off
   .rbt-wi-grow-row:has(> .rbt-wi-ctl > .rbt-wi-tri) { flex-wrap: wrap; gap: 6px; padding: 8px 0; }
 }
 .rbt-wi-grow-row.filter > .rbt-wi-gl { flex: none; }
+
+/* 一行里的「触发方式」可以直接点开换（不用展开这一条）；小箭头平时淡，移上去才清楚 */
+button.rbt-wi-trigbtn { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; padding: 3px 6px; margin-left: -6px; border-radius: 6px; cursor: pointer; color: inherit; font-size: inherit; white-space: nowrap; }
+button.rbt-wi-trigbtn > i { font-size: 9px; color: var(--t3); opacity: 0; transition: opacity .12s; }
+.rbt-wi-row:hover button.rbt-wi-trigbtn > i, button.rbt-wi-trigbtn:focus-visible > i, button.rbt-wi-trigbtn[aria-expanded="true"] > i { opacity: 1; }
+button.rbt-wi-trigbtn:hover, button.rbt-wi-trigbtn[aria-expanded="true"] { background: var(--g3); }
+button.rbt-wi-trigbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* 一行的「⋯」：和展开的条目里那个一样 */
+.rbt-wi-rowmore { display: flex; justify-content: center; }
+.rbt-wi-rowmore .rbt-more-btn { width: 30px; height: 30px; }
+@media (max-width: 1000px) { .rbt-wi-rowmore .rbt-more-btn { width: 36px; height: 36px; } }
+
+/* 书名下面那一行可以点：打开「关联的角色卡和备注」。和按钮一样有底色变化和小箭头，看得出能点 */
+button.rbt-wi-owner.link { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; max-width: 100%; min-height: 30px; padding: 3px 10px 3px 6px; margin-left: -6px; border-radius: 15px; color: var(--t2); font-size: 12.5px; cursor: pointer; background: var(--g2); }
+button.rbt-wi-owner.link:hover { background: var(--g2h); color: var(--t1); }
+button.rbt-wi-owner.link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rbt-wi-owner-go { font-size: 10px; color: var(--t3); }
+@media (max-width: 1000px) { button.rbt-wi-owner.link { min-height: 36px; } }
+
+.rbt-wi-trigcell { min-width: 0; }
+button.rbt-wi-owner.link { align-self: flex-start; width: auto; justify-self: start; }
+/* 每行的「⋯」平时不带底色，移上去才有，免得一列灰块 */
+.rbt-wi-rowmore .rbt-more-btn { background: transparent; color: var(--t3); }
+.rbt-wi-rowmore .rbt-more-btn:hover, .rbt-wi-rowmore .rbt-more-btn[aria-expanded="true"] { background: var(--g3); color: var(--t1); }
+@media (max-width: 1000px) {
+  /* 手机：触发方式在标题下面那行灰字里，换触发方式在「⋯」里 */
+  .rbt-wi-row > .rbt-wi-trigcell { display: none; }
+}

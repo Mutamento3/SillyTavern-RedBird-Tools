@@ -289,6 +289,7 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
           <span class="rbt-wi-colname">{t('插入位置')}</span>
           <span class="rbt-wi-colname end">{t('顺序')}</span>
           <span />
+          <span />
         </div>
       )}
 
@@ -336,10 +337,13 @@ function ownerOf(book: string): { cards: { avatar: string; name: string }[]; tex
   return { cards, text: t('没有关联角色卡') };
 }
 
-function OwnerLine({ book, total }: { book: string; total: number }) {
+/** 书名下面一行：这本书属于谁、有几条。点了打开「关联的角色卡和备注」（不用到「⋯」里找） */
+function OwnerLine({ book, total, onOpen }: { book: string; total: number; onOpen?: () => void }) {
   const o = ownerOf(book);
+  const Tag = onOpen ? 'button' : 'div';
   return (
-    <div class="rbt-wi-owner" title={o.cards.length > 1 ? o.cards.map((c) => c.name).join('、') : undefined}>
+    <Tag type={onOpen ? 'button' : undefined} class={'rbt-wi-owner' + (onOpen ? ' link' : '')} onClick={onOpen}
+      title={onOpen ? t('看关联的角色卡和备注') : o.cards.length > 1 ? o.cards.map((c) => c.name).join('、') : undefined}>
       {o.cards.length > 0 && (
         <span class="rbt-wi-avs" aria-hidden="true">
           {o.cards.slice(0, 3).map((c) => <img key={c.avatar} src={thumbnailUrl(c.avatar)} alt="" loading="lazy" />)}
@@ -348,7 +352,8 @@ function OwnerLine({ book, total }: { book: string; total: number }) {
       )}
       {o.icon && <i class={`fa-solid ${o.icon} rbt-wi-owner-ic`} aria-hidden="true" />}
       <span class="rbt-wi-owner-t">{o.text} · {t('{n} 条', { n: total })}</span>
-    </div>
+      {onOpen && <i class="fa-solid fa-chevron-right rbt-wi-owner-go" aria-hidden="true" />}
+    </Tag>
   );
 }
 
@@ -415,16 +420,16 @@ function EditorHead({ book, total, locked, embedded, onGone, onFill, onApplyOrde
         {!locked && !embedded && picker}
         {!locked && <MoreMenu title={book} items={[
           { icon: 'fa-globe', text: global ? t('取消全局') : t('设为全局世界书'), onClick: () => { void toggleGlobal(book, !global); } },
-          { icon: 'fa-link', text: t('关联的角色卡和备注…'), onClick: () => setAbout(true) },
+          { icon: 'fa-link', text: t('关联的角色卡和备注'), next: true, onClick: () => setAbout(true) },
           { icon: 'fa-wand-magic-sparkles', text: t('用关键字填空白标题'), onClick: () => onFill?.() },
-          { icon: 'fa-arrow-down-9-1', text: t('把当前排序写成顺序…'), onClick: () => onApplyOrder?.() },
+          { icon: 'fa-arrow-down-9-1', text: t('把当前排序写成顺序'), next: true, onClick: () => onApplyOrder?.() },
           { icon: 'fa-file-export', text: t('导出'), onClick: () => { void exportBook(book); } },
           { icon: 'fa-pen', text: t('重命名'), onClick: () => { void bookActions.rename(book); } },
           { icon: 'fa-clone', text: t('复制'), onClick: () => { void bookActions.duplicate(book); } },
           { icon: 'fa-trash-can', text: t('删除世界书'), danger: true, onClick: () => { void deleteBook(book).then((gone) => { if (gone) onGone?.(); }); } },
         ]} />}
       </div>
-      <OwnerLine book={book} total={total} />
+      <OwnerLine book={book} total={total} onOpen={locked ? undefined : () => setAbout(true)} />
       {about && <Sheet title={book} sub={t('关联的角色卡和备注')} onClose={() => setAbout(false)}><WorldAbout name={book} /></Sheet>}
     </div>
   );
@@ -571,9 +576,9 @@ function trigLabel(e: WiEntry): string {
 }
 
 /** 条目一行里标题后面的部分：电脑上分成三列（触发方式、插入位置、顺序），手机上收成标题下面一行灰字 */
-function RowMeta({ e }: { e: WiEntry }) {
+function RowMeta({ e, a }: { e: WiEntry; a?: RowActs }) {
   return <>
-    <span class="rbt-wi-trig"><Dot e={e} />{trigLabel(e)}</span>
+    {a ? <span class="rbt-wi-trigcell"><TrigPick e={e} a={a} /></span> : <span class="rbt-wi-trig"><Dot e={e} />{trigLabel(e)}</span>}
     <span class="rbt-wi-pos">{positionLabel(e)}</span>
     <span class="rbt-wi-order">{e.order}</span>
   </>;
@@ -585,16 +590,40 @@ function PhoneMeta({ e }: { e: WiEntry }) {
 
 interface RowActs { book: string; edit: (e: WiEntry, patch: Partial<WiEntry>, now?: boolean) => void; onDuplicate: () => void; onMove: (to: string, keep: boolean) => void; onDelete: () => void }
 
-function rowMenu(e: WiEntry, a: RowActs, pickBook: () => void) {
+/** 换触发方式（不用展开这一条）：改完马上存 */
+function setTrig(e: WiEntry, a: RowActs, v: Trigger): void {
+  if (ops.trigger(v)(e)) a.edit(e, {}, true);
+}
+
+/** 电脑上一行里的「触发方式」那一列：点了弹出常驻 / 关键字 / 向量 */
+function TrigPick({ e, a }: { e: WiEntry; a: RowActs }) {
+  const [open, setOpen] = useState(false);
+  const cur = triggerOf(e);
+  return (
+    <Popup title={t('触发方式')} open={open} onClose={() => setOpen(false)} cls="rbt-move" noSearch
+      options={TRIGGERS.map((x) => ({ key: x.v, title: x.label, selected: x.v === cur, onPick: () => { setOpen(false); setTrig(e, a, x.v); } }))}>
+      <button type="button" class="rbt-wi-trig rbt-wi-trigbtn" title={t('换触发方式')} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Dot e={e} />{trigLabel(e)}<i class="fa-solid fa-chevron-down" aria-hidden="true" />
+      </button>
+    </Popup>
+  );
+}
+
+/** 一条的「⋯」：复制、移动到、删除。手机上这一行没有「触发方式」那一列，换触发方式也放在这里 */
+function rowMenu(e: WiEntry, a: RowActs, pickBook: () => void, withTrigger = false) {
+  const cur = triggerOf(e);
+  const trig = withTrigger ? TRIGGERS.filter((x) => x.v !== cur).map((x) => ({ icon: 'fa-circle-dot', text: t('改成{type}', { type: x.label }), onClick: () => setTrig(e, a, x.v) })) : [];
   return <MoreMenu title={titleOf(e)} items={[
+    ...trig,
     { icon: 'fa-clone', text: t('复制'), onClick: a.onDuplicate },
-    { icon: 'fa-folder-open', text: t('移动到…'), onClick: pickBook },
+    { icon: 'fa-folder-open', text: t('移动到'), next: true, onClick: pickBook },
     { icon: 'fa-trash-can', text: t('删除'), danger: true, onClick: a.onDelete },
   ]} />;
 }
 
 function EntryRow({ e, onOpen, ...a }: RowActs & { e: WiEntry; onOpen: () => void }) {
   const p = chance(e);
+  const [moving, setMoving] = useState(false);
   return (
     <div class={'rbt-wi-row' + (e.disable ? ' off' : '')} role="listitem">
       <Toggle checked={!e.disable} title={e.disable ? t('已关闭') : t('已开启')} onChange={(v) => a.edit(e, { disable: !v }, true)} />
@@ -602,7 +631,10 @@ function EntryRow({ e, onOpen, ...a }: RowActs & { e: WiEntry; onOpen: () => voi
         <span class="rbt-wi-title"><span class="rbt-wi-name">{titleOf(e)}</span>{p < 100 && <span class="rbt-wi-prob">{p}%</span>}</span>
         <PhoneMeta e={e} />
       </button>
-      <RowMeta e={e} />
+      <RowMeta e={e} a={a} />
+      <span class="rbt-wi-rowmore">
+        <MoveTo book={a.book} open={moving} onClose={() => setMoving(false)} onPick={a.onMove}>{rowMenu(e, a, () => setMoving(true), isPhone())}</MoveTo>
+      </span>
       <button type="button" class="rbt-wi-chev" aria-label={t('展开')} title={t('展开')} onClick={onOpen}><i class="fa-solid fa-chevron-down" aria-hidden="true" /></button>
     </div>
   );
@@ -634,6 +666,7 @@ function PickRowItem({ e, picked, onPick }: { e: WiEntry; picked: boolean; onPic
         <PhoneMeta e={e} />
       </span>
       <RowMeta e={e} />
+      <span aria-hidden="true" />
       <span class="rbt-wi-chev" aria-hidden="true" />
     </button>
   );

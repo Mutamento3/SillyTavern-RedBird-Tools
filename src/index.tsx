@@ -106,7 +106,7 @@ function addSettingsDrawer(): void {
           </div>
           <div class="rbt-set-item rbt-set-nav" id="rbt_open_global" role="button" tabindex="0">
             <span class="rbt-set-ico"><i class="fa-solid fa-globe"></i></span>
-            <span class="rbt-set-text"><span>${t('全局工具箱')}</span><small>${t('所有卡共用的预设、世界书、正则…')}</small></span>
+            <span class="rbt-set-text"><span>${t('全局工具箱')}</span><small>${t('所有卡共用的预设、世界书、正则等')}</small></span>
             <i class="fa-solid fa-chevron-right rbt-set-chev"></i>
           </div>
         </div>
