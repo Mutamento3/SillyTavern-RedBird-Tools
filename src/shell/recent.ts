@@ -8,6 +8,7 @@ import { t } from '../i18n/i18n';
 import { askText, canSwitchChat, confirmText, ctx, currentCharacter, openGroup, stModule, toast, type Any } from '../st/st';
 import { cleanChatName } from '../core/chatName';
 import { opening } from '../tools/env/autoapply';
+import { chatReads } from '../st/chatGuard';
 
 export interface RecentChat {
   key: string;
@@ -25,7 +26,8 @@ export interface RecentChat {
 }
 
 export const recentChats = signal<RecentChat[]>([]);
-export const recentLoading = signal(false);
+/** 一开始就是「读取中」：第一次读完才知道有没有聊天 */
+export const recentLoading = signal(true);
 
 function pinnedState(): Record<string, Any> {
   try {
@@ -78,19 +80,46 @@ function parseTime(v: unknown): number {
   return 0;
 }
 
-export async function loadRecentChats(): Promise<void> {
+let running = false;
+let again = false;
+/** 正在读的时候名单变过：读完再看要不要重读 */
+let recheck = false;
+/** 列表是按哪些卡和群聊读的；空 = 还没读成功过 */
+let loadedFor = '';
+/** 卡和群聊的名单：变了（改名、更新、群聊晚一步载入），列表里的名字和行才需要重读 */
+const roster = (): string => {
   const c = ctx();
+  return JSON.stringify([(c.characters ?? []).map((x: Any) => [x.avatar, x.name]), (c.groups ?? []).map((x: Any) => [x.id, x.name, x.chats?.length])]);
+};
+
+/** 酒馆查这个列表要把最近 200 个存档从头到尾读一遍，存档大时手机上要好几秒，所以同时只查一次。 */
+async function loadRecentChats(): Promise<void> {
+  if (running) { again = true; return; }
+  running = true;
+  try { await fetchRecentChats(); } finally { running = false; }
+  if (again) { again = false; recheck = false; refreshRecentSoon(0); } else if (recheck) { recheck = false; loadIfStale(); }
+}
+
+async function fetchRecentChats(): Promise<void> {
   recentLoading.value = true;
+  loadedFor = roster();
+  // 手机换网络时请求可能永远没有回音：不能让它挡住以后的刷新
+  const stop = new AbortController();
+  const giveUp = setTimeout(() => stop.abort(), GIVE_UP_MS);
   try {
     const pins = pinnedState();
     const res = await fetch('/api/chats/recent', {
       method: 'POST',
-      headers: c.getRequestHeaders(),
+      headers: ctx().getRequestHeaders(),
       body: JSON.stringify({ max: 200, pinned: Object.values(pins) }),
+      signal: stop.signal,
       cache: 'no-cache',
     });
     if (!res.ok) throw new Error(String(res.status));
     const data: Any[] = await res.json();
+    // 等的时候卡和群聊的名单可能换过：用现在的
+    const c = ctx();
+    loadedFor = roster();
     const out: RecentChat[] = [];
     const byAvatar = new Map<string, Any>((c.characters ?? []).map((x: Any) => [x.avatar, x]));
     for (const r of Array.isArray(data) ? data : []) {
@@ -116,7 +145,9 @@ export async function loadRecentChats(): Promise<void> {
     recentChats.value = out;
   } catch (e) {
     console.warn('[RedBird] loading recent chats failed', e);
+    loadedFor = '';
   } finally {
+    clearTimeout(giveUp);
     recentLoading.value = false;
   }
 }
@@ -316,31 +347,64 @@ export function shortSaveName(chatId: string, charName?: string): string {
   return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(s) && s.startsWith(y) ? s.slice(y.length) : s;
 }
 
-let timer: ReturnType<typeof setTimeout> | undefined;
-export function refreshRecentSoon(delay = 1200): void {
-  clearTimeout(timer);
-  timer = setTimeout(() => { void loadRecentChats(); }, delay);
+/** 酒馆准备好了没有（APP_READY） */
+let appReady = false;
+/** 读完聊天后再等这么久：换卡会接连读角色卡、聊天 */
+const QUIET_MS = 1500;
+const GIVE_UP_MS = 60_000;
+
+/** 正在读聊天，或者马上要读：开着「自动载入上次的聊天」时，酒馆准备好才开始读；角色列表也可能还没载入。 */
+function readingChat(): boolean {
+  const c = ctx();
+  if (chatReads.now > 0 || (chatReads.last > 0 && performance.now() - chatReads.last < QUIET_MS)) return true;
+  if (appReady) return false;
+  return (!c.characters?.length && !c.groups?.length) || (!!c.powerUserSettings?.auto_load_chat && !chatReads.last);
 }
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+/** 从什么时候开始等的；0 = 没在等 */
+let waitingSince = 0;
+
+/**
+ * 过一会儿重读列表。让正在打开的聊天先读完，最多等 60 秒：
+ * 两个一起读会抢同一个服务器，5 MB 的聊天，读它的时间会变成原来的 6 倍（酒馆开着「自动载入上次的聊天」时每次都撞上）。
+ */
+export function refreshRecentSoon(delay = 1200): void {
+  waitingSince ||= performance.now();
+  clearTimeout(timer);
+  // 一直有人来催也不会一直往后推
+  const left = Math.max(0, waitingSince + GIVE_UP_MS - performance.now());
+  timer = setTimeout(() => {
+    timer = undefined;
+    if (readingChat() && performance.now() - waitingSince < GIVE_UP_MS) { refreshRecentSoon(400); return; }
+    waitingSince = 0;
+    void loadRecentChats();
+  }, Math.min(delay, left));
+}
+
+/** 还没读过，或者卡和群聊的名单变了，才读。已经排着队的不重新计时。 */
+function loadIfStale(): void {
+  if (timer !== undefined || roster() === loadedFor) return;
+  if (running) recheck = true; else refreshRecentSoon(400);
+}
+
+/** 左栏第一次画出来时。 */
+export const firstRecentLoad = (): void => loadIfStale();
 
 export function installRecentWatch(): void {
   const c = ctx();
   const es = c.eventSource;
   const et = c.eventTypes;
-  // The character list loads after extensions; chats of unknown characters are dropped, so load again then.
-  // (Both events and the list's first mount go through the same debounce: one request at startup.)
-  // 启动时两个事件常常隔着一两秒先后到：角色数没变、刚拉过的就不再拉
-  let lastStartup = { at: 0, chars: -1 };
-  const startupLoad = () => {
-    const chars = ctx().characters?.length ?? 0;
-    if (Date.now() - lastStartup.at < 5000 && chars === lastStartup.chars) return;
-    lastStartup = { at: Date.now(), chars };
-    refreshRecentSoon(400);
-  };
-  for (const ev of [et.APP_READY, et.CHARACTER_PAGE_LOADED]) {
-    if (ev) es.on(ev, startupLoad);
-  }
+  // 角色列表在插件之后才载入，每次重画也会发这个事件
+  if (et.CHARACTER_PAGE_LOADED) es.on(et.CHARACTER_PAGE_LOADED, loadIfStale);
+  es.on(et.APP_READY, () => {
+    appReady = true;
+    // 上次的聊天这时才开始读：从现在起等够一会儿
+    if (ctx().powerUserSettings?.auto_load_chat) chatReads.last = performance.now();
+    loadIfStale();
+  });
   // 打开一个聊天不会改变列表内容（当前高亮由界面自己算），所以换聊天不再重新下载；新建、删除、改名才拉
-  for (const ev of [et.CHAT_CREATED, et.CHAT_RENAMED, et.CHAT_DELETED, et.GROUP_CHAT_DELETED, et.CHARACTER_RENAMED, et.CHARACTER_DELETED]) {
+  for (const ev of [et.CHAT_CREATED, et.GROUP_CHAT_CREATED, et.CHAT_RENAMED, et.CHAT_DELETED, et.GROUP_CHAT_DELETED, et.CHARACTER_RENAMED, et.CHARACTER_DELETED]) {
     if (ev) es.on(ev, () => refreshRecentSoon(300));
   }
   let patchTimer: ReturnType<typeof setTimeout> | undefined;
