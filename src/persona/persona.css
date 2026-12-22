@@ -1,0 +1,125 @@
+/* =====================================================================
+   红鸟版人设面板（src/persona/）：只在三栏界面里出现。
+   红鸟版时把酒馆自己的内容藏起来（只藏，不搬、不改它们的样式）。
+   ===================================================================== */
+#rbt-pe-root { display: none; }
+body.rbt-shell #rbt-pe-root { display: block; }
+body.rbt-shell #PersonaManagement.rbt-pe-own > :not(.rbt-sheet-head):not(#rbt-pe-root) { display: none !important; }
+.rbt-pe-headslot { display: flex; align-items: center; flex: none; margin-left: 4px; margin-right: auto !important; }
+body.rbt-shell #PersonaManagement > .rbt-sheet-head:has(> .rbt-pe-headslot) > .rbt-titlebar-title { flex: none; }
+.rbt-pe-headright { display: flex; align-items: center; flex: none; }
+body.rbt-shell #PersonaManagement > .rbt-sheet-head > .rbt-pe-headright:not(:empty) + .rbt-titlebar-x { margin-left: 0 !important; }
+
+/* 正在用：绿色，列表和详情一样 */
+.rbt-pe-live { display: inline-flex; align-items: center; gap: 7px; align-self: flex-start; height: 28px; padding: 0 12px; border-radius: 14px; background: color-mix(in srgb, #30d158 16%, transparent); color: #5be37f; font-size: 13px; font-weight: 600; }
+.rbt-pe-live > i { width: 8px; height: 8px; border-radius: 50%; background: #30d158; }
+.rbt-pe-live.sm { height: 18px; padding: 0 8px; border-radius: 9px; font-size: 11px; flex: none; }
+.rbt-pe-global { display: inline-flex; align-items: center; gap: 4px; flex: none; color: #f5c542; font-size: 11px; }
+
+/* 两栏：左列表，右详情 */
+.rbt-pe { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 0; min-height: 100%; }
+.rbt-pe-side { border-right: 1px solid var(--hair); padding-right: 12px; }
+.rbt-pe-side > .rbt-pe-list { position: sticky; top: 0; }
+.rbt-pe-main { min-width: 0; padding-left: 20px; }
+.rbt-pe-none { color: var(--t3); font-size: 13px; padding: 16px 4px; }
+
+.rbt-pe-list { display: flex; flex-direction: column; gap: 6px; padding-bottom: 16px; }
+input.rbt-pe-search { margin: 0 !important; }
+button.rbt-pe-new { width: 100%; justify-content: center; }
+button.rbt-pe-row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border-radius: 11px; cursor: pointer; }
+button.rbt-pe-row:hover { background: var(--g2h); }
+button.rbt-pe-row.on { background: var(--g3); }
+button.rbt-pe-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+img.rbt-pe-av { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; object-position: center 20%; flex: none; }
+button.rbt-pe-row.on > img.rbt-pe-av { box-shadow: 0 0 0 2px var(--rbd-panel, #1c1c1f), 0 0 0 4px var(--accent); }
+.rbt-pe-rt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rbt-pe-rt > b { font-size: 14px; font-weight: 600; color: var(--t1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rbt-pe-rt > small { font-size: 12px; color: var(--t3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rbt-pe-go { color: var(--t3); font-size: 12px; flex: none; }
+
+/* 详情顶部：模糊背景 + 左边名字（位置固定）+ 右边完整头像 */
+.rbt-pe-hero { position: relative; overflow: hidden; border-radius: 16px; min-height: 300px; }
+.rbt-pe-blur { position: absolute; inset: -60px; background-size: cover; background-position: center; filter: blur(40px) saturate(1.2) brightness(0.45); }
+.rbt-pe-fade { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, color-mix(in srgb, var(--rbd-panel, #1c1c1f) 70%, transparent)); }
+.rbt-pe-hin { position: relative; display: flex; align-items: flex-end; gap: 24px; padding: 24px; }
+.rbt-pe-htx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding-bottom: 4px; }
+h2.rbt-pe-name { margin: 4px 0 0; font-size: 36px; line-height: 1.15; font-weight: 800; color: #fff; overflow-wrap: anywhere; }
+.rbt-pe-nick { color: rgba(255, 255, 255, 0.72); font-size: 14px; }
+.rbt-pe-uses { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.rbt-pe-use { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px 0 4px; border-radius: 15px; background: rgba(255, 255, 255, 0.12); color: #fff; font-size: 12.5px; max-width: 100%; }
+.rbt-pe-use > img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
+.rbt-pe-use > i { width: 22px; text-align: center; font-size: 11px; color: rgba(255, 255, 255, 0.7); }
+.rbt-pe-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.rbt-pe-pic { position: relative; flex: none; height: 300px; max-width: 46%; border-radius: 14px; overflow: hidden; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45); }
+.rbt-pe-pic > img { display: block; height: 100%; width: auto; max-width: 100%; object-fit: contain; }
+button.rbt-pe-cam { all: unset; box-sizing: border-box; position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; border-radius: 17px; background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, 0.16); color: #fff; font-size: 13px; cursor: pointer; white-space: nowrap; }
+button.rbt-pe-cam:hover { background: rgba(0, 0, 0, 0.7); }
+button.rbt-pe-cam:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 下面：工具箱普通的卡片 */
+.rbt-pe-body { display: flex; flex-direction: column; gap: 14px; padding: 16px 0 24px; }
+.rbt-pe-card { border-radius: 14px; background: var(--g2); padding: 16px; }
+#rbt-pe-root .rbt-pe-card > h4 { margin: 0 0 2px; font-size: 14px; font-weight: 700; color: var(--t1); }
+.rbt-pe-hint { font-size: 12px; color: var(--t3); }
+.rbt-pe-card .rbt-field { margin-top: 12px; }
+
+.rbt-pe-wr { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--hair); }
+.rbt-pe-hint + .rbt-pe-wr { border-top: 0; margin-top: 4px; }
+.rbt-pe-wr.chk { padding: 2px 0; }
+.rbt-pe-wr.chk > .rbt-check-row { flex: 1; margin: 0; padding: 10px 0; }
+.rbt-pe-wic { flex: none; width: 22px; display: grid; place-items: center; color: var(--t2); font-size: 15px; margin-top: 1px; }
+.rbt-pe-wt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rbt-pe-wt > b { font-size: 14px; font-weight: 500; color: var(--t1); }
+.rbt-pe-wt > small, small.rbt-pe-sub2 { font-size: 12px; color: var(--t3); margin-top: 2px; }
+.rbt-pe-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.rbt-pe-chip { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 4px 0 4px; border-radius: 16px; background: var(--g3); color: var(--t1); font-size: 13px; max-width: 100%; }
+.rbt-pe-chip > img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex: none; }
+.rbt-pe-chip > button { all: unset; cursor: pointer; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 12px; color: var(--t3); font-size: 11px; }
+.rbt-pe-chip > button:hover { color: var(--t1); background: var(--g2h); }
+button.rbt-pe-chip.add { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; border: 1px dashed color-mix(in srgb, var(--accent) 50%, transparent); color: var(--accent-ink); font-size: 13px; cursor: pointer; }
+button.rbt-pe-chip.add:has(> img) { padding-left: 4px; }
+button.rbt-pe-chip.add > img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+button.rbt-pe-chip.add > i { font-size: 11px; }
+button.rbt-pe-chip.add:hover { background: var(--accent-soft); }
+button.rbt-pe-chip.add:focus-visible, .rbt-pe-chip > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rbt-pe-note { display: flex; gap: 7px; align-items: flex-start; margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, #ff9f0a 12%, transparent); color: #ffb340; font-size: 12.5px; line-height: 1.5; }
+.rbt-pe-note > i { margin-top: 3px; font-size: 12px; }
+.rbt-pe-foot2 { padding: 12px 0 0; border-top: 1px solid var(--hair); font-size: 12.5px; color: var(--t3); }
+
+/* 更多设置 */
+button.rbt-pe-morehead { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 24px; cursor: pointer; }
+button.rbt-pe-morehead > b { font-size: 14px; font-weight: 700; color: var(--t1); flex: none; }
+button.rbt-pe-morehead > small { flex: 1; min-width: 0; color: var(--t3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.rbt-pe-morehead > i { margin-left: auto; color: var(--t2); font-size: 12px; }
+button.rbt-pe-morehead:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+.rbt-pe-morebody { margin-top: 10px; }
+.rbt-pe-mrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-height: 48px; padding: 6px 0; border-top: 1px solid var(--hair); }
+.rbt-pe-ml { width: 150px; flex: none; font-size: 13px; color: var(--t1); }
+.rbt-pe-mrow .rbt-select { flex: 0 1 260px; min-width: 0; }
+
+.rbt-pe-foot { display: flex; }
+
+/* 人设通用设置 */
+.rbt-pe-gs { display: flex; flex-direction: column; gap: 10px; }
+.rbt-scope .rbt-pe-gs > h4, .rbt-pe-gs > h4 { margin: 8px 0 0; font-size: 13px; color: var(--t2); }
+.rbt-pe-gsbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* 手机：先列表，点进去是详情 */
+.rbt-pe.phone { display: block; }
+button.rbt-pe-back { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 8px 0 2px; color: var(--t1); font-size: 15px; cursor: pointer; }
+button.rbt-pe-back > i { font-size: 14px; }
+.rbt-pe.phone img.rbt-pe-av { width: 46px; height: 46px; }
+.rbt-pe.phone button.rbt-pe-row { padding: 8px 6px; }
+@media (max-width: 1000px) {
+  .rbt-pe-hero { min-height: 0; border-radius: 14px; }
+  .rbt-pe-hin { flex-direction: column-reverse; align-items: stretch; gap: 16px; padding: 16px; }
+  .rbt-pe-pic { height: auto; max-width: none; align-self: center; }
+  .rbt-pe-pic > img { height: auto; max-height: 360px; width: auto; max-width: 100%; }
+  h2.rbt-pe-name { font-size: 30px; }
+  .rbt-pe-acts > .rbt-btn { flex: 1; justify-content: center; min-height: 40px; }
+  .rbt-pe-ml { width: 100%; }
+  .rbt-pe-mrow .rbt-select { flex: 1 1 100%; }
+  button.rbt-pe-chip.add, .rbt-pe-chip { height: 36px; }
+  button.rbt-pe-morehead > small { white-space: normal; }
+  button.rbt-pe-morehead { align-items: flex-start; }
+}

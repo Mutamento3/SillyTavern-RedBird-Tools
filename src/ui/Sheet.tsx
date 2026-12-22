@@ -14,7 +14,7 @@ export function Sheet({ title, sub, onClose, wide, children }: { title: string; 
       if (e.key !== 'Escape') return;
       // 面板里开着的下拉菜单、正在输入的数值框先处理这一下 Esc（关菜单、取消输入），面板不关
       const el = e.target as HTMLElement | null;
-      if (el?.closest?.('.rbt-sheet2') && el.matches('input, textarea, select')) return;
+      if (el?.closest?.('.rbt-sheet2') && el.matches('input:not([type=checkbox]):not([type=radio]), textarea, select')) return;
       if (document.querySelector('.rbt-sheet2 .rbt-menu, .rbt-menu-portal .rbt-menu')) return;
       e.stopPropagation(); onClose();
     };

@@ -255,3 +255,33 @@ export async function deletePersona(id: string, onUndo: () => void): Promise<boo
   });
   return true;
 }
+
+// ------------------------------------------------------------ 更多设置 ---
+
+export interface PersonaPlace { position: number; depth: number; role: number; lorebook: string }
+/** 这个人设的描述放在哪、人设世界书。没设过的用酒馆的默认值。 */
+export function personaPlace(id: string): PersonaPlace {
+  const d = pu().persona_descriptions?.[id] ?? {};
+  return {
+    position: Number(d.position ?? pu().persona_description_position ?? 0),
+    depth: Number(d.depth ?? pu().persona_description_depth ?? 2),
+    role: Number(d.role ?? pu().persona_description_role ?? 0),
+    lorebook: String(d.lorebook ?? ''),
+  };
+}
+/** 改描述放在哪、人设世界书。正在用的人设：酒馆发给 AI 时读的那几个值、它自己面板里的控件也跟着改。 */
+export function setPersonaPlace(id: string, patch: Partial<PersonaPlace>): void {
+  const d = ensureDescriptor(id);
+  if (!d) return;
+  Object.assign(d, patch);
+  if (id === currentPersona()) {
+    const p = pu();
+    if (patch.position !== undefined) p.persona_description_position = patch.position;
+    if (patch.depth !== undefined) p.persona_description_depth = patch.depth;
+    if (patch.role !== undefined) p.persona_description_role = patch.role;
+    if (patch.lorebook !== undefined) p.persona_description_lorebook = patch.lorebook;
+    loaded.personas?.setPersonaDescription?.();
+  }
+  ctx().saveSettingsDebounced();
+  emit('PERSONA_UPDATED', id);
+}

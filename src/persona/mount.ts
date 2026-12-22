@@ -1,0 +1,71 @@
+/**
+ * 把红鸟版人设面板放进酒馆的人设面板（#PersonaManagement），只在三栏界面里出现。
+ * 红鸟版：酒馆自己的内容藏起来（CSS，元素不动）。酒馆原版：原样显示。
+ * 两个版本在面板标题栏「人设」右边切换，选哪个记在工具箱设置里（personaEditor），默认红鸟版。
+ */
+import { signal } from '@preact/signals';
+import { Fragment, h, render } from 'preact';
+import { createPortal } from 'preact/compat';
+import { t } from '../i18n/i18n';
+import { loaded, saveSettings, settings } from '../st/st';
+import { openDrawers } from '../shell/drawers';
+import { PersonaPanel, PersonaSettingsButton } from './Panel';
+
+export type PeMode = 'red' | 'st';
+export const peMode = signal<PeMode>('red');
+
+const panel = () => document.getElementById('PersonaManagement');
+function applyClass(): void { panel()?.classList.toggle('rbt-pe-own', peMode.value === 'red'); }
+
+export function setPeMode(mode: PeMode): void {
+  peMode.value = mode;
+  (settings() as { personaEditor?: PeMode }).personaEditor = mode;
+  saveSettings();
+  applyClass();
+  // 切到原版：让酒馆按现在的数据把列表和当前人设重画一遍
+  if (mode === 'st') { void loaded.personas?.getUserAvatars?.(true, String(loaded.personas?.user_avatar ?? '')); loaded.personas?.setPersonaDescription?.(); }
+}
+
+function slot(cls: string, place: (head: HTMLElement, el: HTMLElement) => void): HTMLElement | null {
+  const head = panel()?.querySelector<HTMLElement>(':scope > .rbt-sheet-head');
+  if (!head) return null;
+  let el = head.querySelector<HTMLElement>(`:scope > .${cls}`);
+  if (!el) {
+    el = document.createElement('span');
+    el.className = `${cls} rbt-scope`;
+    place(head, el);
+  }
+  return el;
+}
+
+function ModeSwitch() {
+  const toSt = peMode.value === 'red';
+  return h('button', {
+    type: 'button', class: 'rbt-wi-modebtn',
+    title: toSt ? t('酒馆原来的人设面板。别的插件对人设面板的改动在这里') : t('换回红鸟版人设面板'),
+    onClick: () => setPeMode(toSt ? 'st' : 'red'),
+  }, h('i', { class: 'fa-solid fa-right-left', 'aria-hidden': 'true' }), toSt ? t('原版界面') : t('红鸟版界面'));
+}
+
+function Root() {
+  if (!openDrawers.value.includes('persona')) return null;
+  const left = slot('rbt-pe-headslot', (head, el) => head.querySelector('.rbt-titlebar-title')?.after(el));
+  const right = slot('rbt-pe-headright', (head, el) => { const x = head.querySelector(':scope > .rbt-titlebar-x'); if (x) x.before(el); else head.append(el); });
+  const red = peMode.value === 'red';
+  return h(Fragment, {},
+    left && createPortal(h(ModeSwitch, {}), left),
+    right && red && createPortal(h(PersonaSettingsButton, {}), right),
+    red ? h(PersonaPanel, {}) : null);
+}
+
+export function installPersonaPanel(): void {
+  const p = panel();
+  if (!p || document.getElementById('rbt-pe-root')) return;
+  peMode.value = (settings() as { personaEditor?: PeMode }).personaEditor === 'st' ? 'st' : 'red';
+  const root = document.createElement('div');
+  root.id = 'rbt-pe-root';
+  root.className = 'rbt-scope';
+  p.append(root);
+  applyClass();
+  render(h(Root, {}), root);
+}

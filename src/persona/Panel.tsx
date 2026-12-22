@@ -1,0 +1,382 @@
+/**
+ * 红鸟版人设面板（三栏界面左栏「人设」）。左边是人设列表（搜索、新建），右边是一个人设的详情：
+ * 顶部大头像（背景是同一张图的模糊版），下面资料、「哪些聊天会自动用这个人设」、更多设置、删除。
+ * 手机上先是列表，点进一个人设才是详情。数据都写在酒馆自己的地方（见 st/personas.ts），和酒馆原版面板改的是同一份。
+ */
+import { signal } from '@preact/signals';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { t } from '../i18n/i18n';
+import { ctx, currentCharacter, loaded, toast } from '../st/st';
+import {
+  createPersona, currentPersona, deletePersona, lockChatPersona, personaCards, personaDesc, personaForChat, personaIds, personaImage,
+  personaName, personaPlace, personaThumb, personaTitle, pickAvatar, renamePersona, setPersonaAvatar, setPersonaDesc, setPersonaPlace, setPersonaTitle,
+} from '../st/personas';
+import { CheckRow, useTokenCount } from '../ui/common';
+import { isPhone } from '../ui/Menu';
+import { Popup, Select, type Opt } from '../ui/pages/setupParts';
+import { Sheet } from '../ui/Sheet';
+import { bindPersona, boundPersonas, matchText, personaTick, unbindPersona, watchPersonas } from '../ui/pages/parts';
+import { setGlobalPersona } from '../ui/pages/GlobalToolbox';
+import { allCharacters, thumbnailUrl } from '../tools/cards/cards';
+import { shortSaveName } from '../shell/recent';
+import { bookNames } from '../wi/bridge';
+import { setPeMode } from './mount';
+
+/** 正在看的人设；手机上是不是在详情页 */
+const selected = signal('');
+const phoneDetail = signal(false);
+
+const pu = () => ctx().powerUserSettings ?? {};
+const globalId = (): string => { const d = String(pu().default_persona ?? ''); return d && pu().personas?.[d] !== undefined ? d : ''; };
+/** 这段聊天的卡或群组（人设绑定用的 key）和名字；没在聊天里是 null */
+function chatTarget(): { key: string; name: string; group: boolean } | null {
+  const c = ctx();
+  if (!c.getCurrentChatId?.()) return null;
+  if (c.groupId) {
+    const g = (c.groups ?? []).find((x: { id: string }) => x.id === c.groupId);
+    return { key: String(c.groupId), name: String(g?.name ?? ''), group: true };
+  }
+  const ch = currentCharacter();
+  return ch ? { key: String(ch.avatar), name: String(ch.name), group: false } : null;
+}
+const chatName = (): string => { const c = ctx(); const id = String(c.getCurrentChatId?.() ?? ''); return id ? shortSaveName(id, chatTarget()?.name) : ''; };
+const lockedId = (): string => String(ctx().chatMetadata?.persona ?? '');
+
+export function PersonaPanel() {
+  void personaTick.value;
+  useEffect(watchPersonas, []);
+  const ids = personaIds();
+  let id = selected.value;
+  if (!id || !ids.includes(id)) id = ids.includes(currentPersona()) ? currentPersona() : ids[0] ?? '';
+  const phone = isPhone();
+  const select = (x: string) => { selected.value = x; phoneDetail.value = true; };
+  if (phone) {
+    return phoneDetail.value && id
+      ? <div class="rbt-pe phone"><button type="button" class="rbt-pe-back" onClick={() => { phoneDetail.value = false; }}><i class="fa-solid fa-chevron-left" aria-hidden="true" />{t('人设')}</button><Detail key={id} id={id} onGone={(next) => { selected.value = next; phoneDetail.value = false; }} /></div>
+      : <div class="rbt-pe phone"><PersonaList ids={ids} cur={''} onPick={select} /></div>;
+  }
+  return (
+    <div class="rbt-pe">
+      <div class="rbt-pe-side"><PersonaList ids={ids} cur={id} onPick={select} /></div>
+      <div class="rbt-pe-main">{id ? <Detail key={id} id={id} onGone={(next) => { selected.value = next; }} /> : <div class="rbt-pe-none">{t('还没有人设。点左边「新建人设」建一个。')}</div>}</div>
+    </div>
+  );
+}
+
+function PersonaList({ ids, cur, onPick }: { ids: string[]; cur: string; onPick: (id: string) => void }) {
+  const [q, setQ] = useState('');
+  const [busy, setBusy] = useState(false);
+  const now = currentPersona();
+  const def = globalId();
+  const shown = ids.filter((x) => matchText(q, personaName(x), personaTitle(x)));
+  const create = async () => {
+    setBusy(true);
+    try {
+      const nid = await createPersona({ name: t('新人设'), description: '' });
+      personaTick.value++;
+      onPick(nid);
+      // 新建的直接把名字框选中，好马上改
+      setTimeout(() => { const el = document.querySelector<HTMLInputElement>('.rbt-pe-name-in'); el?.focus(); el?.select(); }, 80);
+    } catch (e) { toast('error', t('没能创建人设。请再试一次。（{error}）', { error: (e as Error).message })); } finally { setBusy(false); }
+  };
+  return (
+    <div class="rbt-pe-list">
+      <input class="text_pole rbt-input rbt-pe-search" type="search" placeholder={t('搜索 {n} 个人设', { n: ids.length })} aria-label={t('搜索人设')} value={q} onInput={(e) => setQ((e.currentTarget as HTMLInputElement).value)} />
+      <button type="button" class="rbt-btn rbt-pe-new" disabled={busy} onClick={() => void create()}><i class="fa-solid fa-plus" aria-hidden="true" /> {t('新建人设')}</button>
+      {shown.map((x) => {
+        const cards = personaCards(x);
+        return (
+          <button type="button" key={x} class={`rbt-pe-row ${x === cur ? 'on' : ''}`} onClick={() => onPick(x)}>
+            <img class="rbt-pe-av" src={personaThumb(x)} alt="" loading="lazy" />
+            <span class="rbt-pe-rt"><b>{personaName(x)}</b>{personaTitle(x) && <small>{personaTitle(x)}</small>}</span>
+            {x === now && <span class="rbt-pe-live sm">{t('正在用')}</span>}
+            {x === def && <span class="rbt-pe-global"><i class="fa-solid fa-crown" aria-hidden="true" />{t('全局')}</span>}
+            {cards.length > 0 && <span class="rbt-avstack" title={cards.map((c) => c.name).join('、')}>{cards.slice(0, 3).map((c) => <img key={c.avatar} src={thumbnailUrl(c.avatar)} alt="" loading="lazy" />)}{cards.length > 3 && <span class="rbt-avstack-more">+{cards.length - 3}</span>}</span>}
+            {isPhone() && <i class="fa-solid fa-chevron-right rbt-pe-go" aria-hidden="true" />}
+          </button>
+        );
+      })}
+      {!shown.length && q && <div class="rbt-pe-none">{t('没有名字里带「{q}」的人设。', { q })}</div>}
+    </div>
+  );
+}
+
+function Detail({ id, onGone }: { id: string; onGone: (next: string) => void }) {
+  void personaTick.value;
+  const [busy, setBusy] = useState(false);
+  if (pu().personas?.[id] === undefined) return null;
+  const run = async (f: () => Promise<unknown> | unknown) => {
+    setBusy(true);
+    try { await f(); } catch (e) { toast('error', t('没能保存人设「{name}」。请再试一次。（{error}）', { name: personaName(id), error: (e as Error).message })); } finally { setBusy(false); personaTick.value++; }
+  };
+  const isNow = currentPersona() === id;
+  const img = personaImage(id);
+  const target = chatTarget();
+  const cards = personaCards(id);
+  const locked = !!target && lockedId() === id;
+  const copy = () => run(async () => {
+    const to = t('{name} 副本', { name: personaName(id) });
+    const nid = await createPersona({ name: to, description: personaDesc(id), from: id });
+    toast('success', t('已复制成「{name}」。', { name: to }));
+    selected.value = nid;
+  });
+  const use = () => run(() => loaded.personas?.setUserAvatar?.(id));
+  return (
+    <div class="rbt-pe-detail">
+      <div class="rbt-pe-hero">
+        <div class="rbt-pe-blur" style={{ backgroundImage: `url("${img}")` }} />
+        <div class="rbt-pe-fade" />
+        <div class="rbt-pe-hin">
+          <div class="rbt-pe-htx">
+            {isNow && <div class="rbt-pe-live"><i />{t('现在用的就是它')}</div>}
+            <h2 class="rbt-pe-name">{personaName(id)}</h2>
+            {personaTitle(id) && <div class="rbt-pe-nick">{personaTitle(id)}</div>}
+            {(cards.length > 0 || locked) && (
+              <div class="rbt-pe-uses">
+                {cards.map((c) => <span key={c.avatar} class="rbt-pe-use"><img src={thumbnailUrl(c.avatar)} alt="" />{t('{name}的专用人设', { name: c.name })}</span>)}
+                {locked && <span class="rbt-pe-use"><i class="fa-solid fa-lock" aria-hidden="true" />{t('锁定在「{name}」', { name: chatName() })}</span>}
+              </div>
+            )}
+            <div class="rbt-pe-acts">
+              {!isNow && <button type="button" class="rbt-btn rbt-btn-primary" disabled={busy} onClick={() => void use()}><i class="fa-solid fa-check" aria-hidden="true" /> {t('换成这个人设')}</button>}
+              <button type="button" class="rbt-btn" disabled={busy} onClick={() => void copy()}><i class="fa-regular fa-copy" aria-hidden="true" /> {t('复制一份')}</button>
+            </div>
+          </div>
+          <div class="rbt-pe-pic">
+            <img src={img} alt="" />
+            <button type="button" class="rbt-pe-cam" disabled={busy} onClick={async () => { const p = await pickAvatar(); if (p) await run(() => setPersonaAvatar(id, p)); }}><i class="fa-solid fa-camera" aria-hidden="true" />{t('换头像')}</button>
+          </div>
+        </div>
+      </div>
+      <div class="rbt-pe-body">
+        <Profile id={id} run={run} />
+        <Where id={id} run={run} />
+        <More id={id} />
+        <div class="rbt-pe-foot">
+          <button type="button" class="rbt-btn rbt-btn-danger" disabled={busy} onClick={async () => {
+            const rest = personaIds().filter((x) => x !== id);
+            if (await deletePersona(id, () => { personaTick.value++; })) { personaTick.value++; onGone(currentPersona() && currentPersona() !== id ? currentPersona() : rest[0] ?? ''); }
+          }}><i class="fa-regular fa-trash-can" aria-hidden="true" /> {t('删除人设')}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type Run = (f: () => Promise<unknown> | unknown) => Promise<void>;
+
+/** 名字、备注名、描述：直接改，离开输入框（或按回车）时保存。 */
+function Profile({ id, run }: { id: string; run: Run }) {
+  const [desc, setDesc] = useState(personaDesc(id));
+  const tokens = useTokenCount(desc);
+  const enter = (e: KeyboardEvent) => { if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur(); };
+  return (
+    <section class="rbt-pe-card">
+      <h4>{t('资料')}</h4>
+      <label class="rbt-field">
+        <span class="rbt-field-head"><span class="rbt-field-label">{t('名字')}</span><small class="rbt-field-hint">{t('发给 AI，作为故事里你的称呼')}</small></span>
+        <input class="text_pole rbt-pe-name-in" key={`n${personaName(id)}`} defaultValue={personaName(id)} onKeyDown={enter}
+          onBlur={(e) => { const el = e.currentTarget as HTMLInputElement; const v = el.value.trim(); if (v && v !== personaName(id)) void run(() => renamePersona(id, v)); else el.value = personaName(id); }} />
+      </label>
+      <label class="rbt-field">
+        <span class="rbt-field-head"><span class="rbt-field-label">{t('备注名')}</span><small class="rbt-field-hint">{t('不发给 AI，用来区分同名人设')}</small></span>
+        <input class="text_pole" key={`t${personaTitle(id)}`} defaultValue={personaTitle(id)} placeholder={t('选填')} onKeyDown={enter}
+          onBlur={(e) => { const v = (e.currentTarget as HTMLInputElement).value.trim(); if (v !== personaTitle(id)) void run(() => setPersonaTitle(id, v)); }} />
+      </label>
+      <label class="rbt-field">
+        <span class="rbt-field-head"><span class="rbt-field-label">{t('描述')}</span><small class="rbt-field-hint">{tokens === null ? t('发给 AI') : t('发给 AI · 约 {n} Token', { n: tokens })}</small></span>
+        <textarea class="text_pole" rows={5} placeholder={t('简述人设的身份或背景。')} value={desc} onInput={(e) => { const v = (e.currentTarget as HTMLTextAreaElement).value; setDesc(v); setPersonaDesc(id, v); }} />
+      </label>
+    </section>
+  );
+}
+
+/** 哪些聊天会自动用这个人设：角色卡（一列卡）、锁定在这个存档、所有聊天（全局人设）。可以同时选几项。 */
+function Where({ id, run }: { id: string; run: Run }) {
+  void personaTick.value;
+  const [open, setOpen] = useState(false);
+  const target = chatTarget();
+  const cards = personaCards(id);
+  const have = new Set(cards.map((c) => c.avatar));
+  const name = personaName(id);
+  const def = globalId();
+  const isGlobal = def === id;
+  const locked = lockedId();
+  const options: Opt[] = open ? allCharacters().filter((c) => !have.has(c.avatar)).map((c) => ({
+    key: c.avatar, title: c.name, lead: thumbnailUrl(c.avatar), onPick: () => { setOpen(false); void run(() => bind(c.avatar)); },
+  })) : [];
+  // 绑定后，正在聊的就是这张卡、又没锁定别的人设：眼前这段聊天马上换过去（和打开这张卡时一样）
+  const bind = async (avatar: string) => {
+    bindPersona(id, avatar);
+    if (target && !target.group && target.key === avatar && !locked && currentPersona() !== id) await loaded.personas?.setUserAvatar?.(id, { toastPersonaNameChange: false });
+  };
+  const unbind = async (avatar: string) => {
+    unbindPersona(id, avatar);
+    if (target && !target.group && target.key === avatar && !locked && currentPersona() === id) {
+      const next = personaForChat(avatar, '');
+      if (next && next !== id) await loaded.personas?.setUserAvatar?.(next, { toastPersonaNameChange: false });
+    }
+  };
+  const lock = async (on: boolean) => {
+    if (on) await lockChatPersona(id);
+    else await lockChatPersona(null, target ? personaForChat(target.key, '') : '');
+  };
+  const global = async (on: boolean) => {
+    if (on) await setGlobalPersona(id);
+    else { pu().default_persona = null; ctx().saveSettingsDebounced(); }
+  };
+  // 冲突：只在真的冲突时写一句
+  const cardOther = target && !target.group ? boundPersonas(target.key).find((x) => x !== id) : undefined;
+  const cardNote = target && have.has(target.key) && locked && locked !== id && pu().personas?.[locked] !== undefined
+    ? t('这个存档锁定了「{other}」，所以这里还是用{other}。', { other: personaName(locked) }) : '';
+  const globalNote = isGlobal && target && !locked && cardOther && !have.has(target.key)
+    ? t('和{card}聊天时还是用{other}，因为{other}是{card}的专用人设。', { card: target.name, other: personaName(cardOther) })
+    : isGlobal && target && locked && locked !== id && pu().personas?.[locked] !== undefined
+      ? t('这个存档还是用{other}，因为它锁定在这个存档。', { other: personaName(locked) }) : '';
+  const suggest = target && !target.group && !have.has(target.key) ? target : null;
+  return (
+    <section class="rbt-pe-card">
+      <h4>{t('哪些聊天会自动用这个人设')}</h4>
+      <div class="rbt-pe-hint">{t('可以同时选几项')}</div>
+      <div class="rbt-pe-wr">
+        <span class="rbt-pe-wic"><i class="fa-regular fa-address-card" aria-hidden="true" /></span>
+        <div class="rbt-pe-wt">
+          <b>{t('和这些角色卡聊天时')}</b>
+          <small>{t('打开这些卡的任何存档，都换成这个人设')}</small>
+          <div class="rbt-pe-chips">
+            {cards.map((c) => (
+              <span key={c.avatar} class="rbt-pe-chip"><img src={thumbnailUrl(c.avatar)} alt="" />{c.name}
+                <button type="button" aria-label={t('不再是「{card}」的专用人设', { card: c.name })} title={t('不再是「{card}」的专用人设', { card: c.name })} onClick={() => void run(() => unbind(c.avatar))}><i class="fa-solid fa-xmark" aria-hidden="true" /></button>
+              </span>
+            ))}
+            {suggest && <button type="button" class="rbt-pe-chip add" onClick={() => void run(() => bind(suggest.key))}><img src={thumbnailUrl(suggest.key)} alt="" /><i class="fa-solid fa-plus" aria-hidden="true" />{suggest.name}</button>}
+            <Popup title={t('添加角色卡')} placeholder={t('搜角色卡')} open={open} onClose={() => setOpen(false)} options={options} cls="rbt-move">
+              <button type="button" class="rbt-pe-chip add" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}><i class="fa-solid fa-plus" aria-hidden="true" />{t('添加角色卡')}</button>
+            </Popup>
+          </div>
+          {cardOther && suggest && <small class="rbt-pe-sub2">{t('{card}现在的专用人设是{other}，加上{card}就换成{name}。', { card: suggest.name, other: personaName(cardOther), name })}</small>}
+          {cardNote && <div class="rbt-pe-note"><i class="fa-solid fa-circle-info" aria-hidden="true" />{cardNote}</div>}
+        </div>
+      </div>
+      {target && (
+        <div class="rbt-pe-wr chk">
+          <CheckRow checked={locked === id} onChange={(v) => void run(() => lock(v))} label={t('锁定在这个存档')}
+            detail={t('只有「{chat}」用它，{card}的其他存档不受影响', { chat: chatName(), card: target.name })} />
+        </div>
+      )}
+      <div class="rbt-pe-wr chk">
+        <CheckRow checked={isGlobal} onChange={(v) => void run(() => global(v))} label={t('所有聊天（全局人设）')}
+          detail={<>{isGlobal || !def ? t('没有专用人设、也没锁定的聊天都用它') : t('没有专用人设、也没锁定的聊天都用它。勾上后，全局人设从{other}换成它', { other: personaName(def) })}
+            {globalNote && <span class="rbt-pe-note"><i class="fa-solid fa-circle-info" aria-hidden="true" />{globalNote}</span>}</>} />
+      </div>
+      {!target && <div class="rbt-pe-foot2">{t('进入一段聊天后，这里还可以把它锁定在那个存档。')}</div>}
+    </section>
+  );
+}
+
+const POSITIONS = [
+  { value: 0, label: t('提示词里（人设描述的位置）') },
+  { value: 2, label: t('作者注释上面') },
+  { value: 3, label: t('作者注释下面') },
+  { value: 4, label: t('聊天里的指定深度') },
+  { value: 9, label: t('不发给 AI') },
+];
+const ROLES = [{ value: 0, label: t('系统') }, { value: 1, label: t('用户') }, { value: 2, label: t('AI') }];
+
+/** 更多设置：描述放在提示词哪里、人设世界书、把这个存档里旧消息的名字改成它、原版高级设置。默认收起。 */
+function More({ id }: { id: string }) {
+  void personaTick.value;
+  const [open, setOpen] = useState(false);
+  const depthRef = useRef<HTMLInputElement>(null);
+  const p = personaPlace(id);
+  const isNow = currentPersona() === id;
+  const inChat = !!ctx().getCurrentChatId?.();
+  const books = bookNames();
+  const pos = p.position === 1 ? 0 : p.position;
+  return (
+    <section class={`rbt-pe-card rbt-pe-more ${open ? 'open' : ''}`}>
+      <button type="button" class="rbt-pe-morehead" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <b>{t('更多设置')}</b>
+        {!open && <small>{t('描述放在提示词哪里 · 人设世界书 · 把这个存档里旧消息的名字改成它 · 原版高级设置')}</small>}
+        <i class={`fa-solid ${open ? 'fa-chevron-up' : 'fa-chevron-down'}`} aria-hidden="true" />
+      </button>
+      {open && (
+        <div class="rbt-pe-morebody">
+          <div class="rbt-pe-mrow">
+            <span class="rbt-pe-ml">{t('描述放在提示词哪里')}</span>
+            <Select title={t('描述放在提示词哪里')} value={pos} options={POSITIONS} onChange={(v) => { setPersonaPlace(id, { position: Number(v) }); personaTick.value++; }} />
+          </div>
+          {pos === 4 && (
+            <div class="rbt-pe-mrow">
+              <span class="rbt-pe-ml">{t('深度和角色')}</span>
+              <input ref={depthRef} class="text_pole rbt-wi-num" type="number" min={0} max={999} key={`d${p.depth}`} defaultValue={String(p.depth)} aria-label={t('深度')}
+                onKeyDown={(e) => { if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur(); }}
+                onBlur={(e) => { const n = Math.max(0, Math.round(Number((e.currentTarget as HTMLInputElement).value))); if (Number.isFinite(n) && n !== p.depth) { setPersonaPlace(id, { depth: n }); personaTick.value++; } }} />
+              <span class="rbt-wi-unit">{t('条消息之前，作为')}</span>
+              <Select title={t('角色')} value={p.role} options={ROLES} onChange={(v) => { setPersonaPlace(id, { role: Number(v) }); personaTick.value++; }} />
+            </div>
+          )}
+          <div class="rbt-pe-mrow">
+            <span class="rbt-pe-ml">{t('人设世界书')}</span>
+            <Select title={t('人设世界书')} value={p.lorebook} options={[{ value: '', label: t('无') }, ...books.map((b) => ({ value: b, label: b }))]}
+              onChange={(v) => { setPersonaPlace(id, { lorebook: String(v) }); personaTick.value++; }} />
+          </div>
+          <div class="rbt-pe-mrow">
+            <span class="rbt-pe-ml">{t('旧消息的名字')}</span>
+            <button type="button" class="rbt-btn rbt-btn-small" disabled={!isNow || !inChat} onClick={() => document.getElementById('sync_name_button')?.click()}>{t('把这个存档里旧消息的名字改成它')}</button>
+            {(!isNow || !inChat) && <small class="rbt-muted">{!inChat ? t('先进入要改的存档') : t('先换成这个人设')}</small>}
+          </div>
+          <div class="rbt-pe-mrow">
+            <span class="rbt-pe-ml">{t('原版高级设置')}</span>
+            <button type="button" class="rbt-btn rbt-btn-small" onClick={() => setPeMode('st')}><i class="fa-solid fa-right-left" aria-hidden="true" /> {t('打开原版界面')}</button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** 标题栏右边「⚙ 人设通用设置」（手机上写「设置」）：对所有人设都起作用的开关和备份。 */
+export function PersonaSettingsButton() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" class="rbt-wi-globalbtn" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <i class="fa-solid fa-gear" aria-hidden="true" />{isPhone() ? t('设置') : t('人设通用设置')}
+      </button>
+      {open && <Sheet title={t('人设通用设置')} sub={t('对所有人设都起作用')} onClose={() => setOpen(false)}><PersonaSettings /></Sheet>}
+    </>
+  );
+}
+
+/** 开关写到酒馆自己的勾选框上（触发它的处理，存设置），读也从 power_user 读。 */
+function stCheck(id: string, key: string, v: boolean): void {
+  const $ = window.jQuery;
+  const el = document.getElementById(id) as HTMLInputElement | null;
+  if ($ && el) $(el).prop('checked', v).trigger('input');
+  else { pu()[key] = v; ctx().saveSettingsDebounced(); }
+  personaTick.value++;
+}
+
+function PersonaSettings() {
+  void personaTick.value;
+  const p = pu();
+  return (
+    <div class="rbt-pe-gs">
+      <div class="rbt-wi-grp">
+        <div class="rbt-wi-grow-row chk"><CheckRow checked={!!p.persona_show_notifications} onChange={(v) => stCheck('persona_show_notifications', 'persona_show_notifications', v)}
+          label={t('自动换人设时弹出提示')} detail={t('进入聊天、因为专用或锁定换了人设时，右上角提示一下')} /></div>
+        <div class="rbt-wi-grow-row chk"><CheckRow checked={!!p.persona_allow_multi_connections} onChange={(v) => stCheck('persona_allow_multi_connections', 'persona_allow_multi_connections', v)}
+          label={t('一张角色卡可以有几个专用人设')} detail={t('打开这样的卡时，让你选这次用哪个')} /></div>
+        <div class="rbt-wi-grow-row chk"><CheckRow checked={!!p.persona_auto_lock} onChange={(v) => stCheck('persona_auto_lock', 'persona_auto_lock', v)}
+          label={t('手动换人设时，顺便锁定在这个存档')} detail={t('以后打开这个存档，都用你换上的人设')} /></div>
+      </div>
+      <h4>{t('备份')}</h4>
+      <div class="rbt-pe-gsbtns">
+        <button type="button" class="rbt-btn" onClick={() => document.getElementById('personas_backup')?.click()}><i class="fa-solid fa-file-export" aria-hidden="true" /> {t('备份所有人设')}</button>
+        <button type="button" class="rbt-btn" onClick={() => document.getElementById('personas_restore')?.click()}><i class="fa-solid fa-file-import" aria-hidden="true" /> {t('从备份恢复')}</button>
+      </div>
+      <small class="rbt-muted">{t('备份是一个文件，里面有所有人设的名字、描述和设置，不含头像图片。')}</small>
+    </div>
+  );
+}

@@ -611,7 +611,7 @@ function PersonasPage() {
             <ListSearch q={q} setQ={setQ} count={all.length} placeholder={t('搜索人设')} />
             {shown.map((id) => (
               <NavRow key={id} img={personaThumb(id)} onClick={() => openDetail({ kind: 'persona', id }, back)}
-                title={<span class="rbt-persona-title">{personaName(id)}{id === now.avatar && <Tag tone="accent">{t('正在用')}</Tag>}{id === def && <Tag>{t('全局')}</Tag>}</span>}
+                title={<span class="rbt-persona-title">{personaName(id)}{id === now.avatar && <span class="rbt-pe-live sm">{t('正在用')}</span>}{id === def && <Tag>{t('全局')}</Tag>}</span>}
                 sub={personaTitle(id) || personaDesc(id) ? <>{personaTitle(id) && <span class="rbt-persona-note">{personaTitle(id)}</span>}{personaDesc(id) && <span class="rbt-clamp2">{personaDesc(id)}</span>}</> : undefined}
                 trailing={<AvatarStack cards={personaCards(id)} />} />
             ))}
@@ -625,7 +625,7 @@ function PersonasPage() {
 }
 
 /** 设成全局人设。正在聊的卡用的就是全局人设时，马上换上。 */
-async function setGlobalPersona(id: string): Promise<void> {
+export async function setGlobalPersona(id: string): Promise<void> {
   const c = ctx();
   const now = personaStatus();
   const held = !!currentCharacter() && (now.source === 'chat' || now.source === 'character' || now.source === 'group');
@@ -681,7 +681,7 @@ function PersonaDetail({ id }: { id: string }) {
   return (
     <div class="rbt-page rbt-card-page">
       <DetailHead title={personaName(id)}
-        tags={<>{personaTitle(id) && <span class="rbt-muted">{personaTitle(id)}</span>}{isNow && <Tag tone="accent">{t('正在用')}</Tag>}{isDef && <Tag>{t('全局')}</Tag>}</>}
+        tags={<>{personaTitle(id) && <span class="rbt-muted">{personaTitle(id)}</span>}{isNow && <span class="rbt-pe-live sm">{t('正在用')}</span>}{isDef && <Tag>{t('全局')}</Tag>}</>}
         note={isNow ? personaWhy(personaStatus().source) : undefined}
         actions={<>
           {!isDef && <button type="button" class="rbt-btn rbt-btn-primary rbt-btn-small" disabled={busy} onClick={() => void run(() => setGlobalPersona(id))}>{t('设为全局人设')}</button>}
