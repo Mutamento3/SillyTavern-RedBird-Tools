@@ -8,10 +8,10 @@
  * - 开关就是开关，按钮就是按钮；其余文字不可点，也不上色。
  */
 import { signal } from '@preact/signals';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { APP_NAME, askText, confirmText, ctx, currentCharacter, loaded, saveSettings, settings, toast, type Any } from '../../st/st';
-import { PersonaEditor } from '../../persona/Panel';
-import { chatHasPersona, createPersona, lockChatPersona, personaCards, personaDesc, personaIds, personaLabel, personaName, personaThumb, personaTitle, pickAvatar, type PickedAvatar } from '../../st/personas';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { APP_NAME, askText, chatId, confirmText, ctx, currentCharacter, loaded, saveSettings, settings, toast, type Any } from '../../st/st';
+import { type ListAt, PersonaEditor, PersonaList } from '../../persona/Panel';
+import { chatHasPersona, createPersona, lockChatPersona, personaIds, personaLabel, personaName, pickAvatar, type PickedAvatar } from '../../st/personas';
 import {
   allCharacters,
   archiveVersion,
@@ -45,7 +45,7 @@ import { Empty, NavRow, CheckRow, ManageBar, ManageBtn, Tag, Tip, Toggle, pickSt
 import { WiEditor } from '../../wi/Editor';
 import { attachBook, detachBook, globalValue, heldByCard, keptForCard, modelHolder, presetModel, setCardItem, setGlobal, setGlobalModel, setPresetModel, trueGlobalWorlds } from '../../tools/env/setup';
 import { currentModel, modelLabel, modelsApply, presetBindsConnection, presetConnection, sameModel, SOURCE_LABEL, stModelList, type ModelChoice } from '../../tools/model';
-import { currentDetail, detailStack, GLOBAL_TAB_ICONS, GLOBAL_TAB_LABELS, GLOBAL_TABS, globalTab, goBack, openDetail, setGlobalTab, VIEW_LABELS, type GlobalTab } from '../views';
+import { stayMark, takeReturned, currentDetail, detailStack, GLOBAL_TAB_ICONS, GLOBAL_TAB_LABELS, GLOBAL_TABS, globalTab, goBack, openDetail, setGlobalTab, VIEW_LABELS, type GlobalTab } from '../views';
 import { installPlugin } from '../../tools/importer';
 import { importOpen, openImport } from '../ImportDialog';
 import { CardPage } from './CardPage';
@@ -583,6 +583,11 @@ function ModelsPage() {
  * 下面是全部人设：头像、名字、描述，点进去改（PersonaDetail），不用先换成正在用的。
  */
 function PersonasPage() {
+  const pageRef = useRef<HTMLDivElement>(null);
+  const box = () => pageRef.current?.closest<HTMLElement>('.rbt-sheet-body, .rbt-body');
+  // 从人设页点「‹」返回时接着原来的位置和搜索，别的时候从头开始
+  const [at] = useState<ListAt>(() => takeReturned<ListAt>() ?? { n: 60, top: 0, q: '' });
+  useLayoutEffect(() => { const b = box(); if (b) b.scrollTop = at.top; }, []);
   void personaTick.value;
   useEffect(watchPersonas, []);
   const pu = ctx().powerUserSettings ?? {};
@@ -591,8 +596,6 @@ function PersonasPage() {
   const now = personaStatus();
   const held = !!currentCharacter() && (now.source === 'chat' || now.source === 'character' || now.source === 'group');
   const [busy, setBusy] = useState(false);
-  const [q, setQ] = useState('');
-  const shown = all.filter((id) => matchText(q, personaName(id), personaTitle(id)));
   const back = GLOBAL_TAB_LABELS.personas;
   const pick = async (id: string) => {
     if (!id || id === def) return;
@@ -600,26 +603,19 @@ function PersonasPage() {
     try { await setGlobalPersona(id); } finally { setBusy(false); }
   };
   return (
-    <div class="rbt-page">
-      <div class="rbt-page-cols">
+    <div class="rbt-page" ref={pageRef}>
+      <div class="rbt-page-cols stack">
         <div class="rbt-page-group">
-          <Section title={t('全局人设')} hint={t('没设专用人设的卡都用它')}>
-            <Select title={t('全局人设')} value={def} disabled={busy} placeholder={t('还没设')} onChange={(id) => { void pick(id); }}
-              options={all.map((id) => ({ value: id, label: personaLabel(id) }))} />
+          <Section title={t('全局人设')} hint={t('也就是酒馆的「默认人设」。没设专用人设的卡都用它。')} actions={
+            <Select title={t('全局人设')} value={def} disabled={busy} placeholder={t('还没设')} onChange={(id) => { void pick(id); }} end cls="rbt-pe-gsel"
+              options={all.map((id) => ({ value: id, label: personaLabel(id) }))} />}>
             {held && now.avatar !== def && <small class="rbt-muted">{t('「{card}」用自己的「{persona}」。在这里换的全局人设，离开这张卡后生效。', { card: currentCharacter()?.name ?? '', persona: now.name })}</small>}
           </Section>
         </div>
         <div class="rbt-page-group">
-          <Section title={t('人设库')} actions={<button type="button" class="rbt-btn rbt-btn-small" onClick={() => openDetail({ kind: 'persona-new' }, back)}><i class="fa-solid fa-plus" aria-hidden="true" /> {t('新建人设')}</button>}>
-            <ListSearch q={q} setQ={setQ} count={all.length} placeholder={t('搜索人设')} />
-            {shown.map((id) => (
-              <NavRow key={id} img={personaThumb(id)} onClick={() => openDetail({ kind: 'persona', id }, back)}
-                title={<span class="rbt-persona-title">{personaName(id)}{id === now.avatar && <span class="rbt-pe-live sm">{t('当前')}</span>}{id === def && <Tag>{t('全局')}</Tag>}</span>}
-                sub={personaTitle(id) || personaDesc(id) ? <>{personaTitle(id) && <span class="rbt-persona-note">{personaTitle(id)}</span>}{personaDesc(id) && <span class="rbt-clamp2">{personaDesc(id)}</span>}</> : undefined}
-                trailing={<AvatarStack cards={personaCards(id)} />} />
-            ))}
+          <Section title={t('人设库')}>
+            <PersonaList ids={all} nav keep={at} stay={stayMark} onPick={(id) => openDetail({ kind: 'persona', id }, back, undefined, { ...at, top: box()?.scrollTop ?? 0 })} />
             {!all.length && <small class="rbt-muted">{t('还没有人设。')}</small>}
-            {all.length > 0 && !shown.length && <small class="rbt-muted">{t('没有符合的{label}。', { label: t('人设') })}</small>}
           </Section>
         </div>
       </div>
@@ -654,30 +650,35 @@ function PersonaDetail({ id }: { id: string }) {
 }
 
 /** 新建人设：头像、名字、描述。从某张卡点进来的（forCard），建好就给这张卡用；从某段聊天点进来的（forChat），建好就锁定在这段聊天上。 */
-function PersonaNew({ forCard, forChat }: { forCard?: string; forChat?: string }) {
+function PersonaNew({ forCard, forChat, chatKey }: { forCard?: string; forChat?: string; /** forChat 是哪张卡的：不同卡的存档会重名 */ chatKey?: string }) {
   const card = forCard ? (ctx().characters ?? []).find((x: { avatar: string }) => x.avatar === forCard) : null;
   const chatName = forChat ? shortSaveName(forChat, currentCharacter()?.name) : '';
   const [avatar, setAvatar] = useState<PickedAvatar | null>(null);
   const [name, setName] = useState('');
   const [desc, setDesc] = useState('');
   const [busy, setBusy] = useState(false);
+  const [inChat] = useState(chatId); // 打开这张表时在哪段聊天
   const create = async () => {
     const n = name.trim();
     if (!n) return;
     setBusy(true);
+    const still = stayMark();
+    const lockOf = () => String(ctx().chatMetadata?.persona ?? '');
+    const lock = lockOf();
     try {
       const id = await createPersona({ name: n, description: desc, avatar });
-      // 还在那段聊天里才锁定（建的时候换了聊天，就只建不锁）
-      if (forChat && ctx().getCurrentChatId?.() === forChat) {
+      // 还在那段聊天里、等的时候没有另选人设，才锁定；不然只建不锁
+      if (forChat && chatId() === chatKey && lockOf() === lock) {
         await lockChatPersona(id);
         toast('success', t('已创建「{name}」，这段聊天现在用它。', { name: n }));
       } else if (card) {
         bindPersona(id, card.avatar);
-        // 正在聊这张卡：眼前这段聊天也用它（这段聊天单独设的人设取消）
-        if (currentCharacter()?.avatar === card.avatar) await lockChatPersona(null, id);
+        // 正在聊这张卡：眼前这段聊天也用它（这段聊天单独设的人设取消；换到了另一段、或者等的时候另选了人设，就不动）
+        if (currentCharacter()?.avatar === card.avatar && (!lockOf() || (chatId() === inChat && lockOf() === lock))) await lockChatPersona(null, id);
         toast('success', t('已创建「{name}」，「{card}」现在用它。', { name: n, card: card.name }));
       } else toast('success', t('已创建「{name}」。', { name: n }));
       personaTick.value++;
+      if (!still()) return;
       goBack();
       openDetail({ kind: 'persona', id }, GLOBAL_TAB_LABELS.personas);
     } catch (e) {
@@ -698,11 +699,11 @@ function PersonaNew({ forCard, forChat }: { forCard?: string; forChat?: string }
             </div>
             <label class="rbt-field">
               <span class="rbt-field-label">{t('名字')}</span>
-              <input class="text_pole" placeholder={t('比如：旅人')} value={name} onInput={(e) => setName((e.currentTarget as HTMLInputElement).value)} />
+              <input class="text_pole" disabled={busy} placeholder={t('比如：旅人')} value={name} onInput={(e) => setName((e.currentTarget as HTMLInputElement).value)} />
             </label>
             <label class="rbt-field">
               <span class="rbt-field-label">{t('描述')}</span>
-              <textarea class="text_pole" rows={6} placeholder={t('简述人设的身份或背景。')} value={desc} onInput={(e) => setDesc((e.currentTarget as HTMLTextAreaElement).value)} />
+              <textarea class="text_pole" rows={6} disabled={busy} placeholder={t('简述人设的身份或背景。')} value={desc} onInput={(e) => setDesc((e.currentTarget as HTMLTextAreaElement).value)} />
               <small class="rbt-muted">{t('这段会发给 AI。可以先空着，以后再写。')}</small>
             </label>
             <div class="rbt-form-row">
@@ -1247,7 +1248,7 @@ function DetailBody() {
       {e.d.kind === 'world' && <WorldDetail name={e.d.name} />}
       {e.d.kind === 'theme' && <ThemeDetail name={e.d.name} />}
       {e.d.kind === 'persona' && <PersonaDetail key={e.d.id} id={e.d.id} />}
-      {e.d.kind === 'persona-new' && <PersonaNew forCard={e.d.forCard} forChat={e.d.forChat} />}
+      {e.d.kind === 'persona-new' && <PersonaNew forCard={e.d.forCard} forChat={e.d.forChat} chatKey={e.d.chatKey} />}
     </div>
   );
 }
