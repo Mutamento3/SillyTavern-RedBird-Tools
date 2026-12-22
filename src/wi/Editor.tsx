@@ -66,12 +66,14 @@ function NoBook() {
   return (
     <div class="rbt-wi-nobook">
       <i class="fa-solid fa-book-atlas rbt-wi-nobook-ic" aria-hidden="true" />
-      <h3>{t('还没打开世界书')}</h3>
-      <p>{home ? t('现在在首页，没有正在聊的角色，所以没有自动打开哪本书。打开一个角色的聊天时，会自动打开这张卡的世界书。') : t('这个聊天没有用到世界书。可以选一本来编辑，或者新建一本。')}</p>
+      <h3>{t('编辑世界书')}</h3>
+      {/* 先说清楚这里只是编辑：打开一本不会让它生效（生效靠关联角色卡、设为全局） */}
+      <p>{t('在这里查看和修改世界书。打开一本只是为了编辑，不会让它在聊天里生效。')}<br />
+        {home ? t('进入一个角色的聊天后，这里会自动打开那张卡关联的世界书。') : t('这个聊天现在没有用到世界书。')}</p>
       <BookPicker book="" cta />
       {globals.length > 0 && (
         <div class="rbt-wi-nobook-sec">
-          <div class="rbt-wi-nobook-h">{t('全局世界书 · 所有聊天都用')}</div>
+          <div class="rbt-wi-nobook-h">{t('全局世界书 · 所有聊天都会用到')}</div>
           <div class="rbt-wi-nobook-pills">
             {globals.map((n) => <button key={n} type="button" class="rbt-wi-nobook-pill" onClick={() => openBook(n)}><i class="fa-solid fa-globe" aria-hidden="true" />{n}</button>)}
           </div>
@@ -477,7 +479,7 @@ function BookPicker({ book, disabled, cta }: { book: string; disabled?: boolean;
       </>}
       options={bookOptions(book, (name) => { setOpen(false); openBook(name); })}>
       <button type="button" class={cta ? 'rbt-home-btn accent rbt-wi-pickcta' : `rbt-wi-switch ${open ? 'open' : ''}`} disabled={disabled} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {book ? t('切换') : t('选择世界书')} <i class={`fa-solid ${open ? 'fa-chevron-up' : 'fa-chevron-down'}`} aria-hidden="true" />
+        {book ? t('切换') : t('选一本来编辑')} <i class={`fa-solid ${open ? 'fa-chevron-up' : 'fa-chevron-down'}`} aria-hidden="true" />
       </button>
     </Popup>
   );

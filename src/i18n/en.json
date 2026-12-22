@@ -1543,7 +1543,6 @@
   "搜世界书名字": "Search lorebook names",
   "新建世界书": "New lorebook",
   "导入世界书": "Import lorebook",
-  "选择世界书": "Choose a lorebook",
   "复制": "Duplicate",
   "酒馆原来的世界书编辑器。别的插件对编辑器的改动在这里": "SillyTavern's own lorebook editor. Other extensions' changes to the editor show up here",
   "平均分配": "Evenly",
@@ -1691,11 +1690,12 @@
   "换触发方式": "Change how it triggers",
   "改成{type}": "Change to {type}",
   "看关联的角色卡和备注": "See linked characters and notes",
-  "全局世界书 · 所有聊天都用": "Global lorebooks · used in every chat",
-  "还没打开世界书": "No lorebook open",
-  "现在在首页，没有正在聊的角色，所以没有自动打开哪本书。打开一个角色的聊天时，会自动打开这张卡的世界书。": "You are on the home page with no character chat open, so no lorebook was opened for you. When you open a character’s chat, that character’s lorebook opens here.",
-  "这个聊天没有用到世界书。可以选一本来编辑，或者新建一本。": "This chat uses no lorebook. Pick one to edit, or create one.",
   "在全局工具箱里看全部 {n} 本世界书": "See all {n} lorebooks in the Global Toolbox",
   "关联：{names}": "Linked: {names}",
-  "关联：{names}等 {n} 张卡": "Linked: {names} and others ({n} characters)"
+  "关联：{names}等 {n} 张卡": "Linked: {names} and others ({n} characters)",
+  "在这里查看和修改世界书。打开一本只是为了编辑，不会让它在聊天里生效。": "View and edit lorebooks here. Opening one is only for editing; it does not turn it on in your chats.",
+  "进入一个角色的聊天后，这里会自动打开那张卡关联的世界书。": "When you enter a character’s chat, the lorebook linked to that character opens here.",
+  "这个聊天现在没有用到世界书。": "This chat uses no lorebook right now.",
+  "全局世界书 · 所有聊天都会用到": "Global lorebooks · used in every chat",
+  "选一本来编辑": "Pick one to edit"
 }
