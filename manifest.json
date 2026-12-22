@@ -7,9 +7,9 @@
   "css": "dist/style.css",
   "generate_interceptor": "rbtThinkInterceptor",
   "author": "RedBird",
-  "version": "0.6.76",
+  "version": "0.6.77",
   "auto_update": true,
   "homePage": "https://github.com/RebBirdTD/SillyTavern-RedBird-Tools",
-  "rbt_whats_new": "世界书备份可以恢复了：在每条备份右边点「恢复」，换回那个版本，恢复前会先备份现在的版本。插件有新版本时，「更新」改为灰底蓝字；两个以上时，「已安装」标题右边有「全部更新（N）」。位置：全局工具箱 › 备份、插件。",
-  "rbt_whats_new_en": "Lorebook backups can now be restored: click Restore on a backup to go back to that version. The current version is backed up first. Extensions with updates now show a blue Update button, and with two or more, “Update all (N)” sits beside the Installed title. Where: Global Toolbox › Backup, Extensions."
+  "rbt_whats_new": "世界书面板换成了红鸟版编辑器：书名在上面，点「切换」换书；条目一条一行、开关在最左边，点开就能改，「更多设置」也在条目里展开；「管理」可以批量开关、移动、删除。标题栏的「⇄ 原版界面」随时换回酒馆自己的编辑器。全局工具箱里点开世界书也能直接改条目。位置：左栏 › 世界书，全局工具箱 › 世界书。",
+  "rbt_whats_new_en": "The lorebook panel now uses the RedBird editor: the book name is at the top, Switch changes books, each entry is one row with its switch on the left, click to edit, and More settings opens inside the entry. Manage turns on, moves or deletes many entries at once. “⇄ Original UI” in the title bar switches back to SillyTavern's editor at any time. Opening a lorebook in the Global Toolbox now lets you edit its entries too. Where: left sidebar › Lorebook, Global Toolbox › Lorebooks."
 }
