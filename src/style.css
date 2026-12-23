@@ -790,8 +790,9 @@ body.rbt-resizing #sheld { transition: none !important; }
 .rbt-imp .rbt-sheet-title { flex: 1; display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
 .rbt-imp .rbt-sheet-close { border: 0; background: none; color: var(--t2, #9ca1aa); font-size: 15px; cursor: pointer; }
 .rbt-imp .rbt-sheet-body { flex: 1; overflow-y: auto; padding: var(--rbd-s-3) var(--rbd-s-4); display: flex; flex-direction: column; gap: var(--rbd-s-3); }
-.rbt-imp-foot { display: flex; align-items: center; gap: var(--rbd-s-2); padding: var(--rbd-s-3) var(--rbd-s-4); border-top: 1px solid var(--hair, color-mix(in srgb, var(--rbd-text1) 6%, transparent)); }
+.rbt-imp-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rbd-s-2); padding: var(--rbd-s-3) var(--rbd-s-4); border-top: 1px solid var(--hair, color-mix(in srgb, var(--rbd-text1) 6%, transparent)); }
 .rbt-imp-foot > small { flex: 1; }
+.rbt-imp-stay { flex: 1 0 100%; margin: 0; font-size: 14px; line-height: 1.5; text-align: center; color: var(--t1, inherit); }
 
 /* 左栏最上面：「导入文件」单独一行，主题色，比「全局工具箱」醒目 */
 .rbt-gtool-row { display: flex; gap: 6px; }
@@ -872,7 +873,7 @@ input.rbt-cb.rbt-cb[type='checkbox']:focus-visible { outline: 2px solid var(--rb
    层级：名字（15px 粗、正文色）> 类型和事实（12.5px 次要色）> 文件名（11.5px 辅助色）。
    提醒块（琥珀色底）把「为什么不导入」和「仍然导入」放在一起；勾选项和提醒都和名字左对齐。 */
 .rbt-imp { --imp-ico: 40px; }
-.rbt-imp .rbt-sheet-body { gap: var(--rbd-s-3); }
+.rbt-imp .rbt-sheet-body { gap: var(--rbd-s-3); min-width: 0; margin: 0; border: 0; }
 .rbt-imp-item { display: flex; flex-direction: column; gap: var(--rbd-s-3); padding: var(--rbd-s-4); border-radius: var(--rbd-r-m); background: var(--g2, color-mix(in srgb, var(--rbd-text1) 4.5%, transparent)); flex: none; }
 .rbt-imp-item.nested { --imp-ico: 32px; padding: 12px 0 2px; border-radius: 0; background: none; gap: 8px; }
 .rbt-imp-item.nested + .rbt-imp-item.nested { border-top: 1px solid var(--hair, color-mix(in srgb, var(--rbd-text1) 7%, transparent)); }
@@ -889,6 +890,21 @@ input.rbt-cb.rbt-cb[type='checkbox']:focus-visible { outline: 2px solid var(--rb
 .rbt-imp-item.off > .rbt-imp-top .rbt-imp-thumb, .rbt-imp-item.off > .rbt-imp-top .rbt-imp-ico { opacity: 0.5; }
 
 /* 勾选项、提醒：和名字左对齐（缩进 = 图标宽 + 间距） */
+/* 单独一块的：勾选项一行一个，用细线隔开，占满宽度 */
+.rbt-imp-item:not(.nested) > :is(.rbt-imp-actions, .rbt-imp-group) { margin-left: 0; }
+.rbt-imp-item:not(.nested) > .rbt-imp-actions > .rbt-check-row { border-top: 1px solid var(--hair, color-mix(in srgb, var(--rbd-text1) 7%, transparent)); border-radius: 0; margin: 0; padding: 12px 0; font-size: 14px; }
+.rbt-imp-item:not(.nested):has(> .rbt-imp-actions) { padding-bottom: 4px; }
+/* 好几张卡：一张一行 */
+.rbt-imp-cards { flex: none; padding: 4px 14px; border-radius: var(--rbd-r-m); background: var(--g2, color-mix(in srgb, var(--rbd-text1) 4.5%, transparent)); }
+.rbt-imp-cards > header { padding: 10px 0; font-size: 13px; color: var(--t3); }
+.rbt-imp-cards > header b { font-size: 15px; font-weight: 600; color: var(--t1); }
+.rbt-imp-cards > header p { margin: 4px 0 0; line-height: 1.5; color: var(--t2); }
+.rbt-imp-card { --imp-ico: 33px; border-top: 1px solid var(--hair, color-mix(in srgb, var(--rbd-text1) 7%, transparent)); padding: 7px 0; }
+label.rbt-imp-top { cursor: pointer; }
+.rbt-imp-which { margin: 0 0 12px 28px; }
+.rbt-imp-card > .rbt-imp-which { margin: 8px 0 5px calc(var(--imp-ico) + 12px); }
+.rbt-imp-card .rbt-imp-facts { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rbt-imp-update { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; color: var(--t1); }
 .rbt-imp-actions, .rbt-imp-alert, .rbt-imp-group { margin-left: calc(var(--imp-ico) + 12px); }
 .rbt-imp-actions { display: flex; flex-direction: column; }
 .rbt-imp-actions .rbt-check-row { font-size: 13px; padding: 6px 8px; }
@@ -901,7 +917,7 @@ input.rbt-cb.rbt-cb[type='checkbox']:focus-visible { outline: 2px solid var(--rb
 .rbt-imp-alert .rbt-check-row { margin: 4px -8px -4px; font-size: 13px; }
 .rbt-imp-alert.resolved { background: color-mix(in srgb, var(--rbd-text1) 4%, transparent); }
 .rbt-imp-alert.resolved > i { color: var(--t3); }
-.rbt-imp-which { margin: 6px 0 2px; max-width: 100%; }
+
 
 /* 一起发布的文件：挂在卡下面 */
 .rbt-imp-group { padding-top: 10px; border-top: 1px solid var(--hair, color-mix(in srgb, var(--rbd-text1) 7%, transparent)); }
