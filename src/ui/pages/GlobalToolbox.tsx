@@ -10,9 +10,9 @@
 import { signal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { APP_NAME, askText, chatId, confirmText, ctx, currentCharacter, loaded, saveSettings, settings, toast, type Any } from '../../st/st';
-import { type ListAt, PersonaEditor, PersonaList } from '../../persona/Panel';
-import { chatHasPersona, createPersona, lockChatPersona, personaIds, personaLabel, personaName, pickAvatar, type PickedAvatar } from '../../st/personas';
-import { allCharacters, archiveVersion, buildOverview, cardInfo, cardsMissingWorld, currentPresetName, dropRecord, exportArchive, findChar, importAllMissingWorlds, importArchive, presetNames, presetRegexCount, relink, setCardTheme, switchPreset, thumbnailUrl, worldNames, type CardInfo } from '../../tools/cards/cards';
+import { type ListAt, PersonaEditor, PersonaList, PersonaPanel } from '../../persona/Panel';
+import { chatHasPersona, createPersona, lockChatPersona, personaIds, personaName, pickAvatar, type PickedAvatar } from '../../st/personas';
+import { allCharacters, archiveVersion, buildOverview, cardInfo, cardsMissingWorld, currentPresetName, dropRecord, exportArchive, findChar, importAllMissingWorlds, importArchive, presetApi, presetNames, presetRegexCount, relink, setCardTheme, thumbnailUrl, worldNames, type CardInfo } from '../../tools/cards/cards';
 import { backupCardName, backupInfoTick, backupMissing, cardBoundWorld, loadBackupInfos, restoreBackup, worldBackups, type WorldBackup } from '../../tools/cards/worldBackups';
 import { backupTime } from '../../core/cards';
 import { envReport, refreshEnv } from '../../tools/env/env';
@@ -21,32 +21,36 @@ import { compareVersions, renameSeries, setSeries, sourceFor, sourcesTick, sugge
 import { openDrawer } from '../../shell/drawers';
 import { shortSaveName } from '../../shell/recent';
 import { openBookInEditor } from '../../shell/worldNote';
-import { Empty, NavRow, CheckRow, ManageBar, ManageBtn, Tag, Tip, Toggle, pickState } from '../common';
+import { Empty, NavRow, ManageBar, ManageBtn, Tag, Tip, pickState } from '../common';
 import { BookFaces, bookOwner, WiEditor, WorldSettingsButton } from '../../wi/Editor';
 import { bookActions, wiTick } from '../../wi/bridge';
-import { attachBook, detachBook, globalValue, heldByCard, keptForCard, modelHolder, presetModel, setCardItem, setGlobal, setGlobalModel, setPresetModel, trueGlobalWorlds } from '../../tools/env/setup';
-import { currentModel, modelLabel, modelsApply, presetBindsConnection, presetConnection, sameModel, SOURCE_LABEL, stModelList, type ModelChoice } from '../../tools/model';
-import { stayMark, takeReturned, currentDetail, detailStack, GLOBAL_TAB_ICONS, GLOBAL_TAB_LABELS, GLOBAL_TABS, globalTab, goBack, openDetail, setGlobalTab, VIEW_LABELS, type GlobalTab, shellActive } from '../views';
+import { attachBook, detachBook, globalValue, heldByCard, keptForCard, modelHolder, presetModel, setCardItem, setGlobalModel, setPresetModel, trueGlobalWorlds } from '../../tools/env/setup';
+import { currentModel, modelLabel, modelsApply, presetBindsConnection, presetConnection, sameModel, SOURCE_LABEL, pickedModel, stModelList, type ModelChoice } from '../../tools/model';
+import { stayMark, takeReturned, currentDetail, detailStack, GLOBAL_TAB_ICONS, GLOBAL_TAB_LABELS, GLOBAL_TABS, globalTab, goBack, openDetail, setGlobalTab, VIEW_LABELS, type GlobalTab, shellActive, replaceDetail } from '../views';
+import { isChatApi, psTick } from '../../preset/bridge';
+import { setCardPreset } from '../../preset/leave';
+import { PresetPage, presetPromptCount } from '../../preset/Panel';
+import { presetRegexList } from '../../ext/Regex';
+import { rxTick } from '../../ext/regex';
 import { ExtensionsPanel } from '../../ext/Extensions';
 import { RegexPanel } from '../../ext/Regex';
 import { SideBar, SideFilter, SideGroup, SideRow, SideRows } from '../SidePanel';
 import { importOpen, openImport } from '../ImportDialog';
 import { CardPage } from './CardPage';
-import { AddGlobalWorld, GlobalWorldList, ItemRow, openRegexManager, PresetPicker, SubItemList } from './GlobalPage';
+import { AddGlobalWorld, GlobalWorldList, ItemRow, PresetPicker } from './GlobalPage';
 import { trash, TRASH_LABEL, type TrashKind } from '../../tools/trash';
 import { charsTick } from '../../shell/characters';
 import { bindPersona, ListSearch, matchText, NotesSection, organizing, personaTick, Section, useOrganize, watchPersonas } from './parts';
-import { QUOTE_COLORS, type LookKind } from '../../core/quote';
 import { personaStatus } from '../../shell/StatusBar';
 import { CardsTablePage } from './CardsTable';
-import { LOOK_COPY, LOOK_NAME } from '../copy';
-import { mesLayoutOn, setMesLayout } from '../../shell/mesActions';
-import { compact, isTempChat, shellOn } from '../../shell/Shell';
-import { PresetScriptsSection, ScriptsPage } from './ScriptsPage';
-import { MenuHead, MenuOpt, ModelForm, PickRow, Popup, Select, type Opt } from './setupParts';
+import { LOOK_COPY } from '../copy';
+import { compact, isTempChat } from '../../shell/Shell';
+import { presetScriptCount, ScriptsPage } from './ScriptsPage';
+import { MenuHead, MenuOpt, ModelForm, PickRow, Popup, type Opt } from './setupParts';
 import { isPhone, type MoreItem as MenuItem, MoreMenu } from '../Menu';
 import { quoteNames, t } from '../../i18n/i18n';
-import { ACCENTS, accentId, BG_SHADES, bgShade, currentStTheme, loadThemes, LOOKS, lookId, lookOn, quoteId, READ_WIDTHS, readWidth, setAccent, setBgShade, setQuoteColor, setReadWidth, setStChatWidth, stChatWidth, stThemes, themeHasCss, themesLoading, useBuiltInLook, useStTheme, type StTheme } from '../../look/look';
+import { currentStTheme, lookOn, stThemes, themeHasCss, themesLoading, useStTheme } from '../../look/look';
+import { GlobalLook, RedbirdLooks, Swatches, useThemes } from './Looks';
 
 // ------------------------------------------------------------ shared ---
 
@@ -402,68 +406,39 @@ function BoundCards({ title, hint, cards, back, empty, onAdd, onRemove, removeTe
   );
 }
 
-/**
- * 点了没在用的预设的「编辑预设」「编辑正则」：酒馆只能编辑正在用的预设，问一句要不要先换到它；换好就直接打开编辑面板。
- */
-async function editOtherPreset(name: string, what: 'preset' | 'regex'): Promise<void> {
-  const [title, text, ok] = what === 'preset' ? POP_PRESET : POP_REGEX;
-  if (!(await confirmText(title, text, ok))) return;
-  if (!(await switchPreset(name))) return;
-  if (what === 'preset') openDrawer('preset');
-  else openRegexManager('preset');
-}
-const POP_PRESET = [t('换到这个预设再编辑？'), t('酒馆只能编辑正在用的预设。'), t('换好就编辑')];
-const POP_REGEX = [t('换到这个预设再编辑正则？'), t('酒馆只能编辑正在用的预设里的正则。'), t('换好就编辑')];
-
-/**
- * 预设自带的正则。正在用的预设：「允许运行」和每一条都能开关（和全局工具箱 › 预设里的一样）。
- * 别的预设：只列出来（开着绿点、关着灰点），写清为什么不能开关——酒馆只能改正在用的预设里的正则。
- */
-function PresetRegexSection({ name, isCurrent }: { name: string; isCurrent: boolean }) {
-  const report = envReport.value;
-  let list: { scriptName?: string; disabled?: boolean }[] = [];
-  try { list = ctx().getPresetManager()?.getCompletionPresetByName?.(name)?.extensions?.regex_scripts ?? []; } catch { /* 读不到就当没有 */ }
-  if (!list.length) return null;
-  const on = list.filter((r) => !r.disabled).length;
-  const live = isCurrent ? report?.items.find((i) => i.id === 'rx:p') : undefined;
-  // 不是正在用的预设：按钮是灰的，但点得动，点了说明为什么不能编辑
-  const edit = <button type="button" class="rbt-btn rbt-btn-small" aria-disabled={!isCurrent} onClick={() => isCurrent ? openRegexManager('preset')
-    : void editOtherPreset(name, 'regex')}>{t('编辑正则')} <i class="fa-solid fa-arrow-up-right-from-square" /></button>;
-  return (
-    <Section title={t('预设自带正则')} hint={isCurrent ? t('使用此预设时应用 · 已启用 {on} / {n} 条', { on, n: list.length }) : t('这个预设没在用。酒馆只能开关、编辑正在用的预设里的正则。')} actions={edit}>
-      {live?.toggle && (
-        <div class="rbt-switch-row rbt-script-allow">
-          <div class="rbt-switch-text"><span>{t('允许运行')}</span><small>{live.enabled ? t('关闭后，下面的正则都不运行。') : t('现在关着，下面的正则都不运行。')}</small></div>
-          <Toggle checked={live.enabled} onChange={(v) => { void Promise.resolve(live.toggle?.(v)).then(() => refreshEnv()); }} title={t('允许 / 不允许这个预设的正则运行')} />
-        </div>
-      )}
-      {live?.subItems ? <SubItemList items={live.subItems} groupOff={!live.enabled} scope="preset" /> : (
-        <div class="rbt-rx-list">
-          {list.map((r, i) => (
-            <div key={i} class={`rbt-rx-line ${r.disabled ? 'off' : ''}`}>
-              <i class="fa-solid fa-circle rbt-rx-dot" aria-hidden="true" />
-              <span>{r.scriptName || t('(未命名正则)')}</span>
-              {r.disabled && <small>{t('已停用')}</small>}
-            </div>
-          ))}
-        </div>
-      )}
-    </Section>
-  );
-}
-
 /** Up to three overlapping card avatars, then +N. */
 // ----------------------------------------------------------- presets ---
+
+/** 全局预设里有什么：每样一行，点进去就是预设页面的那个标签 */
+function PresetParts({ name, back }: { name: string; back: string }) {
+  if (!presetNames().includes(name)) return null;
+  const rx = presetRegexList(name);
+  const scripts = isChatApi() ? presetScriptCount(name) : 0;
+  const cards = presetCards(name).length;
+  const model = modelsApply() ? presetModel(name)?.model : undefined;
+  const p = isChatApi() ? presetPromptCount(name) : null;
+  const go = (tab: string) => openDetail({ kind: 'preset', name }, back, `tab:${tab}`);
+  const row = (tab: string, title: string, sub: string) => <NavRow key={tab} title={title} sub={sub} onClick={() => go(tab)} />;
+  const some = (on: number, n: number) => (n ? t('已开启 {on} / {n} 条', { on, n }) : t('没有'));
+  return (
+    <div class="rbt-ps-parts">
+      {p && row('prompts', t('提示词'), some(p.on, p.n))}
+      {row('regex', t('正则'), some(rx.filter((s) => !s.disabled).length, rx.length))}
+      {scripts > 0 && row('scripts', t('脚本'), t('{n} 个脚本', { n: scripts }))}
+      {row('more', modelsApply() ? t('模型和角色卡') : t('角色卡'), [model, cards ? t('{n} 张卡专用', { n: cards }) : t('没有卡专用')].filter(Boolean).join(' · '))}
+    </div>
+  );
+}
 
 function PresetsPage() {
   void archiveVersion.value;
   void sourcesTick.value;
-  const report = envReport.value;
+  void psTick.value;
+  void rxTick.value;
   useEffect(() => { refreshEnv(); }, []);
   const names = presetNames();
   const cur = currentPresetName();
   const ov = overview();
-  const presetRx = (report?.items ?? []).filter((i) => i.scope === 'preset' && i.kind !== 'preset');
   const global = String(globalValue('preset') ?? cur);
   const back = GLOBAL_TAB_LABELS.presets;
   // 「管理」时只留下面的列表（useOrganize）
@@ -475,9 +450,7 @@ function PresetsPage() {
           <div class="rbt-page-group">
             <Section title={t('全局预设')} hint={t('没设专用预设的卡都用它')}>
               <PresetPicker />
-              {/* 自带的正则、脚本说的是正在用的预设；正在聊的卡用自己的预设时，那不是全局预设，不列 */}
-              {cur === global && presetRx.map((i) => <ItemRow key={i.id} item={i} />)}
-              {cur === global && !presetRx.length && <small class="rbt-muted">{t('这个预设没有自带正则或脚本。')}</small>}
+              <PresetParts name={global} back={back} />
             </Section>
           </div>
         )}
@@ -561,48 +534,26 @@ function ModelsPage() {
 
 // ----------------------------------------------------------- personas ---
 
-/**
- * 全局人设 = 酒馆的默认人设：没设专用人设（没绑定、存档没锁定）的卡都用它。
- * 正在聊的卡用自己的人设时，换全局不动现在的人设，离开这张卡后生效。
- * 下面是全部人设：头像、名字、描述，点进去改（PersonaDetail），不用先换成正在用的。
- */
+/** 人设：和左栏「人设」是同一个面板。全局人设 = 酒馆的默认人设，在列表最上面换 */
 function PersonasPage() {
+  void personaTick.value;
+  void compact.value;
+  useEffect(watchPersonas, []);
+  return narrow() ? <PersonaLibrary /> : <PersonaPanel embedded onCard={(avatar) => openDetail({ kind: 'card', avatar }, GLOBAL_TAB_LABELS.personas)} />;
+}
+
+/** 窄的时候：先列表，点进去是编辑（PersonaDetail） */
+function PersonaLibrary() {
   const pageRef = useRef<HTMLDivElement>(null);
   const box = () => pageRef.current?.closest<HTMLElement>('.rbt-sheet-body, .rbt-body');
   // 从人设页点「‹」返回时接着原来的位置和搜索，别的时候从头开始
   const [at] = useState<ListAt>(() => takeReturned<ListAt>() ?? { n: 60, top: 0, q: '' });
   useLayoutEffect(() => { const b = box(); if (b) b.scrollTop = at.top; }, []);
-  void personaTick.value;
-  useEffect(watchPersonas, []);
-  const pu = ctx().powerUserSettings ?? {};
   const all = personaIds();
-  const def = String(pu.default_persona ?? '');
-  const now = personaStatus();
-  const held = !!currentCharacter() && (now.source === 'chat' || now.source === 'character' || now.source === 'group');
-  const [busy, setBusy] = useState(false);
-  const back = GLOBAL_TAB_LABELS.personas;
-  const pick = async (id: string) => {
-    if (!id || id === def) return;
-    setBusy(true);
-    try { await setGlobalPersona(id); } finally { setBusy(false); }
-  };
   return (
     <div class="rbt-page" ref={pageRef}>
-      <div class="rbt-page-cols stack">
-        <div class="rbt-page-group">
-          <Section title={t('全局人设')} hint={t('也就是酒馆的「默认人设」。没设专用人设的卡都用它。')} actions={
-            <Select title={t('全局人设')} value={def} disabled={busy} placeholder={t('还没设')} onChange={(id) => { void pick(id); }} end cls="rbt-pe-gsel"
-              options={all.map((id) => ({ value: id, label: personaLabel(id) }))} />}>
-            {held && now.avatar !== def && <small class="rbt-muted">{t('「{card}」用自己的「{persona}」。在这里换的全局人设，离开这张卡后生效。', { card: currentCharacter()?.name ?? '', persona: now.name })}</small>}
-          </Section>
-        </div>
-        <div class="rbt-page-group">
-          <Section title={t('人设库')}>
-            <PersonaList ids={all} nav keep={at} stay={stayMark} onPick={(id) => openDetail({ kind: 'persona', id }, back, undefined, { ...at, top: box()?.scrollTop ?? 0 })} />
-            {!all.length && <small class="rbt-muted">{t('还没有人设。')}</small>}
-          </Section>
-        </div>
-      </div>
+      <PersonaList ids={all} nav keep={at} stay={stayMark} onPick={(id) => openDetail({ kind: 'persona', id }, GLOBAL_TAB_LABELS.personas, undefined, { ...at, top: box()?.scrollTop ?? 0 })} />
+      {!all.length && <small class="rbt-muted">{t('还没有人设。')}</small>}
     </div>
   );
 }
@@ -701,34 +652,12 @@ function PersonaNew({ forCard, forChat, chatKey }: { forCard?: string; forChat?:
   );
 }
 
+/** 一个预设：和左栏「预设」面板是同一页 */
 function PresetDetail({ name }: { name: string }) {
-  void archiveVersion.value;
-  useEffect(() => { refreshEnv(); }, [name]);
-  const cur = currentPresetName();
-  const global = String(globalValue('preset') ?? cur);
-  const ov = overview();
-  const exists = presetNames().includes(name);
-  const cards = ov.byPreset.get(name) ?? [];
-  const [busy, setBusy] = useState(false);
-  const toGlobal = name !== global && exists;
+  const back = currentDetail()?.back ?? GLOBAL_TAB_LABELS.presets;
   return (
-    <div class="rbt-page rbt-card-page">
-      <DetailHead title={name}
-        tags={<>{name === cur && <Tag tone="accent">{t('正在用')}</Tag>}{name === global && <Tag>{t('全局')}</Tag>}</>}
-        note={exists && name !== cur ? t('这个预设没在用。酒馆只能编辑正在用的预设。') : undefined}
-        actions={exists ? <>
-          {toGlobal && <button type="button" class="rbt-btn rbt-btn-primary rbt-btn-small" disabled={busy} onClick={async () => { setBusy(true); try { await setGlobal('preset', name); } finally { setBusy(false); } }}>{t('设为全局预设')}</button>}
-          <button type="button" class="rbt-btn rbt-btn-small" aria-disabled={name !== cur} onClick={() => name === cur ? openDrawer('preset')
-            : void editOtherPreset(name, 'preset')}>{t('编辑预设')} <i class="fa-solid fa-arrow-up-right-from-square" /></button>
-        </> : undefined} />
-      {!exists && <div class="rbt-warn">{t('找不到这个预设，可能被删除或改名了。')}</div>}
-      <NotesSection kind="preset" id={name} />
-      <PresetModelSection name={name} />
-      <PresetRegexSection name={name} isCurrent={name === cur} />
-      <PresetScriptsSection name={name} />
-      <BoundCards title={t('专用角色卡')} hint={t('与以下角色聊天时，自动切换至此预设。')} cards={cards} back={name} empty={t('暂无专用角色卡。')}
-        onAdd={async (c) => { await setCardItem(c.avatar, c.name, 'preset', name); archiveVersion.value++; refreshEnv(); }} onRemove={async (c) => { await setCardItem(c.avatar, c.name, 'preset', null); archiveVersion.value++; refreshEnv(); }} />
-      {exists && <DeleteOne kind="preset" name={name} locked={name === cur ? t('正在用这个预设') : null} note={cards.length ? t('有 {n} 张卡专用这个预设，删除后这些卡改用全局的预设。', { n: cards.length }) : undefined} />}
+    <div class="rbt-page rbt-card-page rbt-wi-embed">
+      <PresetPage name={name} phone={narrow()} embedded onGone={goBack} onMoved={(to) => replaceDetail({ kind: 'preset', name: to }, back)} />
     </div>
   );
 }
@@ -798,19 +727,19 @@ function WorldsPage() {
   );
 }
 
-/** 预设面板 ⋯ 里的「备注和关联的角色卡」「预设专用模型」：和全局工具箱的预设详情是同一块 */
-export function PresetAbout({ name, model, onProfile }: { name: string; model?: boolean; onProfile?: (avatar: string) => void }) {
+/** 预设页面的「模型和角色卡」标签 */
+export function PresetSettings({ name, onProfile }: { name: string; onProfile?: (avatar: string) => void }) {
   void archiveVersion.value;
-  if (model) return <PresetModelSection name={name} />;
   return <>
-    <NotesSection kind="preset" id={name} />
+    <PresetModelSection name={name} />
     <BoundCards title={t('专用角色卡')} hint={t('与以下角色聊天时，自动切换至此预设。')} cards={presetCards(name)} back={name} empty={t('暂无专用角色卡。')} onProfile={onProfile}
-      onAdd={async (c) => { await setCardItem(c.avatar, c.name, 'preset', name); archiveVersion.value++; refreshEnv(); }} onRemove={async (c) => { await setCardItem(c.avatar, c.name, 'preset', null); archiveVersion.value++; refreshEnv(); }} />
+      onAdd={async (c) => { await setCardPreset(c.avatar, c.name, name); archiveVersion.value++; refreshEnv(); }} onRemove={async (c) => { await setCardPreset(c.avatar, c.name, null); archiveVersion.value++; refreshEnv(); }} />
   </>;
 }
 /** 专用这个预设的角色卡 */
 export function presetCards(name: string): { avatar: string; name: string }[] {
-  return overview().byPreset.get(name) ?? [];
+  // 别的 API 可能有同名的预设，那边的卡不算
+  return (overview().byPreset.get(name) ?? []).filter((c) => c.preset?.api === presetApi());
 }
 
 /** 一本世界书的「我的备注」和「关联角色卡」：全局工具箱的世界书页和世界书面板的 ⋯ 里是同一块 */
@@ -862,7 +791,7 @@ function OtherRegex({ scope }: { scope: 'preset' | 'card' }) {
   if (scope === 'preset') {
     return !presets.length ? null : (
       <SideGroup title={t('其他预设')}>
-        {presets.map(({ p, n }) => <SideRow key={p} id={`p:${p}`} name={p} sub={t('{n} 条正则', { n })} nav onClick={() => openDetail({ kind: 'preset', name: p }, back, t('预设自带正则'))} />)}
+        {presets.map(({ p, n }) => <SideRow key={p} id={`p:${p}`} name={p} sub={t('{n} 条正则', { n })} nav onClick={() => openDetail({ kind: 'preset', name: p }, back, 'tab:regex')} />)}
       </SideGroup>
     );
   }
@@ -970,70 +899,6 @@ function BackupRow({ b }: { b: WorldBackup }) {
 // ------------------------------------------------------------- looks ---
 // 美化：工具箱自带的一套，加上装在酒馆里的界面主题（别人做的美化）。左边全局美化，右边全部。
 
-/** 几个关键颜色的小色块：面板底色、正文、斜体、引号。 */
-function Swatches({ t, big }: { t: StTheme; big?: boolean }) {
-  const cols = [t.blur_tint_color, t.main_text_color, t.italics_text_color, t.quote_text_color].filter(Boolean) as string[];
-  if (!cols.length) return null;
-  return <span class={`rbt-swatches ${big ? 'big' : ''}`} aria-hidden="true">{cols.map((c, i) => <i key={i} style={{ background: c }} />)}</span>;
-}
-
-function useThemes(): void {
-  useEffect(() => { if (!stThemes.value.length && !themesLoading.value) void loadThemes(); }, []);
-}
-
-/** 红鸟适配美化的一套：小样（纸色、卡片、两行字、强调色点）+ 名字 + 一句话。点了就换上。 */
-function LookCard({ l }: { l: (typeof LOOKS)[number] }) {
-  const p = l.preview;
-  const on = lookOn.value && lookId.value === l.id;
-  return (
-    <button type="button" class={`rbt-lookcard ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => { void useBuiltInLook(l.id); }}>
-      <span class="rbt-lookcard-art" style={{ background: p.canvas }}>
-        <span class="rbt-lookcard-panel" style={{ background: p.panel }}>
-          <i style={{ background: p.text }} />
-          <i style={{ background: p.sub }} />
-          <b style={{ background: 'var(--rbd-accent)' }} />
-        </span>
-      </span>
-      <span class="rbt-lookcard-name">{l.label}{on && <i class="fa-solid fa-check" aria-label={t('正在用')} />}</span>
-      <span class="rbt-lookcard-desc">{l.desc}</span>
-    </button>
-  );
-}
-
-/** 别的美化的阅读宽度：就是酒馆「用户设置 › 聊天宽度」，两边改哪个都一样。 */
-function ChatWidthRow() {
-  const [v, setV] = useState(stChatWidth());
-  return (
-    <>
-      <div class="rbt-frow">
-        <span class="rbt-frow-k">{t('阅读宽度')}</span>
-        {/* 有的美化给滑条画填充色，长度看滑条身上写的 background-size（酒馆自己的滑条会写）：这里也写上，填充和圆点才对得上 */}
-        <input type="range" min={25} max={100} step={1} value={v} aria-label={t('阅读宽度（屏幕宽度的百分比）')} style={{ backgroundSize: `${((v - 25) / 75) * 100}% 100%` }}
-          onInput={(e) => setV(Number((e.currentTarget as HTMLInputElement).value))}
-          onChange={(e) => setStChatWidth(Number((e.currentTarget as HTMLInputElement).value))} />
-        <span class="rbt-frow-k">{v}%</span>
-        <span />
-      </div>
-      <small class="rbt-width-note">{t('和酒馆「用户设置」里的「聊天宽度」是同一个设置。')}</small>
-    </>
-  );
-}
-
-/** 对白（引号里的话）的颜色：不上色，或者六种颜色之一。圆点画的是现在这套美化上的颜色，选中的名字写在标签里。 */
-function QuoteColorRow() {
-  const look = (lookId.value === 'light' || lookId.value === 'warm' ? lookId.value : 'dark') as LookKind;
-  const cur = quoteId.value;
-  return (
-    <div class="rbt-look-accents rbt-quote-row">
-      <small>{t('对白颜色')}</small>
-      <button type="button" class={`rbt-accent-dot rbt-quote-none ${cur ? '' : 'on'}`} title={t('不上色')} aria-label={t('不上色')} aria-pressed={!cur} onClick={() => setQuoteColor(null)} />
-      {QUOTE_COLORS.map((q) => (
-        <button key={q.id} type="button" class={`rbt-accent-dot ${cur === q.id ? 'on' : ''}`} title={q.label} aria-label={q.label} aria-pressed={cur === q.id} style={{ '--c': q[look] }} onClick={() => setQuoteColor(q.id)} />
-      ))}
-    </div>
-  );
-}
-
 function LooksPage() {
   useThemes();
   void sourcesTick.value;
@@ -1041,68 +906,23 @@ function LooksPage() {
   const ov = overview();
   const list = stThemes.value;
   const cur = currentStTheme();
-  const curTheme = list.find((t) => t.name === cur);
   const builtIn = lookOn.value;
   const back = GLOBAL_TAB_LABELS.looks;
-  const [open, setOpen] = useState(false);
-  const curLook = LOOKS.find((l) => l.id === lookId.value) ?? LOOKS[0];
   // 「管理」时只留「别人做的美化」的列表（useOrganize）
   const org = organizing.value === 'theme';
-  // 所有美化都在这一个选择框里换：红鸟适配美化的三套在前（推荐），别人做的美化在后
-  const options: Opt[] = [
-    ...LOOKS.map((l) => ({ key: `rbt:${l.id}`, title: l.label, sub: l.desc, group: t('{name}（推荐）', { name: LOOK_NAME }), selected: builtIn && lookId.value === l.id, onPick: () => { setOpen(false); void useBuiltInLook(l.id); } })),
-    ...list.map((th) => ({ key: th.name, title: th.name, sub: themeHasCss(th) ? t('含自定义样式') : t('仅配色'), group: t('其他美化'), trail: <Swatches t={th} />, selected: !builtIn && cur === th.name, onPick: () => { setOpen(false); void useStTheme(th.name); } })),
-  ];
   return (
     <div class="rbt-page">
       <div class={`rbt-page-cols ${org ? 'one' : ''}`}>
         {!org && (
           <div class="rbt-page-group">
-            {/* 左边是全局：现在用哪套（选择框）和这一套能调的。右边是美化库：红鸟适配美化一块、别人做的美化一块 */}
-            <Section title={t('全局美化')} hint={t('没设美化的卡都用它')}>
-              <PickRow k={t('美化')} value={builtIn ? curLook.label : (cur || t('酒馆默认'))} sub={builtIn ? LOOK_NAME : t('其他美化')}
-                pill={!builtIn && curTheme ? <Swatches t={curTheme} /> : undefined}
-                open={open} onToggle={() => setOpen(!open)} onClose={() => setOpen(false)} options={options} />
-              {builtIn ? (
-                <>
-                  <div class="rbt-look-accents">
-                    <small>{t('强调色')}</small>
-                    {ACCENTS.map((a) => (
-                      <button key={a.id} type="button" class={`rbt-accent-dot ${accentId.value === a.id ? 'on' : ''}`} title={a.label} aria-label={a.label} style={{ '--c': a.color }} onClick={() => setAccent(a.id)} />
-                    ))}
-                  </div>
-                  <QuoteColorRow />
-                  {/* 有背景图时聊天区盖多暗：自动按图的亮度调，看着花就往暗里调 */}
-                  <div class="rbt-frow rbt-look-frow">
-                    <span class="rbt-frow-k">{t('背景图调暗')}</span>
-                    <Select title={t('背景图调暗')} value={bgShade.value} onChange={setBgShade} options={BG_SHADES.map((x) => ({ value: x.id, label: x.label }))} />
-                  </div>
-                  {/* 手机屏幕本来就窄，正文总是铺满，这一项只在电脑上有用 */}
-                  {!compact.value && (
-                    <div class="rbt-frow rbt-look-frow">
-                      <span class="rbt-frow-k">{t('阅读宽度')}</span>
-                      <Select title={t('阅读宽度')} value={readWidth.value} onChange={setReadWidth} options={READ_WIDTHS.map((w) => ({ value: w.id, label: w.label }))} />
-                    </div>
-                  )}
-                </>
-              ) : (
-                <>
-                  {shellOn.value && !compact.value && <ChatWidthRow />}
-                  <small class="rbt-muted">{LOOK_COPY.othersRisk}{LOOK_COPY.noAdapt}</small>
-                </>
-              )}
-              {/* 手机沉浸阅读对所有美化都生效，算全局美化的一项 */}
-              {shellOn.value && <CheckRow label={LOOK_COPY.mesLayoutLabel} detail={LOOK_COPY.mesLayoutDesc} checked={mesLayoutOn.value} onChange={setMesLayout} />}
-            </Section>
+            <GlobalLook list={list} />
           </div>
         )}
         {/* 美化库：一张卡片。最上面红鸟适配美化（推荐，三张预览图），下面其他美化（文件夹、管理）。管理时只留其他美化 */}
         <div class="rbt-page-group">
           <Section title={t('美化库')} lintSpacing="ok">
             {!org && (
-              <Section sub title={LOOK_NAME} tag={<span class="rbt-tag tone-accent">{t('推荐')}</span>} hint={LOOK_COPY.libPitch}>
-                <div class="rbt-lookcards">{LOOKS.map((l) => <LookCard key={l.id} l={l} />)}</div>
-              </Section>
+              <RedbirdLooks />
             )}
             {themesLoading.value && !list.length ? <Section sub title={t('其他美化')}><small class="rbt-muted">{t('读取中…')}</small></Section> : (
             <FolderList
@@ -1111,13 +931,11 @@ function LooksPage() {
               names={list.map((t) => t.name)}
               title={t('其他美化')}
               search={t('搜索美化')}
-              hint={LOOK_COPY.libOthers}
               back={back}
               sub={(n) => {
-                const th = list.find((x) => x.name === n);
                 const v = sourceFor('theme', n);
                 const used = ov.byTheme.get(n)?.length;
-                return [v.author && t('作者 {name}', { name: v.author }), themeHasCss(th) ? t('含自定义样式') : t('仅配色'), v.version && t('版本 {v}', { v: v.version }), used && t('{n} 张角色卡专用', { n: used })].filter(Boolean).join(' · ');
+                return [v.author && t('作者 {name}', { name: v.author }), v.version && t('版本 {v}', { v: v.version }), used && t('{n} 张角色卡专用', { n: used })].filter(Boolean).join(' · ');
               }}
               trail={(n) => {
                 const th = list.find((x) => x.name === n);
@@ -1398,7 +1216,7 @@ function GlobalModelSection() {
       <PickRow k={t('模型')} value={value?.model || t('没选模型')} sub={value?.model ? SOURCE_LABEL[value.source] ?? value.source : undefined}
         disabled={busy} busy={busy} open={open} onToggle={() => setOpen(!open)} onClose={() => setOpen(false)}
         head={src ? t('{api} 的模型', { api: SOURCE_LABEL[src] ?? src }) : undefined}
-        options={src ? stModelList(src).map((o) => ({ key: o.id, title: o.label, selected: !!value && value.source === src && value.model === o.id, onPick: () => { void set({ source: src, model: o.id }); } })) : []}
+        options={src ? stModelList(src).map((o) => ({ key: o.id, title: o.label, selected: !!value && value.source === src && value.model === o.id, onPick: () => { void set(pickedModel(src, o.id)); } })) : []}
         bottom={<><MenuHead>{t('列表里没有，手动填写')}</MenuHead><ModelForm initial={value ?? cur ?? undefined} onUse={(m) => { void set(m); }} /></>} />
       {held !== null && cur && <small class="rbt-muted">{modelHolder() === 'card' ? t('「{held}」用自己的「{model}」。在这里换的全局模型，离开这张卡后生效。', { held, model: cur.model }) : t('「{held}」用预设专用模型「{model}」。在这里换的全局模型，离开这张卡后生效。', { held, model: cur.model })}</small>}
       {kept !== null && cur && value && !sameModel(cur, value) && <small class="rbt-muted">{t('「API 设置」里现在是「{model}」，是上次聊「{kept}」时换上的。打开别的角色卡时，换回上面这个模型。', { model: cur.model, kept })}</small>}
@@ -1425,7 +1243,7 @@ function PresetModelSection({ name }: { name: string }) {
         disabled={busy} busy={busy} open={open} onToggle={() => setOpen(!open)} onClose={() => setOpen(false)}
         top={<MenuOpt title={t('不指定')} sub={t('换到这个预设时不换模型')} selected={!value} onPick={() => { void set(null); }} />}
         head={cur ? t('{api} 的模型', { api: SOURCE_LABEL[cur.source] ?? cur.source }) : undefined}
-        options={cur ? stModelList(cur.source).map((o) => ({ key: o.id, title: o.label, selected: !!value && value.source === cur.source && value.model === o.id, onPick: () => { void set({ source: cur.source, model: o.id }); } })) : []}
+        options={cur ? stModelList(cur.source).map((o) => ({ key: o.id, title: o.label, selected: !!value && value.source === cur.source && value.model === o.id, onPick: () => { void set(pickedModel(cur.source, o.id)); } })) : []}
         bottom={<><MenuHead>{t('列表里没有，手动填写')}</MenuHead><ModelForm initial={value ?? cur ?? undefined} onUse={(m) => { void set(m); }} /></>} />
       {!presetBindsConnection() && <small class="rbt-muted">{t('酒馆关着「将预设与 API 配置绑定」，换预设时不换模型，这里的模型不生效。')}</small>}
       <small class="rbt-muted">{t('在酒馆里保存这个预设时，会换成当时用的模型。')}</small>

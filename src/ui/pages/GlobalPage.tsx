@@ -6,6 +6,7 @@ import { isPhone } from '../Menu';
 import { useState } from 'preact/hooks';
 import { APP_NAME, toast } from '../../st/st';
 import { archiveVersion, currentPresetName, presetNames, worldNames } from '../../tools/cards/cards';
+import { setGlobalPreset } from '../../preset/leave';
 import { bookOwners, globalValue, heldByCard, keepForOwner, setGlobal, trueGlobalWorlds } from '../../tools/env/setup';
 import { currentBookScopes } from '../../tools/flow/capture';
 import { openDrawer } from '../../shell/drawers';
@@ -237,9 +238,8 @@ export function PresetPicker() {
         onChange={async (name) => {
           if (!name) return;
           setBusy(true);
-          try { await setGlobal('preset', name); } finally { setBusy(false); refreshEnv(); }
+          try { await setGlobalPreset(name); } finally { setBusy(false); refreshEnv(); }
         }} />
-      <button class="rbt-btn" onClick={() => openDrawer('preset')}>{t('编辑预设@@按钮')}</button>
     </div>
     {held && cur !== global && <small class="rbt-muted">{t('「{held}」用自己的「{cur}」。在这里换的全局预设，离开这张卡后生效。', { held, cur })}</small>}
     </>

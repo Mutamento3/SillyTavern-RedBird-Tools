@@ -8,7 +8,8 @@
  * - 整本书的操作（新建、导入、导出、重命名、复制、删除）：点酒馆原来的按钮，用酒馆自己的确认框和流程。
  */
 import { signal } from '@preact/signals';
-import { ctx, loaded } from '../st/st';
+import { t } from '../i18n/i18n';
+import { ctx, loaded, toast } from '../st/st';
 import { openBookInEditor } from '../shell/worldNote';
 import { renameSource } from '../tools/sources';
 import type { WiData } from './model';
@@ -134,7 +135,7 @@ function stHandler(id: string): unknown {
  * 没读过的书，会各拿到一份）。所以总是先让酒馆按缓存里的这本重新画一次（我们每次存都会把缓存换成我们这份），
  * 等按钮重新绑好再点。
  */
-async function withStBook(name: string, id: string): Promise<boolean> {
+async function withStBook(name: string, id: string, own?: string): Promise<boolean> {
   await flushBook();
   const before = stHandler(id);
   if (editorBook() !== name) openBook(name);
@@ -145,7 +146,7 @@ async function withStBook(name: string, id: string): Promise<boolean> {
     if (editorBook() === name && now && now !== before) break;
   }
   if (editorBook() !== name) return false;
-  clickSt(id);
+  await guardName(() => clickSt(id), bookNames(), own);
   return true;
 }
 
@@ -176,13 +177,49 @@ function whenMade(how: 'create' | 'import', then: (name: string) => void): void 
   })();
 }
 
+/** 存成文件以后是不是同一个：服务器会去掉不能用的字符；Windows、Mac 上大小写不同也是同一个文件 */
+const fileKey = (n: string): string => n.replace(/[/?<>\\:*|"\x00-\x1f\x80-\x9f]/g, '').trim().normalize().toLowerCase();
+/** 存不成文件的名字：只有不能用的字符、Windows 留给设备的名字、太长（文件名最多 255 字节，要留出 .json 和酒馆存的时候临时加的后缀） */
+const badName = (n: string): boolean => !fileKey(n) || /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(fileKey(n)) || new TextEncoder().encode(n).length > 220;
+const nameBoxes = (): HTMLInputElement[] => [...document.querySelectorAll<HTMLInputElement>('dialog[open] .popup-input')].filter((x) => x.offsetParent);
+/**
+ * 酒馆给书改名、复制时，填一个已经有的名字会直接盖掉那本书，不问；改名只差几个不能用的符号（「书」→「书:」）时，
+ * 存的还是原来那个文件，接着又被当成旧的删掉。所以在酒馆的名字框里拦下：按确定不关窗口，说一声。
+ * click 是点酒馆的按钮；只拦它弹出的这个窗口，别的窗口不管。
+ */
+async function guardName(click: () => void, taken: string[], own?: string): Promise<void> {
+  const before = nameBoxes();
+  const opened = () => nameBoxes().find((x) => !before.includes(x));
+  click();
+  let box = opened();
+  for (let i = 0; i < 100 && !box; i++) { await sleep(20); box = opened(); }
+  const dlg = box?.closest('dialog');
+  if (!box || !dlg) return;
+  const input = box;
+  const check = (e: Event) => {
+    if (!(e.target instanceof Element)) return;
+    if (e instanceof KeyboardEvent ? e.key !== 'Enter' || !!e.target.closest('.popup-button-cancel') : !e.target.closest('.popup-button-ok')) return;
+    // 名字没动：酒馆自己会当成取消
+    const to = input.value;
+    if (!to || to === own) return;
+    const hit = taken.find((n) => fileKey(n) === fileKey(to));
+    if (!hit && !badName(to)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    toast('warning', hit ? t('已经有一本叫「{name}」的世界书。请换一个名字。', { name: hit }) : t('这个名字太长，或者不能用作文件名。请换一个名字。'), t('世界书'));
+    input.focus();
+  };
+  dlg.addEventListener('click', check, true);
+  dlg.addEventListener('keydown', check, true);
+}
+
 /** 新建、导入：和哪本书无关，直接点酒馆的按钮。重命名、复制：先确认编辑器里是这本书。 */
 export const bookActions = {
   create: (then?: (name: string) => void) => { if (then) whenMade('create', then); clickSt('world_create_button'); },
   import: (then?: (name: string) => void) => { if (then) whenMade('import', then); clickSt('world_import_button'); },
   rename: async (name: string) => {
     const before = bookNames();
-    if (!(await withStBook(name, 'world_popup_name_button'))) return false;
+    if (!(await withStBook(name, 'world_popup_name_button', name))) return false;
     // 工具箱的备注、文件夹是按书名记的：等酒馆改完名（旧名字没了、多出一个新的），跟着搬过去
     // 只认名字框里最后写的那个名字：取消以后又去新建、删除别的书，不能算到这次改名上
     let idle = 0;

@@ -14,11 +14,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { matchSearch } from '../../core/text';
 import { allCharacters, apiLabel, archiveVersion, presetApi, presetNames, setCardTheme, thumbnailUrl } from '../../tools/cards/cards';
+import { mayRevertCard, setCardPreset } from '../../preset/leave';
 import { globalValue, presetModel, profileOf, regexName, revertCard, setCardItem } from '../../tools/env/setup';
 import { loadThemes, LOOKS, stThemes, themesLoading } from '../../look/look';
 import { cardLookTick, globalLookLabel, lookLabel, RBT_LOOK } from '../../look/cardLook';
 import { envReport } from '../../tools/env/env';
-import { currentModel, modelLabel, modelsApply, stModelList, type ModelChoice } from '../../tools/model';
+import { currentModel, modelLabel, modelsApply, pickedModel, stModelList, type ModelChoice } from '../../tools/model';
 import { APP_NAME, ctx, currentCharacter, loaded, settings, toast, type Any, type EnvProfile } from '../../st/st';
 import { undoable } from '../undo';
 import { personaIds, personaLabel, personaName, personaThumb, personaTitle } from '../../st/personas';
@@ -80,11 +81,11 @@ function buildRows(): Row[] {
 // ------------------------------------------------------------ 解绑 + 撤销 ---
 
 
-function unbindPreset(r: Row): void {
+async function unbindPreset(r: Row): Promise<void> {
   const was = r.profile?.preset?.name;
   if (!was) return;
-  void setCardItem(r.avatar, r.name, 'preset', null);
-  undoable(was, () => { void setCardItem(r.avatar, r.name, 'preset', was); });
+  if (!(await setCardPreset(r.avatar, r.name, null))) return;
+  undoable(was, () => { void setCardPreset(r.avatar, r.name, was); });
 }
 
 function unbindModel(r: Row): void {
@@ -128,6 +129,7 @@ function unbindItem(r: Row, k: ListKey, key: string, text: string): void {
 
 async function unbindAll(r: Row): Promise<void> {
   const personas = r.personas.map((p) => p.id);
+  if (!(await mayRevertCard(r.avatar))) return;
   const undo = await revertCard(r.avatar);
   for (const id of personas) unbindPersona(id, r.avatar);
   toast('success', t('已清除「{name}」的专用设置（含人设关联）。点这里撤销。', { name: r.name }), APP_NAME, {
@@ -160,13 +162,13 @@ async function bindItem(r: Row, k: PickKey, value: string | ModelChoice, label: 
     if (now && !ctx().chatMetadata?.persona) await loaded.personas?.setUserAvatar?.(String(value));
     else now = false;
   } else if (k === 'theme') setCardTheme(r.avatar, r.name, String(value));
-  else await setCardItem(r.avatar, r.name, k, value);
+  else if (k === 'preset') { if (!(await setCardPreset(r.avatar, r.name, String(value)))) return; } else await setCardItem(r.avatar, r.name, k, value);
   toast('success', PICK_DONE[k]({ name: r.name, label, next: now ? t('现在已经换上。') : t('下次进这张卡时换上。') }), APP_NAME);
 }
 
 function pickOptions(k: PickKey, source: string, pick: (v: string | ModelChoice, label: string) => void): Opt[] {
   if (k === 'preset') return presetNames().map((n) => ({ key: n, title: n, onPick: () => pick(n, n) }));
-  if (k === 'model') return stModelList(source).map((o) => ({ key: o.id, title: o.label, onPick: () => pick({ source, model: o.id }, o.id) }));
+  if (k === 'model') return stModelList(source).map((o) => ({ key: o.id, title: o.label, onPick: () => pick(pickedModel(source, o.id), o.id) }));
   if (k === 'persona') return personaIds().map((id) => ({ key: id, title: personaName(id), sub: personaTitle(id) || undefined, lead: personaThumb(id), onPick: () => pick(id, personaName(id)) }));
   return [
     ...LOOKS.map((l) => ({ key: `${RBT_LOOK}${l.id}`, title: `${LOOK_NAME} · ${l.label}`, sub: l.desc, onPick: () => pick(`${RBT_LOOK}${l.id}`, `${LOOK_NAME} · ${l.label}`) })),

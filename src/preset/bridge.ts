@@ -11,6 +11,7 @@ import { ctx, loaded, toast, type Any } from '../st/st';
 import { t } from '../i18n/i18n';
 import { currentPresetName } from '../tools/cards/cards';
 import { withoutPresetBinding } from '../tools/model';
+import { regexJob } from '../st/regexStore';
 import { offByGroup, presetChanged, readGroups, type Group, type Groups, type OrderEntry, type Prompt } from './model';
 
 /** 数据变了就 +1，界面重新读 */
@@ -221,6 +222,8 @@ export const newGroupId = (): string => `group-${Date.now().toString(36)}${Math.
 
 /** 红鸟版界面开着才管（在原版界面里看不到分组，不能悄悄少发） */
 let gateOn: () => boolean = () => false;
+/** 组的开关现在起不起作用：红鸟版在管，或者柏宝箱在管 */
+export const groupsLive = (): boolean => gateOn() || toolkitOn();
 export function setGate(on: () => boolean): void { gateOn = on; gate(); }
 
 /** 没装柏宝箱时：关掉的组整组不发送，每一条自己的开关不动。
@@ -251,7 +254,7 @@ export function gate(): void {
  */
 let base: { name: string; now: Record<string, unknown> } | null = null;
 const live = (): Record<string, unknown> => Object.fromEntries(Object.entries<Any>(loaded.openai?.settingsToUpdate ?? {}).map(([key, [, setting]]) => [key, oai()[setting]]));
-const savedPreset = (name: string): Any => loaded.openai?.openai_settings?.[loaded.openai?.openai_setting_names?.[name]];
+export const savedPreset = (name: string): Any => loaded.openai?.openai_settings?.[loaded.openai?.openai_setting_names?.[name]];
 function remember(): void {
   if (!ready()) return;
   const now = live();
@@ -289,20 +292,38 @@ export const presetActs = {
   resetOrder: () => pm()?.handleCharacterReset?.(),
 };
 
+const texts = (o: Any): Record<string, string> => Object.fromEntries(Object.entries(o ?? {}).map(([k, v]) => [k, JSON.stringify(v)]));
 /**
  * 写进预设文件。点的那一刻的内容写进那一刻的预设：酒馆自己的「更新预设」存完会把选中的预设改回去，
  * 等的时候换了预设，两个预设的内容就串了，所以不点它的按钮。
  */
+let saving = false;
 export async function save(): Promise<void> {
+  if (saving) return; // 上一次还没存完：新的改动还算「未保存」，存完再点
+  saving = true;
+  try { await saveNow(); } finally { saving = false; }
+}
+
+async function saveNow(): Promise<void> {
   const o = loaded.openai;
   const name = currentPresetName();
   const manager = ctx().getPresetManager?.('openai');
   if (!o?.getChatCompletionPreset || !manager?.savePreset || !savedPreset(name)) { click('#update_oai_preset'); return; }
-  const body = o.getChatCompletionPreset();
-  // 没存上时酒馆会弹通知
-  try { await manager.savePreset(name, body, { skipUpdate: true }); } catch (e) { console.error('[RedBird] could not save the preset', e); return; }
-  const saved = savedPreset(name);
-  if (saved) Object.assign(saved, body);
+  const body = structuredClone(o.getChatCompletionPreset());
+  // 和改专用模型、预设正则、预设脚本排一条队：它们也是存整份预设，同时存会互相盖掉。
+  // 排队时它们写进文件的那几项（这里点保存的时候还没有），以文件里的为准
+  const was = texts(savedPreset(name));
+  const done = await regexJob(async () => {
+    const file = savedPreset(name);
+    const now = texts(file);
+    for (const key of new Set([...Object.keys(was), ...Object.keys(now)])) if (was[key] !== now[key]) { if (key in now) body[key] = structuredClone(file[key]); else delete body[key]; }
+    // 没存上时酒馆会弹通知
+    try { await manager.savePreset(name, body, { skipUpdate: true }); } catch (e) { console.error('[RedBird] could not save the preset', e); return false; }
+    const saved = savedPreset(name);
+    if (saved) Object.assign(saved, body);
+    return true;
+  });
+  if (!done) return;
   const c = ctx();
   const ev = (c.eventTypes ?? c.event_types)?.OAI_PRESET_SAVED;
   if (ev) await c.eventSource?.emit?.(ev, { data: body, presetName: name });
