@@ -80,9 +80,13 @@ function MenuOpts({ list, scroller, lineFirst, groupLines }: { list: Opt[]; scro
 }
 
 /** 点一个按钮（children）弹出的选择框，PickRow、「＋ 附加世界书」、首页的排序和筛选共用。 */
-export function Popup({ title, placeholder, open, onClose, top, head, options, bottom, wide, cls, fixed, noSearch, groupLines, children }: {
+export function Popup({ title, placeholder, open, onClose, top, head, options, bottom, wide, cls, fixed, noSearch, search, tools, groupLines, children }: {
   title: string; placeholder?: string; open: boolean; onClose: () => void;
   top?: ComponentChildren; head?: string; options?: Opt[]; bottom?: ComponentChildren;
+  /** 一直显示搜索框（选项被外面筛过、可能很少时用） */
+  search?: boolean;
+  /** 搜索框和列表之间固定的一块（筛选、新建），搜索时也在。n 是列出了几个 */
+  tools?: (n: number) => ComponentChildren;
   /** 选择框和按钮左边对齐（PickRow 里是和框对齐） */
   wide?: boolean;
   /** 外层再加的 class（各处自己定选择框在电脑上的位置和宽度） */
@@ -136,7 +140,8 @@ export function Popup({ title, placeholder, open, onClose, top, head, options, b
         <div class="rbt-menu-scrim" onClick={onClose} />
         <div class="rbt-menu" role="listbox" aria-label={title} ref={sheetRef}>
           <div class="rbt-menu-title">{title}<button type="button" class="rbt-iconbtn" aria-label={t('关闭')} onClick={onClose}><i class="fa-solid fa-xmark" /></button></div>
-          {!noSearch && (options?.length ?? 0) > 8 && <input class="text_pole rbt-input rbt-menu-search" placeholder={placeholder ?? t('搜{title}名字', { title })} value={q} onInput={(e) => setQ((e.currentTarget as HTMLInputElement).value)} />}
+          {!noSearch && (search || (options?.length ?? 0) > 8) && <input class="text_pole rbt-input rbt-menu-search" placeholder={placeholder ?? t('搜{title}名字', { title })} value={q} onInput={(e) => setQ((e.currentTarget as HTMLInputElement).value)} />}
+          {tools?.(list.length)}
           <div class="rbt-menu-scroll" ref={scrollRef}>
             {!q.trim() && top}
             {head && <>{!q.trim() && top && <MenuLine />}<MenuHead>{head}</MenuHead></>}
@@ -598,13 +603,13 @@ export function RegexSetupSection({ info, openScoped }: { info: CardInfo; openSc
           <GroupHead title={t('角色卡里的')} count={t('{n} 条@@正则', { n: cardRows.length })} />
           {!allowed && <GroupIssue text={t('酒馆还没允许这张卡的正则运行')} button={live ? t('允许运行') : undefined} onClick={() => { void cardItem?.toggle?.(true); }} />}
           {cardRows.filter((r) => match(r.name)).map((r) => (
-            <UseRow key={`c${r.key}`} name={r.name} on={r.on && allowed} onToggle={flip(r, allowed)} onEdit={live ? () => editRegex(r.key) : undefined} />
+            <UseRow key={`c${r.key}`} name={r.name} on={r.on && allowed} onToggle={flip(r, allowed)} onEdit={live ? () => editRegex('card', r.key) : undefined} />
           ))}
         </div>}
         {globRows.length > 0 && <div class="rbt-use-group">
           <GroupHead title={t('全局')} count={t('{n} 条@@正则', { n: globRows.length })} note={t('所有卡共用')} />
           {globRows.filter((r) => match(r.name)).map((r) => (
-            <UseRow key={`g${r.id}`} name={r.name} on={r.on} sub={r.sub} onEdit={() => editRegex(r.id)}
+            <UseRow key={`g${r.id}`} name={r.name} on={r.on} sub={r.sub} onEdit={() => editRegex('global', r.id)}
               onToggle={(v) => { void setCardUse(avatar, info.name, r.key, v); }} />
           ))}
         </div>}
@@ -612,7 +617,7 @@ export function RegexSetupSection({ info, openScoped }: { info: CardInfo; openSc
           <GroupHead title={t('预设「{name}」里的', { name: preset })} count={t('{n} 条@@正则', { n: presetRows.length })} note={t('改了会存进预设')} />
           {!presetAllowed && <GroupIssue text={t('酒馆还没允许预设「{name}」的正则运行', { name: preset })} button={t('允许运行')} onClick={() => { void presetItem?.toggle?.(true); }} />}
           {presetRows.filter((r) => match(r.name)).map((r) => (
-            <UseRow key={`p${r.key}`} name={r.name} on={r.on && presetAllowed} onToggle={flip(r, presetAllowed)} onEdit={() => editRegex(r.key)} />
+            <UseRow key={`p${r.key}`} name={r.name} on={r.on && presetAllowed} onToggle={flip(r, presetAllowed)} onEdit={() => editRegex('preset', r.key)} />
           ))}
         </div>}
       </>}

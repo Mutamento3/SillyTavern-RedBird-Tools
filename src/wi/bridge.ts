@@ -149,10 +149,37 @@ async function withStBook(name: string, id: string): Promise<boolean> {
   return true;
 }
 
+let stopWatch: () => void = () => {};
+/** 服务器存文件时会去掉的字符 */
+const fileStem = (n: string): string => n.replace(/\.[^.]*$/, '').replace(/[/?<>\\:*|"\x00-\x1f]/g, '').trim();
+/**
+ * 点了「新建」「导入」以后，酒馆做好那本书会自己在编辑器里选中它（替换了同名的也会）：等到那一下，告诉调用的地方是哪本。
+ * 替换同名的时，酒馆先删旧的、重排列表，这时编辑器里可能还选着别的书，所以只认填的名字、选的文件名。
+ */
+function whenMade(how: 'create' | 'import', then: (name: string) => void): void {
+  stopWatch();
+  const sel = window.jQuery?.('#world_editor_select');
+  const file = document.getElementById('world_import_file') as HTMLInputElement | null;
+  let name = '';
+  let on = true;
+  const made = () => { const now = editorBook(); if (name && now.trim() === name) { stop(); then(now); } };
+  const pick = () => { name = fileStem(file?.files?.[0]?.name ?? ''); };
+  const typed = () => { const box = document.querySelector<HTMLInputElement>('dialog[open] .popup-input'); if (how === 'create' && box?.offsetParent) name = box.value.trim(); };
+  const stop = () => { on = false; sel?.off?.('change', made); file?.removeEventListener('change', pick, true); file?.removeEventListener('cancel', stop); document.removeEventListener('input', typed, true); };
+  stopWatch = stop;
+  sel?.on?.('change', made);
+  if (how === 'import') { file?.addEventListener('change', pick, true); file?.addEventListener('cancel', stop); } else document.addEventListener('input', typed, true);
+  void (async () => {
+    // 起名、问要不要替换的窗口都关了，一分钟还没做好：取消了
+    for (let idle = 0; on && idle < 600;) { await sleep(100); typed(); if (name || how === 'create') idle = document.querySelector('dialog[open]') ? 0 : idle + 1; }
+    if (on) stop();
+  })();
+}
+
 /** 新建、导入：和哪本书无关，直接点酒馆的按钮。重命名、复制：先确认编辑器里是这本书。 */
 export const bookActions = {
-  create: () => clickSt('world_create_button'),
-  import: () => clickSt('world_import_button'),
+  create: (then?: (name: string) => void) => { if (then) whenMade('create', then); clickSt('world_create_button'); },
+  import: (then?: (name: string) => void) => { if (then) whenMade('import', then); clickSt('world_import_button'); },
   rename: async (name: string) => {
     const before = bookNames();
     if (!(await withStBook(name, 'world_popup_name_button'))) return false;

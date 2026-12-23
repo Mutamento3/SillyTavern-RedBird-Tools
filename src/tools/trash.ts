@@ -9,11 +9,15 @@
  * 正在用的预设和美化不能删（界面上也不让选）。
  */
 import { t } from '../i18n/i18n';
-import { ctx, loaded, reloadChatSafe, saveSettings, setWorldOn, toast, type Any } from '../st/st';
+import { ctx, loaded, reloadChatSafe, setWorldOn, toast, type Any } from '../st/st';
 import { loadThemes, stThemes, type StTheme } from '../look/look';
 import { archiveVersion } from './cards/cards';
 import { refreshEnv } from './env/env';
 import { flushBook } from '../wi/bridge';
+import { putBack } from '../core/regexList';
+import { newRegexId, readRegex, storedPreset, updateGlobalRegex } from '../st/regexStore';
+import { restoreSource, sourceOf, takeSource } from './sources';
+import type { SourceRecord } from '../core/cards';
 
 export type TrashKind = 'preset' | 'world' | 'theme' | 'regex';
 
@@ -30,6 +34,10 @@ interface Removed {
   index?: number;
   /** 世界书：哪些卡附加了它（charLore 里的名字） */
   aux?: string[];
+  /** 预设：是哪个 API 的 */
+  api?: string;
+  /** 工具箱里记的作者、备注、文件夹：跟着一起删、一起恢复 */
+  source?: SourceRecord;
 }
 
 function toBase64(text: string): string {
@@ -42,7 +50,7 @@ function toBase64(text: string): string {
 async function backup(kind: TrashKind, items: Removed[]): Promise<string> {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..+$/, '').replace('T', '-');
   const file = `rbt-deleted-${kind}-${stamp}.json`;
-  const body = JSON.stringify({ rbtDeleted: kind, at: new Date().toISOString(), items: items.map(({ name, data, wasGlobal, index, aux }) => ({ name, data, wasGlobal, index, aux })) }, null, 2);
+  const body = JSON.stringify({ rbtDeleted: kind, at: new Date().toISOString(), items: items.map(({ name, data, wasGlobal, index, aux, api, source }) => ({ name, data, wasGlobal, index, aux, api, source })) }, null, 2);
   const res = await fetch('/api/files/upload', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ name: file, data: toBase64(body) }) });
   if (!res.ok) throw new Error(t('错误 {status}', { status: res.status }));
   return file;
@@ -65,17 +73,18 @@ function setAuxOwners(book: string, owners: string[]): void {
   ctx().saveSettingsDebounced?.();
 }
 
-const presetManager = (): Any => ctx().getPresetManager?.();
+const presetManager = (api?: string): Any => ctx().getPresetManager?.(api);
 const globalWorlds = (): string[] => (loaded.worldInfo?.selected_world_info ?? []) as string[];
-const REGEX_GLOBAL = 0;
 
 /** 先读出要删的东西（备份和撤销都用它）。读不到的跳过。 */
 async function collect(kind: TrashKind, ids: string[]): Promise<Removed[]> {
   const out: Removed[] = [];
   if (kind === 'preset') {
+    // 要存着的那份：酒馆的 getPresetSettings 给的是正在用的设置，Chat Completion 的还是空的
+    const api = String(presetManager()?.apiId ?? '');
     for (const name of ids) {
-      const data = presetManager()?.getPresetSettings?.(name);
-      if (data) out.push({ kind, id: name, name, data: structuredClone(data) });
+      const data = storedPreset(api, name);
+      if (data) out.push({ kind, id: name, name, api, data: structuredClone(data) });
     }
   } else if (kind === 'world') {
     for (const name of ids) {
@@ -88,9 +97,9 @@ async function collect(kind: TrashKind, ids: string[]): Promise<Removed[]> {
       if (t) out.push({ kind, id: name, name, data: structuredClone(t) });
     }
   } else {
-    const list: Any[] = loaded.regexEngine?.getScriptsByType?.(REGEX_GLOBAL) ?? [];
-    list.forEach((s, index) => { if (ids.includes(s.id)) out.push({ kind, id: s.id, name: s.scriptName || t('(未命名正则)'), data: structuredClone(s), index }); });
+    readRegex({ kind: 'global' })!.forEach((s, index) => { if (ids.includes(String(s.id))) out.push({ kind, id: String(s.id), name: s.scriptName || t('(未命名正则)'), data: structuredClone(s), index }); });
   }
+  if (kind !== 'regex') for (const it of out) it.source = sourceOf(kind, it.id);
   return out;
 }
 
@@ -98,11 +107,8 @@ async function remove(items: Removed[]): Promise<Removed[]> {
   const done: Removed[] = [];
   const kind = items[0]?.kind;
   if (kind === 'regex') {
-    const re = loaded.regexEngine;
     const ids = new Set(items.map((i) => i.id));
-    const list: Any[] = re?.getScriptsByType?.(REGEX_GLOBAL) ?? [];
-    await re?.saveScriptsByType?.(list.filter((s) => !ids.has(s.id)), REGEX_GLOBAL);
-    saveSettings();
+    updateGlobalRegex((list) => list.filter((s) => !ids.has(String(s.id))));
     return items;
   }
   // 刚打的字还没写进文件：先写完，不然删掉以后它又把书存回来
@@ -110,7 +116,7 @@ async function remove(items: Removed[]): Promise<Removed[]> {
   for (const it of items) {
     try {
       if (kind === 'preset') {
-        if (await presetManager()?.deletePreset?.(it.id)) done.push(it);
+        if (await presetManager(it.api)?.deletePreset?.(it.id)) done.push(it);
       } else if (kind === 'world') {
         if (await loaded.worldInfo?.deleteWorldInfo?.(it.id)) {
           done.push(it);
@@ -132,18 +138,27 @@ async function remove(items: Removed[]): Promise<Removed[]> {
   return done;
 }
 
+/** 存回文件，再加进下拉框。不让酒馆自己加：它会顺便换成这个预设 */
+async function restorePreset({ api, name: was, data }: Removed): Promise<void> {
+  const pm = presetManager(api);
+  // 删掉以后又有了同名的：不盖掉它，换个名字恢复
+  let name = was;
+  for (let n = 2; storedPreset(api ?? '', name); n++) name = `${was} (${n})`;
+  await pm.savePreset(name, data, { skipUpdate: true });
+  const { presets, preset_names: names } = pm.getPresetList();
+  const at = presets.push(data) - 1;
+  if (Array.isArray(names)) names[at] = name; else names[name] = at;
+  window.jQuery?.(pm.select)?.append?.(new Option(name, Array.isArray(names) ? name : String(at)));
+}
+
 async function restore(items: Removed[]): Promise<void> {
   const kind = items[0]?.kind;
   if (kind === 'regex') {
-    const re = loaded.regexEngine;
-    const list: Any[] = [...(re?.getScriptsByType?.(REGEX_GLOBAL) ?? [])];
-    for (const it of [...items].sort((a, b) => (a.index ?? 0) - (b.index ?? 0))) list.splice(Math.min(it.index ?? list.length, list.length), 0, it.data);
-    await re?.saveScriptsByType?.(list, REGEX_GLOBAL);
-    saveSettings();
+    updateGlobalRegex((list) => putBack(list, items.map((i) => ({ s: i.data, index: i.index ?? list.length })), newRegexId));
     return;
   }
   for (const it of items) {
-    if (kind === 'preset') await presetManager()?.savePreset?.(it.name, it.data);
+    if (kind === 'preset') await restorePreset(it);
     else if (kind === 'world') {
       await loaded.worldInfo?.saveWorldInfo?.(it.name, it.data, true);
       await loaded.worldInfo?.updateWorldInfoList?.();
@@ -169,7 +184,7 @@ function after(kind: TrashKind): void {
 export async function trash(kind: TrashKind, ids: string[]): Promise<number> {
   const label = TRASH_LABEL[kind];
   const items = await collect(kind, ids);
-  if (!items.length) return 0;
+  if (!items.length) { toast('error', t('没能删除{label}。请刷新页面再试一次。', { label }), t('删除')); return 0; }
   let file = '';
   try {
     file = await backup(kind, items);
@@ -178,9 +193,10 @@ export async function trash(kind: TrashKind, ids: string[]): Promise<number> {
     return 0;
   }
   const done = await remove(items);
+  if (kind !== 'regex') for (const it of done) it.source = takeSource(kind, it.id);
   after(kind);
   if (!done.length) { toast('error', t('没能删除{label}。请刷新页面再试一次。', { label }), t('删除')); return 0; }
-  const failed = items.length - done.length;
+  const failed = ids.length - done.length;
   const what = done.length === 1 ? t('「{name}」', { name: done[0].name }) : t('{n} 个{label}@@删除', { n: done.length, label });
   let undone = false;
   toast('success', failed ? t('已删除{what}，另有 {failed} 个没删掉。备份在 data/你的用户名/user/files 里。点这里撤销。', { what, failed }) : t('已删除{what}。备份在 data/你的用户名/user/files 里。点这里撤销。', { what }), t('删除'), {
@@ -190,6 +206,7 @@ export async function trash(kind: TrashKind, ids: string[]): Promise<number> {
       if (undone) return;
       undone = true;
       await restore(done);
+      if (kind !== 'regex') for (const it of done) if (it.source) restoreSource(kind, it.id, it.source);
       after(kind);
       toast('success', t('已恢复{what}。', { what }), t('删除'));
     },

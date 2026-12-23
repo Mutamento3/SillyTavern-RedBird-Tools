@@ -12,62 +12,41 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { APP_NAME, askText, chatId, confirmText, ctx, currentCharacter, loaded, saveSettings, settings, toast, type Any } from '../../st/st';
 import { type ListAt, PersonaEditor, PersonaList } from '../../persona/Panel';
 import { chatHasPersona, createPersona, lockChatPersona, personaIds, personaLabel, personaName, pickAvatar, type PickedAvatar } from '../../st/personas';
-import {
-  allCharacters,
-  archiveVersion,
-  buildOverview,
-  cardInfo,
-  cardsMissingWorld,
-  currentPresetName,
-  dropRecord,
-  exportArchive,
-  findChar,
-  importAllMissingWorlds,
-  importArchive,
-  presetNames,
-  presetRegexCount,
-  relink,
-  setCardTheme,
-  switchPreset,
-  thumbnailUrl,
-  worldNames,
-  type CardInfo,
-} from '../../tools/cards/cards';
+import { allCharacters, archiveVersion, buildOverview, cardInfo, cardsMissingWorld, currentPresetName, dropRecord, exportArchive, findChar, importAllMissingWorlds, importArchive, presetNames, presetRegexCount, relink, setCardTheme, switchPreset, thumbnailUrl, worldNames, type CardInfo } from '../../tools/cards/cards';
 import { backupCardName, backupInfoTick, backupMissing, cardBoundWorld, loadBackupInfos, restoreBackup, worldBackups, type WorldBackup } from '../../tools/cards/worldBackups';
 import { backupTime } from '../../core/cards';
-import { envReport, refreshEnv, type EnvItem } from '../../tools/env/env';
+import { envReport, refreshEnv } from '../../tools/env/env';
 import { currentBookScopes } from '../../tools/flow/capture';
 import { compareVersions, renameSeries, setSeries, sourceFor, sourcesTick, suggestSeries, updateSource, type SourceKind } from '../../tools/sources';
 import { openDrawer } from '../../shell/drawers';
 import { shortSaveName } from '../../shell/recent';
 import { openBookInEditor } from '../../shell/worldNote';
 import { Empty, NavRow, CheckRow, ManageBar, ManageBtn, Tag, Tip, Toggle, pickState } from '../common';
-import { WiEditor } from '../../wi/Editor';
+import { BookFaces, bookOwner, WiEditor } from '../../wi/Editor';
+import { bookActions, wiTick } from '../../wi/bridge';
 import { attachBook, detachBook, globalValue, heldByCard, keptForCard, modelHolder, presetModel, setCardItem, setGlobal, setGlobalModel, setPresetModel, trueGlobalWorlds } from '../../tools/env/setup';
 import { currentModel, modelLabel, modelsApply, presetBindsConnection, presetConnection, sameModel, SOURCE_LABEL, stModelList, type ModelChoice } from '../../tools/model';
-import { stayMark, takeReturned, currentDetail, detailStack, GLOBAL_TAB_ICONS, GLOBAL_TAB_LABELS, GLOBAL_TABS, globalTab, goBack, openDetail, setGlobalTab, VIEW_LABELS, type GlobalTab } from '../views';
-import { installPlugin } from '../../tools/importer';
+import { stayMark, takeReturned, currentDetail, detailStack, GLOBAL_TAB_ICONS, GLOBAL_TAB_LABELS, GLOBAL_TABS, globalTab, goBack, openDetail, setGlobalTab, VIEW_LABELS, type GlobalTab, shellActive } from '../views';
+import { ExtensionsPanel } from '../../ext/Extensions';
+import { RegexPanel } from '../../ext/Regex';
+import { SideBar, SideFilter, SideGroup, SideRow, SideRows } from '../SidePanel';
 import { importOpen, openImport } from '../ImportDialog';
 import { CardPage } from './CardPage';
-import { AddGlobalWorld, GlobalRegexList, GlobalWorldList, ItemRow, openRegexManager, PluginList, PluginUpdateAll, PresetPicker, SubItemList } from './GlobalPage';
+import { AddGlobalWorld, GlobalWorldList, ItemRow, openRegexManager, PresetPicker, SubItemList } from './GlobalPage';
 import { trash, TRASH_LABEL, type TrashKind } from '../../tools/trash';
 import { charsTick } from '../../shell/characters';
 import { bindPersona, ListSearch, matchText, NotesSection, organizing, personaTick, Section, useOrganize, watchPersonas } from './parts';
 import { QUOTE_COLORS, type LookKind } from '../../core/quote';
 import { personaStatus } from '../../shell/StatusBar';
 import { CardsTablePage } from './CardsTable';
-import { ScopePage } from './scope';
 import { LOOK_COPY, LOOK_NAME } from '../copy';
 import { mesLayoutOn, setMesLayout } from '../../shell/mesActions';
 import { compact, isTempChat, shellOn } from '../../shell/Shell';
 import { PresetScriptsSection, ScriptsPage } from './ScriptsPage';
 import { MenuHead, MenuOpt, ModelForm, PickRow, Popup, Select, type Opt } from './setupParts';
-import { isPhone, MoreMenu } from '../Menu';
+import { isPhone, type MoreItem as MenuItem, MoreMenu } from '../Menu';
 import { quoteNames, t } from '../../i18n/i18n';
-import {
-  ACCENTS, accentId, BG_SHADES, bgShade, currentStTheme, loadThemes, LOOKS, lookId, lookOn, quoteId, READ_WIDTHS, readWidth, setAccent, setBgShade, setQuoteColor, setReadWidth, setStChatWidth, stChatWidth, stThemes, themeHasCss, themesLoading,
-  useBuiltInLook, useStTheme, type StTheme,
-} from '../../look/look';
+import { ACCENTS, accentId, BG_SHADES, bgShade, currentStTheme, loadThemes, LOOKS, lookId, lookOn, quoteId, READ_WIDTHS, readWidth, setAccent, setBgShade, setQuoteColor, setReadWidth, setStChatWidth, stChatWidth, stThemes, themeHasCss, themesLoading, useBuiltInLook, useStTheme, type StTheme } from '../../look/look';
 
 // ------------------------------------------------------------ shared ---
 
@@ -111,7 +90,8 @@ function groupBySeries(kind: SourceKind, names: string[]): { series: string; nam
   const by = new Map<string, string[]>();
   for (const n of names) {
     const s = sourceFor(kind, n).series;
-    by.set(s, [...(by.get(s) ?? []), n]);
+    const g = by.get(s);
+    if (g) g.push(n); else by.set(s, [n]);
   }
   const groups = [...by.entries()].filter(([s]) => s).sort(([a], [b]) => a.localeCompare(b, 'zh')).map(([series, ns]) => ({
     series,
@@ -131,7 +111,9 @@ function SeriesSuggestions({ kind, names }: { kind: SourceKind; names: string[] 
   const [open, setOpen] = useState(false);
   const [, bump] = useState(0);
   const no = settings().seriesNoSuggest?.[kind] ?? [];
-  const list = suggestSeries(kind, names).filter((g) => !no.includes(g.series));
+  // 两两比名字，书多时慢：名字和文件夹没变就不重算（搜索时每按一个键都会走到这里）
+  const all = useMemo(() => suggestSeries(kind, names), [kind, names.join('\n'), sourcesTick.value]);
+  const list = all.filter((g) => !no.includes(g.series));
   if (!list.length) return null;
   const setNo = (next: string[]) => {
     const s = settings();
@@ -210,7 +192,7 @@ function Folder({ kind, name, count, managing, children }: { kind: SourceKind & 
  * 新建文件夹：起好名字后直接进管理，选好放进去的（文件夹存在每一项身上，空文件夹存不下来）。
  * 正在用的（`locked` 返回原因）可以选、可以移，只是不能删。
  */
-function FolderList({ kind, names: allNames, title, search, hint, back, sub, trail, filters, defaultFilter = 0, locked, deleteNote, embed }: {
+function FolderList({ kind, names: allNames, title, search, hint, back, sub, trail, filters, defaultFilter = 0, locked, deleteNote, embed, news, counted }: {
   kind: SourceKind & TrashKind;
   names: string[];
   title: string;
@@ -226,6 +208,10 @@ function FolderList({ kind, names: allNames, title, search, hint, back, sub, tra
   back: string;
   sub: (n: string) => preact.ComponentChildren;
   trail?: (n: string) => preact.ComponentChildren;
+  /** 给了就用「筛选一行、数量和按钮一行」的排法（和扩展·正则一样），「新建」点开是这几项加「新建文件夹」 */
+  news?: MenuItem[];
+  /** 这种排法里左边的数量：「12 本世界书」 */
+  counted?: (n: number) => string;
   /** 不能删的（比如正在用的），返回原因。 */
   locked?: (n: string) => string | null;
   /** 删除确认框里额外要说的话（比如哪些卡在用这本世界书）。 */
@@ -245,7 +231,7 @@ function FolderList({ kind, names: allNames, title, search, hint, back, sub, tra
   const searching = !!q.trim();
   // 搜索时在整个库里按名字找：不分文件夹，也不受上面的筛选限制
   const names = searching ? allNames.filter((n) => matchText(q, n)) : filters ? allNames.filter(filters[fi]?.test ?? (() => true)) : allNames;
-  const groups = groupBySeries(kind, names);
+  const groups = useMemo(() => (searching ? [] : groupBySeries(kind, names)), [kind, searching, searching ? '' : names.join('\n'), sourcesTick.value]);
   const loose = groups.find((g) => !g.series)?.names ?? [];
   const deletable = picked.filter((n) => !locked?.(n));
   const toggle = (n: string) => setPicked((cur) => (cur.includes(n) ? cur.filter((x) => x !== n) : [...cur, n]));
@@ -273,7 +259,7 @@ function FolderList({ kind, names: allNames, title, search, hint, back, sub, tra
     const ok = await confirmText(t('删除 {n} 个{label}？', { n: deletable.length, label }), `${shown}\n\n${keptLine}${note ? `${note}\n\n` : ''}${t('删除前自动备份。删除后 15 秒内可撤销。')}`, t('删除'));
     if (!ok) return;
     setBusy(true);
-    try { if (await trash(kind, deletable)) { for (const n of deletable) updateSource(kind, n, { author: '', links: [], series: '', version: '', notes: '' }); setPicked([]); } } finally { setBusy(false); }
+    try { if (await trash(kind, deletable)) setPicked([]); } finally { setBusy(false); }
   };
   const row = (n: string) => {
     // 记了链接的，名字后面有个链接图标：一眼看出点进去有发布帖、教程
@@ -288,11 +274,11 @@ function FolderList({ kind, names: allNames, title, search, hint, back, sub, tra
   };
   const folderOptions: Opt[] = [
     { key: ' none', title: t('移出文件夹'), onPick: () => moveTo('') },
-    ...groupBySeries(kind, allNames).filter((g) => g.series).map((g) => ({ key: g.series, title: g.series, onPick: () => moveTo(g.series) })),
+    ...(!moving ? [] : groupBySeries(kind, allNames)).filter((g) => g.series).map((g) => ({ key: g.series, title: g.series, onPick: () => moveTo(g.series) })),
     { key: ' new', title: t('新建文件夹'), trail: <i class="fa-solid fa-chevron-right rbt-menu-next" aria-hidden="true" />, onPick: () => { void moveToNew(); } },
   ];
   return (
-    <Section sub={embed} title={title} hint={managing ? undefined : hint} actions={
+    <Section sub={embed} title={title} hint={managing ? undefined : hint} actions={news ? undefined :
       <>
         {/* 管理时藏起和多选无关的（新建文件夹：底部「移动」里也能新建） */}
         {!managing && <button type="button" class="rbt-btn rbt-btn-small" onClick={() => { void newFolder(); }}><i class="fa-solid fa-folder-plus" /> {t('新建文件夹')}</button>}
@@ -301,18 +287,26 @@ function FolderList({ kind, names: allNames, title, search, hint, back, sub, tra
       </>
     }>
       <ListSearch q={q} setQ={setQ} count={allNames.length} placeholder={search} />
-      {filters && !searching && (
+      {news && (
+        <div class={`rbt-side-tools ${isPhone() ? 'phone' : ''}`}>
+          {filters && !searching && <SideFilter value={String(fi)} onChange={(v) => setFi(Number(v))} options={filters.map((f, i) => ({ value: String(i), label: f.label }))} />}
+          <SideBar count={counted?.(names.length) ?? ''} managing={managing} onManage={managing ? done : org.start}>
+            <MoreMenu title={t('新建')} items={[...news, { icon: 'fa-folder-plus', text: t('新建文件夹'), onClick: () => { void newFolder(); } }]}><span class="rbt-btn rbt-side-act"><i class="fa-solid fa-plus" aria-hidden="true" /> {t('新建')}</span></MoreMenu>
+          </SideBar>
+        </div>
+      )}
+      {!news && filters && !searching && (
         <div class="rbt-vseg rbt-list-filter" role="tablist">
           {filters.map((f, i) => <button key={f.label} type="button" class={fi === i ? 'active' : ''} onClick={() => setFi(i)}>{f.label} {allNames.filter(f.test).length}</button>)}
         </div>
       )}
       {/* 提醒说的是下面的列表：放在搜索和筛选下面、紧贴列表；关掉它时上面的控件不会跳 */}
       {!managing && <SeriesSuggestions kind={kind} names={allNames} />}
-      <div ref={org.ref} class="rbt-folder-list">
+      <div ref={org.ref} class={`rbt-folder-list ${kind === 'world' ? 'rbt-wi-books' : ''}`}>
         {!searching && groups.filter((g) => g.series).map((g) => (
           <Folder key={g.series} kind={kind} name={g.series} count={g.names.length} managing={managing}>{g.names.map(row)}</Folder>
         ))}
-        {(searching ? names : loose).map(row)}
+        <SideRows list={searching ? names : loose} render={row} />
         {!names.length && <small class="rbt-muted">{searching ? t('没有符合的{label}。', { label }) : t('暂无{label}。', { label })}</small>}
       </div>
       {managing && (
@@ -350,7 +344,7 @@ function DeleteOne({ kind, name, locked, note }: { kind: TrashKind; name: string
       const ok = await confirmText(t('删除{label}「{name}」？', { label, name }), `${note ? `${note}\n\n` : ''}${t('删除前自动备份。删除后 15 秒内可撤销。')}`, t('删除'));
       if (!ok) return;
       setBusy(true);
-      try { if (await trash(kind, [name])) { if (kind !== 'regex') updateSource(kind as SourceKind, name, { author: '', links: [], series: '', version: '', notes: '' }); goBack(); } } finally { setBusy(false); }
+      try { if (await trash(kind, [name])) goBack(); } finally { setBusy(false); }
     }}>{busy ? t('正在删除…') : t('删除{label}', { label })}</button>
   );
 }
@@ -443,7 +437,7 @@ function PresetRegexSection({ name, isCurrent }: { name: string; isCurrent: bool
           <Toggle checked={live.enabled} onChange={(v) => { void Promise.resolve(live.toggle?.(v)).then(() => refreshEnv()); }} title={t('允许 / 不允许这个预设的正则运行')} />
         </div>
       )}
-      {live?.subItems ? <SubItemList items={live.subItems} groupOff={!live.enabled} /> : (
+      {live?.subItems ? <SubItemList items={live.subItems} groupOff={!live.enabled} scope="preset" /> : (
         <div class="rbt-rx-list">
           {list.map((r, i) => (
             <div key={i} class={`rbt-rx-line ${r.disabled ? 'off' : ''}`}>
@@ -459,16 +453,6 @@ function PresetRegexSection({ name, isCurrent }: { name: string; isCurrent: bool
 }
 
 /** Up to three overlapping card avatars, then +N. */
-function AvatarStack({ cards }: { cards: { avatar: string; name: string }[] }) {
-  if (!cards.length) return null;
-  return (
-    <span class="rbt-avstack" title={cards.map((c) => c.name).join(SEP)}>
-      {cards.slice(0, 3).map((c) => <img key={c.avatar} src={thumbnailUrl(c.avatar)} alt="" loading="lazy" />)}
-      {cards.length > 3 && <span class="rbt-avstack-more">+{cards.length - 3}</span>}
-    </span>
-  );
-}
-
 // ----------------------------------------------------------- presets ---
 
 function PresetsPage() {
@@ -761,9 +745,13 @@ function WorldsPage() {
   const ov = overview();
   const missing = cardsMissingWorld();
   const personaOn = (report?.items ?? []).filter((i) => i.kind === 'worldbook' && i.scope === 'persona');
+  void wiTick.value;
   const names = worldNames();
   const back = GLOBAL_TAB_LABELS.worlds;
   const scopes = currentBookScopes();
+  const globals = trueGlobalWorlds();
+  // 新建、导入好一本后直接打开它
+  const show = (n: string) => openItem('world', n, back);
   // 「管理」时只留下面的列表（useOrganize）
   const org = organizing.value === 'world';
   return (
@@ -774,15 +762,12 @@ function WorldsPage() {
           <button type="button" class="rbt-btn rbt-btn-primary rbt-btn-small" disabled={busy} onClick={async () => { setBusy(true); try { await importAllMissingWorlds(); } finally { setBusy(false); } }}>{t('全部导入')}</button>
         </div>
       )}
-      <div class={`rbt-page-cols ${org ? 'one' : ''}`}>
+      <div class="rbt-page-cols stack">
         {!org && (
           <div class="rbt-page-group">
             <Section title={t('全局世界书')} hint={t('所有角色的聊天均会加载全局世界书。只给某张卡用的，建议关联到那张卡。')} actions={<AddGlobalWorld />}>
-              <GlobalWorldList />
+              <GlobalWorldList onOpen={(n) => openItem('world', n, back)} />
               {personaOn.map((i) => <ItemRow key={i.id} item={i} />)}
-            </Section>
-            <Section title={t('设置')}>
-              <CheckRow label={t('自动导入卡里的世界书')} detail={t('打开一张卡时，如果它自带的世界书还没导入，就自动导入并绑定。不会覆盖已有的同名世界书。')} checked={auto} onChange={(x) => { settings().autoImportWorld = x; saveSettings(); setAuto(x); }} />
             </Section>
           </div>
         )}
@@ -793,34 +778,41 @@ function WorldsPage() {
             title={t('世界书库')}
             search={t('搜索世界书')}
             back={back}
-            sub={(n) => { const v = sourceFor('world', n); const cs = cardsOf(ov.byWorld.get(n)); return [v.author && t('作者 {name}', { name: v.author }), cs ? t('关联角色卡：{names}', { names: cs }) : t('未关联角色卡'), v.version && t('版本 {v}', { v: v.version })].filter(Boolean).join(' · '); }}
+            news={[{ icon: 'fa-plus', text: t('新建世界书'), onClick: () => bookActions.create(show) }, { icon: 'fa-file-import', text: t('导入世界书'), onClick: () => bookActions.import(show) }]}
+            counted={(n) => t('{n} 本世界书', { n })}
+            sub={(n) => {
+              const v = sourceFor('world', n);
+              const o = bookOwner(n, scopes, globals);
+              return <span class="rbt-wi-booksub"><BookFaces cards={o.cards} /><span>{[o.text, v.author && t('作者 {name}', { name: v.author }), v.version && t('版本 {v}', { v: v.version })].filter(Boolean).join(' · ')}</span></span>;
+            }}
             filters={[
               { label: t('全部'), test: () => true },
+              { label: t('全局'), test: (n) => globals.includes(n) },
               { label: t('已关联'), test: (n) => ov.byWorld.has(n) },
               { label: t('未关联'), test: (n) => !ov.byWorld.has(n) },
             ]}
-            defaultFilter={2}
             deleteNote={(list) => { const used = list.filter((n) => ov.byWorld.has(n)); return used.length ? t('这些世界书有关联角色卡：{list}。删除后，这些角色的聊天将无法加载它们。', { list: used.map((n) => t('「{name}」（{cards}）', { name: n, cards: cardsOf(ov.byWorld.get(n)) })).join(SEP) }) : ''; }}
-            trail={(n) => (
-              <>
-                {scopes.global.has(n) && <Tag>{t('全局')}</Tag>}
-                <AvatarStack cards={ov.byWorld.get(n) ?? []} />
-              </>
-            )}
           />
         </div>
+        {!org && (
+          <div class="rbt-page-group">
+            <Section title={t('设置')}>
+              <CheckRow label={t('自动导入卡里的世界书')} detail={t('打开一张卡时，如果它自带的世界书还没导入，就自动导入并绑定。不会覆盖已有的同名世界书。')} checked={auto} onChange={(x) => { settings().autoImportWorld = x; saveSettings(); setAuto(x); }} />
+            </Section>
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
 /** 一本世界书的「我的备注」和「关联角色卡」：全局工具箱的世界书页和世界书面板的 ⋯ 里是同一块 */
-export function WorldAbout({ name, onProfile }: { name: string; onProfile?: (avatar: string) => void }) {
+export function WorldAbout({ name, onProfile, onDone }: { name: string; onProfile?: (avatar: string) => void; /** 备注改完（完成或取消） */ onDone?: () => void }) {
   void archiveVersion.value;
   const cards = overview().byWorld.get(name) ?? [];
   return (
     <>
-      <NotesSection kind="world" id={name} />
+      <NotesSection kind="world" id={name} startEditing={!!onDone} onDone={onDone} />
       <BoundCards title={t('关联角色卡')} hint={t('与以下角色聊天时，自动加载此世界书。')} cards={cards} back={name} empty={t('还没有关联的角色卡。')} removeText={t('解除关联')} note={t('手动关联')} onProfile={onProfile}
         fixed={(avatar) => (cards.find((c) => c.avatar === avatar)?.world.name === name ? t('角色卡绑定 · 在角色档案中管理') : null)}
         onAdd={(c) => attachBook(c.avatar, name)} onRemove={(c) => detachBook(c.avatar, name)} />
@@ -844,60 +836,41 @@ function WorldDetail({ name }: { name: string }) {
 
 // ------------------------------------------------------------- regex ---
 
+/** 窄屏、或者工具箱开在酒馆原版界面的侧边栏里：先列表，点进去是详情 */
+const narrow = (): boolean => isPhone() || !shellActive.value;
+
+/** 正则：和左栏「扩展·正则」里的一样，多两组：别的预设、角色卡自带的正则 */
 function RegexPage() {
+  return <RegexPanel phone={narrow()} extra={(scope) => <OtherRegex key={scope} scope={scope} />} />;
+}
+
+function OtherRegex({ scope }: { scope: 'preset' | 'card' }) {
   void archiveVersion.value;
-  const report = envReport.value;
-  useEffect(() => { refreshEnv(); }, []);
-  const items = report?.items ?? [];
-  const regex = items.filter((i: EnvItem) => i.scope === 'global' && i.kind === 'regex');
-  const curAvatar = currentCharacter()?.avatar as string | undefined;
-  // 正在聊的卡、正在用的预设排第一，标「正在聊」「正在用」
-  const cardRx = useMemo(() => allCharacters().map(cardInfo).filter((c) => c.regex.total > 0)
-    .sort((a, b) => Number(b.avatar === curAvatar) - Number(a.avatar === curAvatar) || b.regex.total - a.regex.total), [archiveVersion.value, curAvatar]);
-  const cur = currentPresetName();
-  const presetRx = presetNames().map((p) => ({ p, n: presetRegexCount(p) })).filter((x) => x.n > 0)
-    .sort((a, b) => Number(b.p === cur) - Number(a.p === cur));
   const back = GLOBAL_TAB_LABELS.regex;
-  // 「管理」时只留全局正则的列表（useOrganize）
-  const org = organizing.value === 'regex';
-  return (
-    <ScopePage id="regex" nowCount={regex.length} presetCount={presetRx.length} cardCount={cardRx.length} focus={org}
-      now={
-        <GlobalRegexList items={regex} footer={<div class="rbt-row"><button type="button" class="rbt-btn" onClick={() => openRegexManager()}>{t('新建、编辑或导入正则')} <i class="fa-solid fa-arrow-up-right-from-square" /></button></div>} />
-      }
-      presets={
-        <Section title={t('含正则的预设')} hint={t('使用这个预设时生效')}>
-          {presetRx.map(({ p, n }) => <NavRow key={p} title={p} sub={t('{n} 条正则', { n })} trailing={p === cur ? <Tag tone="accent">{t('正在用')}</Tag> : undefined} onClick={() => openDetail({ kind: 'preset', name: p }, back, t('预设自带正则'))} />)}
-          {!presetRx.length && <small class="rbt-muted">{t('暂无含正则的预设。')}</small>}
-        </Section>
-      }
-      cards={
-        <Section title={t('含正则的角色卡')} hint={t('和对应的角色聊天时生效')}>
-          {cardRx.map((c) => (
-            <NavRow key={c.avatar} img={thumbnailUrl(c.avatar)} title={c.name} sub={t('{n} 条正则', { n: c.regex.total })}
-              trailing={!c.regex.allowed ? <Tag tone="bad">{t('未允许运行')}</Tag> : c.avatar === curAvatar ? <Tag tone="accent">{t('正在聊')}</Tag> : undefined}
-              onClick={() => openDetail({ kind: 'card', avatar: c.avatar }, back, t('正则'))} />
-          ))}
-          {!cardRx.length && <small class="rbt-muted">{t('暂无含正则的角色卡。')}</small>}
-        </Section>
-      }
-    />
+  const avatar = currentCharacter()?.avatar as string | undefined;
+  const cur = currentPresetName();
+  // 筛到这一组才去数：卡和预设多时要翻一遍
+  const presets = useMemo(() => (scope !== 'preset' ? [] : presetNames().filter((p) => p !== cur).map((p) => ({ p, n: presetRegexCount(p) })).filter((x) => x.n > 0)), [scope, archiveVersion.value, cur]);
+  const cards = useMemo(() => (scope !== 'card' ? [] : allCharacters().map(cardInfo).filter((c) => c.regex.total > 0 && c.avatar !== avatar)), [scope, archiveVersion.value, avatar]);
+  if (scope === 'preset') {
+    return !presets.length ? null : (
+      <SideGroup title={t('其他预设')}>
+        {presets.map(({ p, n }) => <SideRow key={p} id={`p:${p}`} name={p} sub={t('{n} 条正则', { n })} nav onClick={() => openDetail({ kind: 'preset', name: p }, back, t('预设自带正则'))} />)}
+      </SideGroup>
+    );
+  }
+  return !cards.length ? null : (
+      <SideGroup title={t('其他角色卡')}>
+        <SideRows list={cards} render={(c) => <SideRow key={c.avatar} id={`c:${c.avatar}`} name={c.name} sub={c.regex.allowed ? t('{n} 条正则', { n: c.regex.total }) : t('{n} 条正则 · 未允许运行', { n: c.regex.total })} nav
+          lead={<img class="rbt-side-av" src={thumbnailUrl(c.avatar)} alt="" loading="lazy" />} onClick={() => openDetail({ kind: 'card', avatar: c.avatar }, back, t('正则'))} />} />
+      </SideGroup>
   );
 }
 
 // ----------------------------------------------------------- plugins ---
 
 function PluginsPage() {
-  return (
-    <div class="rbt-page">
-      <Section title={t('安装插件')} hint={t('粘贴插件仓库链接，由酒馆安装。')}>
-        <InstallPlugin />
-      </Section>
-      <Section title={t('已安装')} actions={<PluginUpdateAll />}>
-        <PluginList />
-      </Section>
-    </div>
-  );
+  return <ExtensionsPanel phone={narrow()} />;
 }
 
 // ------------------------------------------------------------ backup ---
@@ -924,7 +897,7 @@ function BackupPage() {
       <div class="rbt-page-cols">
         <div class="rbt-page-group">
           <Section title={t('导出和导入')}>
-            <small class="rbt-muted">{t('导出工具箱设置，用于备份或换电脑。文件包含角色卡来源、说明、专用设置，以及预设、世界书和插件的备注。')}</small>
+            <small class="rbt-muted">{t('导出工具箱设置，用于备份或换电脑。文件包含角色卡来源、说明、专用设置，以及预设、世界书和扩展的备注。')}</small>
             <div class="rbt-row">
               <button type="button" class="rbt-btn rbt-btn-primary" onClick={() => exportArchive()}>{t('导出')}</button>
               <button type="button" class="rbt-btn" onClick={() => pickFile('merge')}>{t('导入并合并')}</button>
@@ -1391,24 +1364,6 @@ export function DropHint({ count = 0, full }: { count?: number; full?: boolean }
       <i class="fa-solid fa-arrow-up-from-bracket" />
       <b>{count > 0 ? t('松开鼠标，导入 {n} 个文件', { n: count }) : t('松开鼠标，开始导入')}</b>
       <span>{t('工具箱会识别每个文件是角色卡、预设、世界书、正则、美化还是酒馆助手脚本。')}</span>
-    </div>
-  );
-}
-
-/** 插件 tab: install from a Git link. */
-function InstallPlugin() {
-  const [url, setUrl] = useState('');
-  const [busy, setBusy] = useState(false);
-  const ok = /^https?:\/\/\S+$/i.test(url.trim());
-  const go = async () => {
-    if (!ok) return;
-    setBusy(true);
-    try { if (await installPlugin(url)) setUrl(''); } finally { setBusy(false); }
-  };
-  return (
-    <div class="rbt-form-row">
-      <input class="text_pole rbt-input" placeholder={t('插件的 Git 链接，比如 https://github.com/作者/插件名')} value={url} onInput={(e) => setUrl((e.currentTarget as HTMLInputElement).value)} onKeyDown={(e) => { if (e.key === 'Enter') void go(); }} />
-      <button type="button" class="rbt-btn rbt-btn-primary" disabled={!ok || busy} onClick={go}>{busy ? t('正在安装…') : t('安装')}</button>
     </div>
   );
 }
