@@ -7,8 +7,8 @@ import { cssMask, MASK_COLORS, type MaskMode } from '../../core/bgMask';
 import { ON_IMAGE_TEXT, QUOTE_COLORS, quoteColor, type LookKind } from '../../core/quote';
 import { t } from '../../i18n/i18n';
 import { bgImage, bgMaskNow } from '../../look/bgShade';
-import { ACCENTS, accentId, currentMask, currentStTheme, loadThemes, LOOKS, lookId, lookOn, quoteId, READ_WIDTHS, readWidth, setAccent, setBgMask, setQuoteColor, setReadWidth, setStChatWidth, stChatWidth, stThemes, themesLoading, useBuiltInLook, useStTheme, type StTheme } from '../../look/look';
-import { openDrawer } from '../../shell/drawers';
+import { ACCENTS, accentId, currentMask, currentStTheme, loadThemes, LOOKS, lookId, lookOn, quoteId, READ_CHARS, READ_WIDTHS, readChars, readWidth, setAccent, setBgMask, setQuoteColor, setReadChars, setReadWidth, setStChatWidth, stChatWidth, stThemes, themesLoading, useBuiltInLook, useStTheme, type StTheme } from '../../look/look';
+import { openDrawer, openDrawerAt } from '../../shell/drawers';
 import { mesLayoutOn, setMesLayout } from '../../shell/mesActions';
 import { compact, shellOn } from '../../shell/Shell';
 import { Toggle } from '../common';
@@ -132,7 +132,14 @@ function BackgroundRow() {
   const custom = !(MASK_COLORS as readonly string[]).includes(m.color);
   // 从自动、原图第一次切过来时，从现在盖的深浅开始调
   const pick = (mode: MaskMode) => setBgMask({ ...m, mode });
-  return (
+  // 图的名字：酒馆背景的地址最后一段就是文件名
+  let name = '';
+  try { name = decodeURIComponent(bgImage.value.split(/[?#]/)[0].split('/').pop() ?? '').replace(/\.[a-z0-9]+$/i, ''); } catch { /* 名字读不出来就不写 */ }
+  return (<>
+    <LookRow k={t('背景图')}>
+      <span class="rbt-look-bgname" title={name}>{name}</span>
+      <button type="button" class="rbt-btn rbt-btn-small rbt-push" onClick={() => openDrawer('backgrounds')}>{t('换背景图')}<i class="fa-solid fa-chevron-right" aria-hidden="true" /></button>
+    </LookRow>
     <LookRow k={t('背景图遮罩')}>
       <div class="rbt-look-mask">
         <Seg<MaskMode> label={t('背景图遮罩')} value={m.mode} onChange={pick} options={[{ id: 'auto', label: t('自动') }, { id: 'none', label: t('原图') }, { id: 'custom', label: t('自己调') }]} />
@@ -148,7 +155,7 @@ function BackgroundRow() {
         </>}
       </div>
     </LookRow>
-  );
+  </>);
 }
 
 /** 其他美化的阅读宽度：就是酒馆「用户设置 › 聊天宽度」，两边改哪个都一样。 */
@@ -161,13 +168,13 @@ function ChatWidthRow() {
   );
 }
 
-const WIDTH_NAMES = { normal: t('适中'), wide: t('宽'), full: t('铺满') };
+const WIDTH_NAMES = { normal: t('适中'), wide: t('宽'), full: t('铺满'), custom: t('自己调') };
 
 export function GlobalLook({ list }: { list: StTheme[] }) {
   const look = lookOn.value ? LOOKS.find((l) => l.id === lookId.value) ?? LOOKS[0] : null;
   const kind = (look?.id ?? 'dark') as LookKind;
   return (
-    <Section title={t('全局美化')} hint={t('没设美化的卡都用它')}>
+    <Section title={t('全局美化')} hint={t('默认用这个美化')}>
       <div class="rbt-look-set">
         <LookPicker list={list} />
         {look ? <>
@@ -183,7 +190,12 @@ export function GlobalLook({ list }: { list: StTheme[] }) {
           </LookRow>
           <BackgroundRow />
           {/* 手机屏幕本来就窄，正文总是铺满，这一项只在电脑上有用 */}
-          {!compact.value && <LookRow k={t('阅读宽度')}><Seg label={t('阅读宽度')} value={readWidth.value} onChange={setReadWidth} options={READ_WIDTHS.map((w) => ({ id: w.id, label: WIDTH_NAMES[w.id] }))} /></LookRow>}
+          {!compact.value && <LookRow k={t('阅读宽度')}>
+            <div class="rbt-look-mask">
+              <Seg label={t('阅读宽度')} value={readWidth.value} onChange={setReadWidth} options={READ_WIDTHS.map((w) => ({ id: w.id, label: WIDTH_NAMES[w.id] }))} />
+              {readWidth.value === 'custom' && <Ruler label={t('一行约多少字')} value={readChars.value} min={READ_CHARS.min} max={READ_CHARS.max} unit={t('字')} onChange={setReadChars} />}
+            </div>
+          </LookRow>}
         </> : shellOn.value && !compact.value && <ChatWidthRow />}
         {/* 只在用红鸟适配美化时生效：用别的美化时不摆出来 */}
         {shellOn.value && look && (
@@ -192,6 +204,10 @@ export function GlobalLook({ list }: { list: StTheme[] }) {
             <Toggle checked={mesLayoutOn.value} onChange={setMesLayout} title={LOOK_COPY.mesLayoutLabel} />
           </label>
         )}
+        <button type="button" class="rbt-look-toggle rbt-look-more" onClick={() => openDrawerAt('settings', '#UI-presets-block')}>
+          <span>{t('更多外观设置')}<small>{t('字号、头像形状、聊天样式、自定义 CSS，在酒馆「设置 › UI 主题」里')}</small></span>
+          <i class="fa-solid fa-chevron-right" aria-hidden="true" />
+        </button>
       </div>
     </Section>
   );

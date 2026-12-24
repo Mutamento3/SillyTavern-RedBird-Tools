@@ -370,14 +370,14 @@ function Head({ name, live, using, locked, embedded, onCards, onMoved, onGone }:
   return (
     <div class="rbt-wi-headwrap">
       <div class="rbt-wi-head">
-        <h2 class="rbt-wi-title-h" title={name}><i class="fa-solid fa-sliders" aria-hidden="true" />{name}</h2>
+        <h2 class="rbt-wi-title-h" title={name} onClick={(e) => e.currentTarget.classList.toggle('full')}><i class="fa-solid fa-sliders" aria-hidden="true" />{name}</h2>
         {!locked && live && <Switcher name={name} dirty={dirty} onMoved={onMoved} />}
         {!locked && <MoreMenu title={name} items={items} />}
       </div>
       <div class="rbt-wi-bio">
         <div class="rbt-wi-owner">
           {name === global && <Tag>{t('全局')}</Tag>}
-          {embedded && using && <Tag tone="accent">{t('正在用')}</Tag>}
+          {embedded && using && <Tag tone="now">{t('正在用')}</Tag>}
           <button type="button" class="rbt-wi-ownerbtn" onClick={onCards}>
             <BookFaces cards={cards} /><span class="rbt-wi-owner-t">{cards.length ? t('{n} 张卡专用', { n: cards.length }) : t('没有卡专用')}</span><i class="fa-solid fa-chevron-right" aria-hidden="true" />
           </button>
@@ -412,13 +412,13 @@ function Switcher({ name, dirty, onMoved }: { name: string; dirty: boolean; onMo
     if (filter !== 'all' && (filter === 'linked') !== !!cards.length) return [];
     const names = cards.slice(0, 2).map((c) => c.name).join(t('、'));
     const sub = [x === global && t('全局预设'), cards.length > 2 ? t('关联：{names}等 {n} 张卡', { names, n: cards.length }) : cards.length ? t('关联：{names}', { names }) : ''].filter(Boolean).join(' · ');
-    return [{ key: x, title: x, sub: sub || t('没有卡专用'), subLeads: cards.map((c) => thumbnailUrl(c.avatar)), selected: x === name, onPick: () => { void go(x); } }];
+    return [{ key: x, title: x, sub: sub || t('没有关联角色卡'), subLeads: cards.map((c) => thumbnailUrl(c.avatar)), selected: x === name, onPick: () => { void go(x); } }];
   });
   return (
     <Popup title={t('切换预设')} placeholder={t('搜索预设')} open={open} onClose={close} cls="rbt-wi-bookpop rbt-wi-switchpop" search options={open ? options() : []}
       tools={(n) => (
         <div class={`rbt-side-tools ${isPhone() ? 'phone' : ''}`}>
-          <SideFilter value={filter} onChange={setFilter} options={[{ value: 'all', label: t('全部') }, { value: 'linked', label: t('已关联') }, { value: 'free', label: t('未关联') }]} />
+          <SideFilter value={filter} onChange={setFilter} options={[{ value: 'all', label: t('全部') }, { value: 'linked', label: t('已关联角色') }, { value: 'free', label: t('未关联角色') }]} />
           <SideBar count={t('{n} 个预设', { n })}>
             <button type="button" class="rbt-btn rbt-side-act" onClick={async () => {
               close();

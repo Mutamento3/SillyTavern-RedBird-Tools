@@ -674,6 +674,19 @@ body.rbt-resizing #sheld { transition: none !important; }
 .rbt-tag.tone-warn { --dot: var(--warnc); }
 .rbt-tag.tone-bad { --dot: var(--bad); }
 .rbt-tag.tone-accent { color: var(--accent-ink); background: var(--accent-soft); }
+/* 绿色只表示「现在正在用」 */
+.rbt-tag.tone-now { color: var(--ok); background: color-mix(in srgb, var(--ok) 16%, transparent); font-weight: 600; }
+.rbt-navrow-title > :is(.rbt-tag, .rbt-pe-global) { margin-left: 8px; vertical-align: 1px; }
+.rbt-sub-ic { margin-right: 4px; font-size: 0.82em; opacity: .75; }
+.rbt-menu-two { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; text-align: left; }
+.rbt-menu-two > small { color: var(--t3); font-size: 11.5px; font-weight: 400; opacity: 1; white-space: normal; }
+/* 全局预设那一栏：比库里的行显眼（有底色、名字大一号），点进去是这个预设的页面 */
+.rbt-navrow.rbt-gbar, div.rbt-gbar { padding: 12px 14px; border-radius: var(--rbd-r-m); background: color-mix(in srgb, var(--t1) 7%, transparent); border: 0; }
+.rbt-navrow.rbt-gbar:hover { background: color-mix(in srgb, var(--t1) 11%, transparent); }
+.rbt-navrow.rbt-gbar { width: 100%; margin: 0; box-sizing: border-box; }
+.rbt-gbar .rbt-navrow-title { font-size: 15px; font-weight: 600; }
+.rbt-pick-btn { gap: 6px; }
+.rbt-pick-btn > i { font-size: 10px; opacity: .6; }
 /* 专用模型的标签（预设库每行、模型页每行）：放在小字最前面 */
 .rbt-tag-model { margin-right: 6px; }
 
@@ -962,6 +975,10 @@ label.rbt-imp-top { cursor: pointer; }
 .rbt-look-mask > .rbt-ruler { flex: none; }
 .rbt-look-dots { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .rbt-look-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 12px; border-top: 1px solid var(--hair); font-size: 14px; color: var(--t1); cursor: pointer; }
+.rbt-look-bgname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--t2); }
+button.rbt-look-more { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding-top: 12px; border-top: 1px solid var(--hair); font-size: 14px; color: var(--t1); cursor: pointer; }
+button.rbt-look-more > i { font-size: 12px; color: var(--t3); }
+button.rbt-look-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .rbt-look-toggle small { display: block; margin-top: 2px; font-size: 12px; color: var(--t3); }
 .rbt-look-pv { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 12px; background-size: cover; background-position: center; font-size: 14px; line-height: 1.7; }
 .rbt-look-pv-me { align-self: flex-end; padding: 5px 12px; border-radius: 12px; background: color-mix(in srgb, currentColor 10%, transparent); font-size: 13px; }
@@ -2188,3 +2205,18 @@ button.rbt-mbar-exit:hover { background: var(--rbd-fill, color-mix(in srgb, var(
 .rbt-menu-avs > img:first-child { margin-left: 0; }
 /* 菜单项还有下一步时右边一个「›」（不用「…」：看着像字被截断） */
 .rbt-menu-next { margin-left: auto; padding-left: 12px; font-size: 10px; color: var(--rbd-text3, var(--t3)); }
+
+/* 全局世界书：每本书一条有底色的栏（和「全局预设」那条一样），栏和栏之间留缝 */
+.rbt-side-tools.rbt-side-rows.rbt-grows { margin: 0; gap: 6px; }
+.rbt-side-tools.rbt-side-rows.rbt-grows .rbt-side-row { padding: 0 6px 0 14px; border-radius: var(--rbd-r-m); background: color-mix(in srgb, var(--t1) 7%, transparent); }
+.rbt-side-tools.rbt-side-rows.rbt-grows .rbt-side-row:hover { background: color-mix(in srgb, var(--t1) 11%, transparent); }
+.rbt-grows .rbt-gadd-row { padding-left: 14px; }
+/* 全局世界书的一行：右边「编辑」「拿掉」两个图标按钮挨着 */
+.rbt-grows .rbt-side-row > .rbt-row-edit { flex: none; margin: 0; }
+.rbt-grows .rbt-side-row > .rbt-row-edit + .rbt-row-edit { margin-left: 2px; }
+/* 全局世界书列表最下面的「添加全局世界书」：一整行，和上面的书左边对齐，蓝字 */
+.rbt-gadd { display: block; }
+.rbt-pick.rbt-gadd .rbt-menu { left: 0; right: auto; width: 340px; }
+.rbt-gadd-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 4px; border: 0; background: none; color: var(--rbd-accent, #0a84ff); font: inherit; font-size: 14px; text-align: start; cursor: pointer; border-radius: var(--rbd-r-s); }
+.rbt-gadd-row:hover { background: var(--g2); }
+.rbt-gadd-row > i { width: 20px; text-align: center; font-size: 13px; }

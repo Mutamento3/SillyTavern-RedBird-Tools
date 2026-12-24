@@ -150,13 +150,18 @@ body.rbt-shell #top-settings-holder .drawer-content.rbt-ext-drawer {
   --rbt-sheet-w: min(1320px, calc(100dvw - 96px));
   /* 酒馆按 --sheldWidth 算面板里的分栏，要减掉左右内边距 */
   --sheldWidth: calc(var(--rbt-sheet-w) - 2 * var(--rbd-inset));
-  position: fixed !important;
-  /* 屏幕正中：用 dvh / dvw，不用 50%（见下面「工具箱自己的大 overlay」的说明） */
-  top: 50dvh !important;
-  left: 50dvw !important;
+  /* 位置不写在面板自己身上：打开时由它外面那层（.drawer）铺满屏幕、把它放在正中（见下面「面板放在哪」）。
+     面板自己是 static，top / left / transform 对它不起作用，别的扩展往它身上写这些也挪不动它。
+     translate: 0 0 不移动它，只是让面板里 absolute / fixed 的东西继续以面板为准（以前靠 transform 做到）。 */
+  position: static !important;
+  top: auto !important;
+  left: auto !important;
   right: auto !important;
   bottom: auto !important;
-  transform: translate(-50%, -50%) !important;
+  transform: none !important;
+  translate: 0 0 !important;
+  grid-area: 1 / 1 !important;
+  pointer-events: auto !important;
   width: var(--rbt-sheet-w) !important;
   min-width: 0 !important;
   max-width: none !important;
@@ -169,6 +174,45 @@ body.rbt-shell #top-settings-holder .drawer-content.rbt-ext-drawer {
   border-radius: var(--rbd-r-l) !important;
   box-shadow: none !important;
   background: var(--rbd-bg1, var(--SmartThemeBlurTintColor, #17191e)) !important;
+}
+/* ---- 面板放在哪 ----
+   打开的面板外面那层铺满屏幕，用 grid 把面板放在正中；这一层不接点击，点面板外面还是点到压暗的背景上。
+   为什么不用 top / left / transform 给面板自己定位：别的扩展（比如另一套顶栏）会往打开的面板上写行内的
+   top、margin-top、transform，行内 !important 样式表压不过，面板就偏了。位置交给外面这层，那些属性就不起作用。
+   用 dvw / dvh，不用 inset: 0（见下面「工具箱自己的大 overlay」的说明）。
+   这一层一直在（不只是面板打开时）：酒馆收起面板有一小段动画，那时面板已经标成关闭、但还看得见，得留在这一层里。
+   关着的面板是 display: none，这一层又不接点击，平时等于不存在。 */
+body.rbt-shell #top-settings-holder > .drawer:not(#rbt-a):not(#rbt-b):has(> .drawer-content:is(#left-nav-panel, #PersonaManagement, #rm_extensions_block, #right-nav-panel, #WorldInfo, #rm_api_block, #user-settings-block, #Backgrounds, #AdvancedFormatting, .rbt-ext-drawer)) {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 100dvw !important;
+  height: 100dvh !important;
+  /* 别的扩展给这一层写的宽高上限（比如把它收成 0）也不算数，不然面板会以屏幕左边为中心 */
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: none !important;
+  display: grid !important;
+  /* 只有一格：这一层里别的东西（别的扩展加的角标之类）也叠在这一格，不会多出一行把面板挤偏 */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) !important;
+  place-items: center !important;
+  pointer-events: none !important;
+  z-index: 3005 !important;
+}
+body.rbt-shell #top-settings-holder > .drawer:not(#rbt-a):not(#rbt-b):has(> .drawer-content:is(#left-nav-panel, #PersonaManagement, #rm_extensions_block, #right-nav-panel, #WorldInfo, #rm_api_block, #user-settings-block, #Backgrounds, #AdvancedFormatting, .rbt-ext-drawer)) > * { grid-area: 1 / 1 !important; }
+/* 面板自己「不定位」这几条再写一遍，多加两个 ID 的权重（和下面「骨架以三栏界面为准」同一个做法）：
+   别的扩展的样式表里给面板写 position: fixed !important 时，这里要压得过，不然 top 又会起作用。 */
+body.rbt-shell #top-settings-holder > .drawer > .drawer-content:is(#left-nav-panel, #PersonaManagement, #rm_extensions_block, #right-nav-panel, #WorldInfo, #rm_api_block, #user-settings-block, #Backgrounds, #AdvancedFormatting, .rbt-ext-drawer):not(#rbt-a):not(#rbt-b) {
+  position: static !important;
+  transform: none !important;
+  translate: 0 0 !important;
+  margin: 0 !important;
 }
 /* API：单栏表单，太宽反而难填；高度跟内容走 */
 body.rbt-shell #top-settings-holder #rm_api_block {
@@ -484,7 +528,7 @@ body.rbt-shell.rbt-shell-ready .rbt-nav { transition: left 0.18s ease, width 0.1
 .rbt-chip-ok { color: var(--rbd-text3, #6b707a); }
 .rbt-chip-warn { color: #e0a040; }
 
-/* 标题栏里的说明：比如世界书面板写清楚这张卡实际加载了哪些书 */
+/* 标题栏里的说明：编辑角色的 Token 数、API 连没连上 */
 .rbt-sheet-note {
   flex: 1;
   min-width: 0;
@@ -1105,11 +1149,10 @@ body.rbt-shell #top-settings-holder .menu_button { white-space: nowrap; }
   body.rbt-shell #top-settings-holder #AdvancedFormatting,
   body.rbt-shell #top-settings-holder .drawer-content.rbt-ext-drawer {
     --rbt-sheet-w: 100dvw;
-    top: 0 !important;
-    left: 0 !important;
-    transform: none !important;
     width: 100dvw !important;
     height: 100dvh !important;
+    /* min-height 压得过别人写的 max-height：全屏就是全屏 */
+    min-height: 100dvh !important;
     max-height: 100dvh !important;
     border: 0 !important;
     border-radius: 0 !important;
@@ -1282,6 +1325,83 @@ body.rbt-shell #character_popup { max-width: min(900px, calc(100dvw - 32px)) !im
 body.rbt-shell .popup.wide_dialogue_popup { min-width: min(720px, calc(100dvw - 32px)) !important; max-width: min(880px, calc(100dvw - 32px)) !important; }
 body.rbt-shell .popup.large_dialogue_popup { max-width: min(1200px, 92dvw) !important; }
 
+/* API 面板：「连接」是这一页最该点的按钮，做成实心主按钮；连接中酒馆会给它加 disabled */
+body.rbt-shell.rbt-tidy-api #rm_api_block .api_button { background: var(--rbd-accent, #3b82f6) !important; border-color: transparent !important; color: #fff !important; font-weight: 600; padding-left: 16px; padding-right: 16px; }
+body.rbt-shell.rbt-tidy-api #rm_api_block .api_button.disabled { opacity: 0.5; }
+/* 设置面板「UI 主题」顶上的一行提示：用红鸟适配美化时，颜色这些在工具箱里调 */
+button.rbt-uitheme-hint { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border-radius: 8px; background: var(--rbd-accent-soft, rgba(59, 130, 246, 0.14)); color: var(--rbd-text1, inherit); font-size: 13px; line-height: 1.4; cursor: pointer; margin: 4px 0; }
+button.rbt-uitheme-hint > i { flex: none; margin-left: auto; font-size: 11px; opacity: 0.6; }
+body:not(.rbt-tidy-settings) .rbt-uitheme-hint { display: none !important; }
+button.rbt-uitheme-hint:focus-visible { outline: 2px solid var(--rbd-accent, #3b82f6); outline-offset: 2px; }
+@media (max-width: 1000px) {
+  /* 手机上好点：API 面板的下拉框、输入框、按钮至少 36px 高 */
+  body.rbt-shell.rbt-tidy-api #rm_api_block :is(select, input.text_pole, .menu_button) { min-height: 36px; }
+  body.rbt-shell.rbt-tidy-api #rm_api_block .menu_button { min-width: 36px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; }
+  body.rbt-shell.rbt-tidy-api #rm_api_block :is(.api_button, .api_loading) { min-height: 40px; }
+  /* 背景面板每张图右上角的 ⋮：酒馆给的是 30px */
+  body.rbt-shell.rbt-tidy-backgrounds #Backgrounds :is(.bg_example, .bg_folder_tile) .mobile-only-menu-toggle { width: 38px; height: 38px; top: 3px; right: 3px; }
+}
+/* ===== 设置面板：每一类一块底色，标题、行距统一，搜索框下面一行分类（点了滚到那一类）。
+   只改样子：选项的名字、顺序、控件都是酒馆的。底色用「正文色掺一点」，换别的美化也分得出块。 ===== */
+body.rbt-shell.rbt-tidy-settings #user-settings-block-content { gap: 16px !important; align-items: flex-start !important; padding: 0 4px 16px !important; }
+body.rbt-shell.rbt-tidy-settings #user-settings-block-content > div { gap: 16px !important; min-width: 0; }
+body.rbt-shell.rbt-tidy-settings #UI-Theme-Block,
+body.rbt-shell.rbt-tidy-settings #user-settings-block [name="CharacterHandlingToggles"],
+body.rbt-shell.rbt-tidy-settings #user-settings-block [name="MiscellaneousToggles"],
+body.rbt-shell.rbt-tidy-settings #power-user-option-checkboxes > * {
+  background: color-mix(in srgb, currentColor 6%, transparent) !important; border: 0 !important; border-radius: 12px !important;
+  padding: 14px 16px 16px !important; margin: 0 !important; box-sizing: border-box; gap: 0 !important;
+}
+body.rbt-shell.rbt-tidy-settings #power-user-options-block { padding: 0 !important; }
+body.rbt-shell.rbt-tidy-settings #power-user-option-checkboxes { display: flex; flex-direction: column; gap: 16px; }
+body.rbt-shell.rbt-tidy-settings #UI-presets-block, body.rbt-shell.rbt-tidy-settings #user-settings-block [name="themeElements"] { padding: 0 !important; margin: 0 !important; background: none !important; }
+/* 酒馆把「杂项」「自定义 CSS」做成 display: contents（没有自己的盒子），这里给回盒子才能成块 */
+body.rbt-shell.rbt-tidy-settings #user-settings-block [name="MiscellaneousToggles"] { display: flex !important; flex-direction: column; }
+body.rbt-shell.rbt-tidy-settings #CustomCSS-block, body.rbt-shell.rbt-tidy-settings #CustomCSS-textAreaBlock { display: block !important; }
+body.rbt-shell.rbt-tidy-settings #CustomCSS-block { margin-top: 14px !important; padding-top: 14px !important; border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
+body.rbt-shell.rbt-tidy-settings #customCSS { width: 100%; min-height: 160px !important; box-sizing: border-box; }
+/* 类名：同一种字，不带底色 */
+body.rbt-shell.rbt-tidy-settings #user-settings-block h4,
+body.rbt-shell.rbt-tidy-settings #user-settings-block [name="AutoCompleteToggle"] > .inline-drawer-header b {
+  all: unset; display: flex !important; align-items: center; gap: 8px; margin: 0 0 12px !important; padding: 0 !important;
+  background: none !important; font-size: 15px !important; font-weight: 700 !important; text-align: left !important;
+}
+body.rbt-shell.rbt-tidy-settings #user-settings-block [name="AutoCompleteToggle"] > .inline-drawer-header { padding: 0 !important; margin: 0 !important; background: none !important; }
+body.rbt-shell.rbt-tidy-settings #user-settings-block [name="AutoCompleteToggle"] > .inline-drawer-header b { margin: 0 !important; }
+/* 行：统一间距和高度 */
+body.rbt-shell.rbt-tidy-settings #user-settings-block label.checkbox_label { min-height: 30px; margin: 0 !important; gap: 10px !important; align-items: center; }
+body.rbt-shell.rbt-tidy-settings #user-settings-block label small { font-size: 13.5px !important; }
+body.rbt-shell.rbt-tidy-settings #user-settings-block-content .flex-container.alignitemscenter,
+body.rbt-shell.rbt-tidy-settings #user-settings-block-content [name="AvatarAndChatDisplay"] > div { margin: 0 0 8px !important; gap: 10px !important; }
+body.rbt-shell.rbt-tidy-settings #user-settings-block hr { margin: 12px 0 !important; opacity: 0.25; }
+body.rbt-shell.rbt-tidy-settings #user-settings-block #color-picker-block, body.rbt-shell.rbt-tidy-settings #user-settings-block [name="FontBlurChatWidthBlock"] { margin: 8px 0 !important; }
+body.rbt-shell.rbt-tidy-settings #user-settings-block .userSettingsInnerExpandable b { font-size: 12.5px !important; font-weight: 600 !important; opacity: 0.75; }
+body.rbt-shell.rbt-tidy-settings #user-settings-block #settingsSearch { resize: none !important; }
+/* 分类那一行：往下滚时停在上面 */
+.rbt-set-nav { display: none; }
+body.rbt-shell.rbt-tidy-settings .rbt-set-nav { position: sticky; top: 51px; z-index: 3; display: flex; gap: 6px; padding: 8px 4px 12px; overflow-x: auto; scrollbar-width: none; background: var(--rbd-bg1, var(--SmartThemeBlurTintColor, #1c1c1e)); }
+body.rbt-shell.rbt-tidy-settings .rbt-set-nav::-webkit-scrollbar { display: none; }
+.rbt-set-nav button { all: unset; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 16px; background: color-mix(in srgb, currentColor 8%, transparent); font-size: 13px; white-space: nowrap; cursor: pointer; }
+.rbt-set-nav button:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.rbt-set-nav button:focus-visible { outline: 2px solid var(--rbd-accent, #3b82f6); outline-offset: 2px; }
+@media (max-width: 1000px) {
+  body.rbt-shell.rbt-tidy-settings #user-settings-block-content { flex-direction: column !important; }
+  body.rbt-shell.rbt-tidy-settings #user-settings-block-content > div { width: 100% !important; }
+  body.rbt-shell.rbt-tidy-settings #user-settings-block label.checkbox_label { min-height: 36px; }
+  .rbt-set-nav button { height: 36px; }
+}
+/* 设置、背景面板：同样藏掉和标题栏重复的标题 */
+body.rbt-shell.rbt-tidy-settings #user-settings-block [name="userSettingsRowOne"] h3.margin0,
+body.rbt-shell.rbt-tidy-backgrounds #Backgrounds .bg-header-row-1 > h3 { display: none !important; }
+/* API 面板标题栏里的连接状态：圆点绿色是连上了 */
+.rbt-api-state { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--t2); }
+.rbt-api-state::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--warnc, #e0a040); }
+/* 紧跟在标题后面，不居中 */
+body.rbt-shell .rbt-sheet-note:has(> .rbt-api-state) { display: flex; justify-content: flex-start; padding-left: 4px; }
+@media (min-width: 1001px) { body.rbt-shell .rbt-sheet-head:has(.rbt-api-state) .rbt-titlebar-title { flex: 0 0 auto; } }
+.rbt-api-state.on::before { background: var(--ok, #4cb782); }
+/* 标题后面有「原版界面」切换的面板：标题不撑开，按钮紧跟标题 */
+body.rbt-shell .rbt-sheet-head:has(> .rbt-wi-headslot) > .rbt-titlebar-title { flex: none; }
 /* 世界书面板：标题栏已经写了「世界书」，藏掉酒馆自己重复的标题（和三栏界面里用不到的钉住开关） */
 body.rbt-shell #WorldInfo > .flex-container.gap10px:has(> #WI_panel_pin_div) { display: none !important; }
 

@@ -102,6 +102,25 @@ export function openPresetField(field: 'context' | 'reply'): void {
   }, 350);
 }
 
+/** 打开一个面板，滚到里面的某一块，让它亮一下 */
+export function openDrawerAt(key: DrawerKey, selector: string): void {
+  openDrawer(key);
+  setTimeout(() => {
+    const panel = el(drawerByKey[key]);
+    const row = panel?.querySelector<HTMLElement>(selector);
+    if (!panel || !row) return;
+    // 面板顶上一直留着的标题栏和分类行会盖住滚到的这一块：让出它们的高度
+    let cover = 0;
+    for (const bar of panel.querySelectorAll<HTMLElement>(':scope > .rbt-sheet-head, :scope > .rbt-set-nav')) cover += bar.offsetHeight;
+    row.style.scrollMarginTop = `${cover + 4}px`;
+    row.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    row.classList.remove('rbt-spot');
+    void row.offsetWidth;
+    row.classList.add('rbt-spot');
+    setTimeout(() => row.classList.remove('rbt-spot'), 2000);
+  }, 350);
+}
+
 export function closeDrawer(key: DrawerKey): void {
   if (isOpen(key)) clickToggle(drawerByKey[key]);
 }
@@ -139,6 +158,11 @@ function injectHeaders(): void {
     head.insertBefore(note, head.querySelector('.rbt-titlebar-x'));
     node.prepend(head);
   }
+}
+
+/** 某个面板标题栏里的那句说明（标题和 ✕ 之间） */
+export function drawerNote(key: DrawerKey): HTMLElement | null {
+  return el(drawerByKey[key])?.querySelector<HTMLElement>(':scope > .rbt-sheet-head .rbt-sheet-note') ?? null;
 }
 
 /**

@@ -499,7 +499,7 @@ function EditorHead({ book, total, locked, embedded, onGone, onFill, onApplyOrde
   return (
     <div class="rbt-wi-headwrap">
       <div class="rbt-wi-head">
-        <h2 class="rbt-wi-title-h" title={book}><i class="fa-solid fa-book-atlas" aria-hidden="true" />{book}</h2>
+        <h2 class="rbt-wi-title-h" title={book} onClick={(e) => e.currentTarget.classList.toggle('full')}><i class="fa-solid fa-book-atlas" aria-hidden="true" />{book}</h2>
         {!locked && !embedded && picker}
         {!locked && <MoreMenu title={book} items={[
           { icon: 'fa-globe', text: global ? t('取消全局') : t('设为全局世界书'), onClick: () => { void toggleGlobal(book, !global); } },
@@ -534,7 +534,7 @@ function BookPicker({ book, disabled, cta }: { book: string; disabled?: boolean;
         <div class={`rbt-side-tools ${isPhone() ? 'phone' : ''}`}>
           <SideFilter value={filter} onChange={setFilter} options={[
             { value: 'all' as BookFilter, label: t('全部') }, ...(homeActive.value ? [] : [{ value: 'chat' as BookFilter, label: t('这个聊天') }]),
-            { value: 'global', label: t('全局') }, { value: 'linked', label: t('已关联') }, { value: 'free', label: t('未关联') }]} />
+            { value: 'global', label: t('全局') }, { value: 'linked', label: t('已关联角色') }, { value: 'free', label: t('未关联角色') }]} />
           <SideBar count={t('{n} 本世界书', { n })}>
             <button type="button" class="rbt-btn rbt-side-act" onClick={act(bookActions.import)}>{t('导入')}</button>
             <button type="button" class="rbt-btn rbt-side-act" onClick={act(bookActions.create)}><i class="fa-solid fa-plus" aria-hidden="true" /> {t('新建')}</button>

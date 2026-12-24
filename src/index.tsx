@@ -21,7 +21,8 @@ import './preset/preset.css';
 import { LOOK_COPY } from './ui/copy';
 import { installLongTaskLog, installStartupLog, mark, slow, withTimeout, READY } from './st/perf';
 import { watchPanelSpot } from './tools/report';
-import { applyLook, lookOn, setLook, useBuiltInLook, watchStThemeSwitch, watchSurface } from './look/look';
+import { applyLook, lookOn, lookShown, setLook, useBuiltInLook, watchStThemeSwitch, watchSurface } from './look/look';
+import { effect } from '@preact/signals';
 import { watchStatusBar } from './look/statusBar';
 import { watchBackground } from './look/bgShade';
 import { installCardLook } from './look/cardLook';
@@ -30,9 +31,10 @@ import { DEFAULT_THINK_TAGS, parseThinkTags, prefixTag } from './core/think';
 import { installThinkFold, refreshThinkFold, thinkFoldSupported, thinkTags } from './tools/thinkFold';
 import { installStore } from './st/store';
 import { checkForUpdate, newVersion, updateNow, installedVersion, installUpdateCheck } from './tools/update';
-import { installModelGuard } from './tools/model';
+import { activeConnection, apiConnected, installModelGuard } from './tools/model';
 import { installCharactersWatch } from './shell/characters';
-import { closeDrawer, installDrawers, openDrawers } from './shell/drawers';
+import { closeDrawer, drawerNote, installDrawers, openDrawers, openExt } from './shell/drawers';
+import { installTidy, tidyOn } from './shell/tidy';
 import { installWorldNote } from './shell/worldNote';
 import { installTTBackdrop } from './shell/ttBackdrop';
 import { installWorldEditor } from './wi/mount';
@@ -45,7 +47,7 @@ import { installOlder } from './shell/older';
 import { installThWatch } from './tools/scripts/th';
 import { installScriptNotice } from './tools/scripts/notice';
 import { installChatSaves } from './shell/chatSaves';
-import { installRecentWatch } from './shell/recent';
+import { currentChatKey, installRecentWatch } from './shell/recent';
 import { SheetHost } from './shell/Sheet';
 import { ImportDialog } from './ui/ImportDialog';
 import { Shell, dropOpening, initShellState, leaveShell, setShellEnabled, shellOn } from './shell/Shell';
@@ -59,7 +61,7 @@ import { installUsage } from './tools/flow/usage';
 import { installKeep } from './tools/flow/keep';
 import { installVarsWatch } from './tools/vars/vars';
 import { Panel, openPanel, panelOpen } from './ui/Panel';
-import { closeSheet, configureViews, GLOBAL_TAB_LABELS, GLOBAL_TABS, openGlobal, openView, resolveView, sheetOpen, shellActive, VIEW_LABELS, type GlobalTab, type ViewId } from './ui/views';
+import { closeSheet, configureViews, detailStack, globalTab, GLOBAL_TAB_LABELS, GLOBAL_TABS, openGlobal, openView, resolveView, sheetOpen, shellActive, VIEW_LABELS, type GlobalTab, type ViewId } from './ui/views';
 
 const VIEW_IDS = Object.keys(VIEW_LABELS) as ViewId[];
 /** 换卡时最多让酒馆等工具箱多久（见 init 里的 onSwitch） */
@@ -322,7 +324,102 @@ async function init(): Promise<void> {
   installCharactersWatch();
 
   // One focus at a time: an ST panel opening closes our overlay.
-  openDrawers.subscribe((open) => { if (open.length && sheetOpen.value) closeSheet(); });
+  // API 面板的标题栏：连没连上、连的是什么。面板里这句状态在最底下，要滚到底才看得到
+  const UNCHECKED = ['Not checked; use Test Message', 'Status check bypassed', 'Invalid endpoint URL. Requests may fail.', 'Invalid Azure endpoint URL. Requests may fail.'];
+  const apiNote = () => {
+    const note = drawerNote('api');
+    if (!note || !openDrawers.value.includes('api')) return;
+    const on = apiConnected();
+    const { api, model } = activeConnection();
+    // 酒馆没有验证过连接时写的几句状态（绕过了状态检查、端点地址不对）：照它的原话写，不说「已连上」
+    const status = String(ctx().onlineStatus ?? '');
+    const said = (s: string) => { try { return String(ctx().translate?.(s) ?? s); } catch { return s; } };
+    const unchecked = on && UNCHECKED.some((s) => s === status || said(s) === status);
+    const text = !on ? t('没连上') : [unchecked ? status : t('已连上'), api, model].filter(Boolean).join(' · ');
+    if (note.dataset.rbtApi === text) return;
+    note.dataset.rbtApi = text;
+    const span = document.createElement('span');
+    span.className = `rbt-api-state ${on && !unchecked ? 'on' : ''}`;
+    span.textContent = text;
+    span.title = text;
+    note.replaceChildren(span);
+  };
+  openDrawers.subscribe(apiNote);
+  // 换了模型、来源或 API 时连接状态不一定变，标题里的名字也要跟着换
+  { const es = ctx().eventSource, evs = ctx().eventTypes; for (const k of ['ONLINE_STATUS_CHANGED', 'CHATCOMPLETION_MODEL_CHANGED', 'CHATCOMPLETION_SOURCE_CHANGED', 'MAIN_API_CHANGED']) if (es && evs?.[k]) es.on(evs[k], apiNote); }
+  // API 面板的「取消」：酒馆只在连接结束时才藏它，所以刚打开页面、还没连过时它一直摆着。没在连接就先藏掉，
+  // 开始连接时酒馆自己会把它显示出来（startStatusLoading）
+  installTidy();
+  if (tidyOn('api') && !document.querySelector('#rm_api_block .api_button.disabled')) for (const b of document.querySelectorAll<HTMLElement>('#rm_api_block .api_loading')) b.style.display = 'none';
+  // 设置面板「UI 主题」顶上：用红鸟适配美化时提一句颜色、阅读宽度在哪调（这一栏里对应的几项这时不起作用）
+  effect(() => {
+    const on = shellOn.value && lookShown();
+    const host = document.getElementById('UI-presets-block');
+    let hint = host?.querySelector<HTMLButtonElement>(':scope > .rbt-uitheme-hint');
+    if (!on || !host) { hint?.remove(); return; }
+    if (hint) return;
+    hint = document.createElement('button');
+    hint.type = 'button';
+    hint.className = 'rbt-uitheme-hint';
+    hint.innerHTML = '<span></span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i>';
+    hint.firstElementChild!.textContent = t('正在用红鸟适配美化：颜色、模糊和阅读宽度在「全局工具箱 › 美化」里调');
+    hint.addEventListener('click', () => openGlobal('looks'));
+    // 放在「UI 主题」这行标题下面：放上面的话，电脑上这一栏的标题会比旁边两栏矮一截
+    const head = host.firstElementChild;
+    if (head) head.after(hint); else host.prepend(hint);
+  });
+  // 设置面板搜索框下面的一行分类：点了滚到那一类、亮一下。酒馆这一版没有的类就不放
+  {
+    const block = document.getElementById('user-settings-block');
+    const content = document.getElementById('user-settings-block-content');
+    if (block && content && !block.querySelector('.rbt-set-nav')) {
+      const nav = document.createElement('div');
+      nav.className = 'rbt-set-nav';
+      const head0 = () => block.querySelector<HTMLElement>(':scope > .rbt-sheet-head');
+      const items: [string, string][] = [
+        [t('UI 主题'), '#UI-Theme-Block'], [t('角色处理'), '[name="CharacterHandlingToggles"]'], [t('杂项'), '[name="MiscellaneousToggles"]'],
+        [t('自定义 CSS'), '#CustomCSS-block'], [t('聊天消息'), '[name="ChatMessageHandlingToggles"]'], [t('自动补全'), '[name="AutoCompleteToggle"]'], ['STscript', '[name="STscriptToggles"]'],
+      ];
+      for (const [label, sel] of items) {
+        const target = block.querySelector<HTMLElement>(sel);
+        if (!target) continue;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = label;
+        b.addEventListener('click', () => {
+          const top = target.getBoundingClientRect().top - block.getBoundingClientRect().top + block.scrollTop - nav.offsetHeight - (head0()?.offsetHeight ?? 0) - 4;
+          block.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+          target.classList.remove('rbt-spot');
+          void target.offsetWidth;
+          target.classList.add('rbt-spot');
+          setTimeout(() => target.classList.remove('rbt-spot'), 2000);
+        });
+        nav.append(b);
+      }
+      if (nav.childElementCount) content.before(nav);
+      // 往下滚时停在标题栏下面：标题栏也是停在顶上的，高度电脑、手机不一样，量出来再定
+      const head = block.querySelector<HTMLElement>(':scope > .rbt-sheet-head');
+      if (head && typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { nav.style.top = `${head.offsetHeight - 1}px`; }).observe(head);
+    }
+  }
+  // 从工具箱里打开的面板（选背景图、UI 主题…）关掉以后，回到工具箱原来那一页；中途换了聊天、又开了别的面板就不回
+  const chatNow = () => JSON.stringify(currentChatKey());
+  let back: { key: string; tab: typeof globalTab.value; stack: typeof detailStack.value; chat: string } | null = null;
+  openDrawers.subscribe((open) => {
+    if (open.length && sheetOpen.value) {
+      back = open.length === 1 ? { key: open[0], tab: globalTab.value, stack: detailStack.value, chat: chatNow() } : null;
+      closeSheet();
+    } else if (back && (open.length > 1 || (open.length === 1 && open[0] !== back.key))) back = null;
+    else if (back && !open.length) {
+      // 等一下再回：酒馆从一个面板换到另一个时，中间有一小段两个都没开（它先收起旧的，等动画，再打开新的）
+      const b = back;
+      setTimeout(() => {
+        if (back !== b) return;
+        back = null;
+        if (shellActive.value && !sheetOpen.value && !openDrawers.value.length && !openExt.value.length && chatNow() === b.chat) { globalTab.value = b.tab; detailStack.value = b.stack; sheetOpen.value = true; }
+      }, 250);
+    }
+  });
   // 窄屏 / 关掉三栏时没有 overlay，全局工具箱改在侧边栏的标签里
   shellActive.subscribe((on) => { if (!on && sheetOpen.value) closeSheet(); });
 

@@ -1,10 +1,8 @@
 # RedBird Toolbox
 
-[中文](README.md) · [Website](https://rebbirdtd.github.io/redbird-tools-site/en/)
+[中文](README.md)
 
 RedBird Toolbox is a SillyTavern extension. It helps you see what each character uses and what the AI is actually sent, while you play.
-
-![RedBird Toolbox home page on desktop and phone](https://rebbirdtd.github.io/redbird-tools-site/img/readme/en/overview.webp)
 
 With it you can:
 
@@ -80,8 +78,6 @@ Use **Import character from link** at the bottom of the window to import from a 
 
 Open **Chat Toolbox › Profile** to see and change everything this character uses: lorebooks, preset, model, persona, regex, scripts, extensions, theme and background.
 
-![Two characters, each with its own preset, model, persona and theme](https://rebbirdtd.github.io/redbird-tools-site/img/readme/en/per-character.webp)
-
 ### Global and This character only
 
 Each setting is either **Global** or **This character only**:
@@ -118,8 +114,6 @@ Many presets make the AI write its reasoning first, for example `<thinking>…</
 
 Open **Chat Toolbox › Costs**. Click a message's time or cost in the chat to jump to that turn.
 
-![Costs: tokens by part, cost per turn and the text that was sent](https://rebbirdtd.github.io/redbird-tools-site/img/readme/en/costs.webp)
-
 - **This turn**: the cost, split into input and reply; how much of the context was used; how long the reply took; and **View input details**, which lists everything sent in order (preset, card, lorebook entries, chat messages, persona) with tokens for each. Lorebook entries show whether they are constant or triggered, and by which keywords. A line shows where caching stopped.
 - When something needs attention, a notice at the top explains it, such as a reply cut off by Max Response Length, or input that missed the cache.
 - **Preview next turn** builds what the next turn will send without sending anything. It costs nothing.
@@ -142,11 +136,7 @@ Tabs for **Characters**, **Presets**, **Models**, **Personas**, **Lorebooks**, *
 
 The **RedBird theme** is made for the Three-column layout and phones: nothing out of place, no background blur, smoother typing and scrolling. In **Global Toolbox › Themes** you can choose dark, light or eye-care and change the accent color and dialogue color. If you use a background image with it, **Background overlay** sets what goes on top of it: **Auto** darkens it so the text stays readable, **Original** shows it as is, and **Custom** lets you pick a color and opacity. The text turns light or dark to match. Themes made by others still work. They are designed for the Classic UI, so some parts may look off in the Three-column layout.
 
-![Dark, light and warm themes](https://rebbirdtd.github.io/redbird-tools-site/img/readme/en/themes.webp)
-
 ## Three-column layout
-
-![Lorebook, preset and persona editors](https://rebbirdtd.github.io/redbird-tools-site/img/readme/en/editors.webp)
 
 - **Left column**: **Import**, **Global Toolbox**, shortcuts to SillyTavern's panels, and **Recent**, one list of your recent chats. Use the sort button next to the search box to sort by recent chats or recent imports.
 - **Middle**: the chat, with the Chat History name and status in the top bar.
