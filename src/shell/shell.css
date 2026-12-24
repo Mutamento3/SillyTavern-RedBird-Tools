@@ -630,19 +630,6 @@ body.rbt-shell #qr--popout { z-index: 41; }
 }
 .rbt-nav-new { color: var(--rbd-text2, #9ca1aa); }
 
-/* 世界书面板标题栏里的书名：可以点，点了在编辑器里打开 */
-.rbt-note-book {
-  padding: 0 4px;
-  border: 0;
-  border-radius: var(--rbd-r-xs);
-  background: transparent;
-  color: var(--SmartThemeBodyColor);
-  font: inherit;
-  cursor: pointer;
-}
-.rbt-note-book:hover { background: var(--rbd-bg2, color-mix(in srgb, var(--rbd-text1) 6%, transparent)); }
-.rbt-note-book.active { color: var(--rbd-accent, #e2725b); }
-
 /* 全局工具箱的两个标签（全局 / 维护） */
 .rbt-sheet-bar .rbt-sheet-title { flex-shrink: 0; }
 .rbt-sheet-tabs { margin: 0 auto 0 14px; } /* 样子见 style.css「标签和筛选」 */
@@ -1152,18 +1139,15 @@ body.rbt-shell #top-settings-holder .menu_button { white-space: nowrap; }
   .rbt-sheet-bar:has(.rbt-sheet-tabs) { padding-bottom: 0; }
   .rbt-sheet-body { padding: var(--rbd-s-3) var(--rbd-inset) var(--rbd-s-6); }
 
-  /* ---- 标题栏里的说明（比如世界书面板列出的已加载世界书）：手机上换到第二行、自动折行，不撑出横向滚动 ---- */
+  /* ---- 标题栏里的说明（编辑角色的 Token 数）：手机上换到第二行、自动折行，不撑出横向滚动 ---- */
   body.rbt-shell .rbt-sheet-head { flex-wrap: wrap; row-gap: 4px; }
   body.rbt-shell .rbt-sheet-note:not(:empty) { order: 100; flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; white-space: normal; }
-  /* 世界书面板列出的已加载世界书：放在标题栏下面，跟着页面滚走（书多时不挡住内容，见 worldNote.ts） */
-  body.rbt-shell .rbt-world-loaded:not(:empty) { margin: calc(-1 * var(--rbd-s-2)) 0 var(--rbd-s-3); }
 
   /* ---- 手机上的点击区域：酒馆面板里的图标按钮、输入框至少 36px（DESIGN.md「按钮」） ---- */
   /* 只设最小尺寸，不改 display：酒馆用 display:none 藏起来的按钮必须保持藏着 */
   body.rbt-shell :is(#right-nav-panel, #select_chat_popup) :is(.menu_button, .right_menu_button) { min-width: 34px; min-height: 34px; }
   body.rbt-shell :is(#right-nav-panel, #select_chat_popup) :is(input.text_pole, select.text_pole, textarea.text_pole) { min-height: 36px !important; }
   body.rbt-shell #right-nav-panel :is(.editor_maximize, .notes-link, .switch_input_type_icon, #hideCharPanelAvatarButton, .fa-ranking-star) { min-width: 32px; min-height: 32px; text-align: center; line-height: 32px; }
-  body.rbt-shell .rbt-sheet-note .rbt-note-book { min-height: 32px; }
 
   /* ---- 编辑角色顶上：Token 数一行垂直居中；头像右边的图标行左对齐，和下面的「更多…」对齐 ---- */
   body.rbt-shell #right-nav-panel #result_info { align-items: center; gap: 8px; }
@@ -1331,13 +1315,8 @@ body.rbt-shell .rbt-sheet-note { align-items: center; }
 }
 
 
-/* ============================================================ 预设：单条提示词编辑器 ===
-   酒馆的编辑器（#completion_prompt_manager_popup）不在预设面板里面，是盖在上面的一层。
-   - 取消 / 重置 / 保存挪到最上面：手机上原来在屏幕最底下，常落在系统手势条和浏览器底栏下面，点不准；
-   - 编辑器开着时，藏掉我们面板标题栏的 ✕（它会关掉整个预设面板），只留酒馆自己的「取消」，免得两个 ✕；
-   - 「编辑」小标题和面板标题重复，藏掉。只改排版，不碰酒馆的显示 / 隐藏。 */
-body.rbt-shell #completion_prompt_manager_popup .completion_prompt_manager_popup_entry_form_footer { order: -1; margin: 0 0 var(--rbd-s-3) !important; }
-body.rbt-shell #completion_prompt_manager_popup_edit > h3 { display: none; }
+/* 预设的原版界面：酒馆编辑单条提示词的那一层（#completion_prompt_manager_popup）保持原样。
+   开着时只藏掉我们标题栏的 ✕（它会关掉整个预设面板），留酒馆自己的「取消」，免得两个 ✕ */
 body.rbt-shell:has(#completion_prompt_manager_popup[style*="block"]) #left-nav-panel > .rbt-sheet-head .rbt-titlebar-x { visibility: hidden; }
 
 @keyframes rbt-fade-in { from { opacity: 0; } to { opacity: 1; } }
