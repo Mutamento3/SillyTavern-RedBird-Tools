@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardFromPng, entryPrints, looksLikeCardBook, pngTextChunks, summarizeCard, worldEntryCount, worldEntryPrints } from './cardFile';
+import { cardBaseName, safeCardFile, cardFromPng, entryPrints, looksLikeCardBook, pngTextChunks, summarizeCard, worldEntryCount, worldEntryPrints } from './cardFile';
 
 /** A minimal PNG: signature + one tEXt chunk per entry + IEND (CRCs are not checked). */
 function png(chunks: Record<string, string>): Uint8Array {
@@ -65,5 +65,26 @@ describe('matching a worldbook file to the card', () => {
   it('counts entries in both object and array form', () => {
     expect(worldEntryCount({ entries: { 0: {}, 1: {} } })).toBe(2);
     expect(worldEntryCount({ entries: [{}] })).toBe(1);
+  });
+});
+
+describe('cardBaseName', () => {
+  it('drops version suffixes', () => {
+    for (const n of ['顾延 v2', '顾延V2.1', '顾延（重制版）', '【更新】顾延', '顾延 第二版', '顾延 1.5', '顾延_ver 3', '顾延最终版', '顾延']) expect(cardBaseName(n), n).toBe('顾延');
+    expect(cardBaseName('Seven of Nine v1.2')).toBe('sevenofnine');
+  });
+  it('keeps different characters apart', () => {
+    expect(cardBaseName('小明的妹妹')).not.toBe(cardBaseName('小明'));
+    expect(cardBaseName('Nova2')).toBe('nova2');
+    expect(cardBaseName('v2')).toBe('');
+  });
+});
+
+describe('safeCardFile', () => {
+  it('accepts names SillyTavern keeps as they are', () => {
+    for (const n of ['顾延.png', 'Seven of Nine.png', '100%女友.png', 'a.b.png']) expect(safeCardFile(n), n).toBe(true);
+  });
+  it('rejects names that would be saved over another card', () => {
+    for (const n of ['A.pngB.png', 'Alice..png', 'Alice .png', 'a:b.png', 'x.webp', '.png', 'con.png', '.Alice.png', `${'长'.repeat(90)}.png`]) expect(safeCardFile(n), n).toBe(false);
   });
 });

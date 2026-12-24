@@ -50,6 +50,28 @@ export function cardFromPng(bytes: Uint8Array): unknown | null {
   return null;
 }
 
+/**
+ * 去掉版本后缀的卡名，用来认「某某」和「某某 v2」「某某（重制版）」「某某 1.5」。
+ * 只在去掉后缀后完全一样时才算像：「小明」和「小明的妹妹」是两张卡。整个名字都是后缀时返回空。
+ */
+export function cardBaseName(name: string): string {
+  const s = name.normalize('NFKC').toLowerCase()
+    .replace(/[([{【〔《「][^)\]}】〕》」]*[)\]}】〕》」]/g, ' ')
+    .replace(/(?:ver(?:sion)?|v)[\s.]*\d+(?:\.\d+)*[a-z]?(?![a-z])/g, ' ')
+    .replace(/第?[\d一二三四五六七八九十]+(?:\.\d+)*版/g, ' ')
+    .replace(/(?:最新|更新|重制|修复|修正|最终|正式|完整|完全|测试|新|旧)版/g, ' ')
+    .replace(/[\s._-]+\d+(?:\.\d+)*\s*$/, ' ');
+  return s.replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
+/** 酒馆存卡时会改掉的文件名（中间也有 .png、点开头、点或空格结尾、特殊符号、太长）：更新会存到别的卡上。 */
+export const safeCardFile = (file: string): boolean =>
+  file.endsWith('.png') && file.indexOf('.png') === file.length - 4 && file.length > 4 && new TextEncoder().encode(file).length <= 250
+  // eslint-disable-next-line no-control-regex
+  && !/[/?<>\\:*|"\u0000-\u001f\u0080-\u009f]|^\.|[. ]\.png$|^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(file);
+
+export const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
+
 export interface CardSummary {
   name: string;
   /** Name of the lorebook built into the card ('' if none). */

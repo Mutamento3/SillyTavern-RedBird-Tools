@@ -327,8 +327,9 @@ export async function checkWorld(info: CardInfo): Promise<BookDiff | null> {
   return diffBooks(cardBookEntries(f.char.data?.character_book), worldBookEntries(data));
 }
 
-function toBase64(text: string): string {
-  const bytes = new TextEncoder().encode(text);
+const toBase64 = (text: string): string => bytesToBase64(new TextEncoder().encode(text));
+
+export function bytesToBase64(bytes: Uint8Array): string {
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(bin);
@@ -458,7 +459,11 @@ export async function importCardWorld(avatar: string, { overwrite = false, quiet
   const info = cardInfo(f.char);
   const name = info.world.importName;
   const exists = worldNames().includes(name);
-  if (exists && !overwrite) return 'exists';
+  // 酒馆存文件时会去掉特殊符号，有的系统不分大小写：「A:B」会盖掉另一本「AB」
+  // eslint-disable-next-line no-control-regex
+  const plain = (n: string) => n.replace(/[/?<>\\:*|"\u0000-\u001f\u0080-\u009f]/g, '').normalize('NFC').toLowerCase();
+  const clash = !exists && worldNames().some((n) => plain(n) === plain(name));
+  if ((exists && !overwrite) || clash) return 'exists';
   try {
     let backup = '';
     if (exists) backup = await backupWorld(name);
@@ -635,6 +640,7 @@ export function relink(oldAvatar: string, newAvatar: string): void {
   const s = settings();
   const f = findChar(newAvatar);
   if (s.cards[oldAvatar]) { s.cards[newAvatar] = { ...s.cards[oldAvatar], cardName: f?.char?.name ?? s.cards[oldAvatar].cardName }; delete s.cards[oldAvatar]; markDeleted('cards', oldAvatar); s.cards[newAvatar].updatedAt = new Date().toISOString(); }
+  for (const b of s.cardBackups) if (b.avatar === oldAvatar) b.avatar = newAvatar;
   if (s.profiles[oldAvatar]) { s.profiles[newAvatar] = { ...s.profiles[oldAvatar], updatedAt: new Date().toISOString() }; delete s.profiles[oldAvatar]; markDeleted('profiles', oldAvatar); }
   saveSettings();
   refreshEnv();
