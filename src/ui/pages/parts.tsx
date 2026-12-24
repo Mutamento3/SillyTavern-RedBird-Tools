@@ -6,9 +6,9 @@ import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { normalizeUrl, splitLinks } from '../../core/cards';
-import { APP_NAME, canSwitchChat, ctx, currentCharacter, toast } from '../../st/st';
+import { APP_NAME, canSwitchChat, chatId, ctx, currentCharacter, loaded, toast } from '../../st/st';
 import { openCard } from '../../tools/env/autoapply';
-import { ensureDescriptor } from '../../st/personas';
+import { ensureDescriptor, lockChatPersona } from '../../st/personas';
 import { openFloatMenu } from '../floatMenu';
 import {
   archiveTarget,
@@ -429,6 +429,27 @@ export function unbindPersona(id: string, avatar: string): void {
   d.connections = d.connections.filter((x: Conn) => !isCardConn(avatar)(x));
   ctx().saveSettingsDebounced();
   personaTick.value++;
+}
+
+/**
+ * 解开这张卡关联的所有人设，返回撤销。正在聊这张卡、存档也没锁定人设时，当前人设马上换成全局的；
+ * 存档锁定的人设不动（它不属于这张卡的设置）。
+ */
+export async function unlinkCardPersonas(avatar: string): Promise<() => Promise<void>> {
+  const ids = boundPersonas(avatar);
+  const at = chatId();
+  const was = String(loaded.personas?.user_avatar ?? '');
+  const use = async (id: string) => {
+    if (!ids.length || !id || currentCharacter()?.avatar !== avatar || ctx().chatMetadata?.persona) return;
+    // 存档没锁定人设，换完也不锁（酒馆开了「自动锁定」会顺手锁上，撤销就换不回来了）
+    if (id !== loaded.personas?.user_avatar && ctx().powerUserSettings?.personas?.[id] !== undefined) await lockChatPersona(null, id);
+  };
+  for (const id of ids) unbindPersona(id, avatar);
+  await use(String(ctx().powerUserSettings?.default_persona ?? ''));
+  return async () => {
+    for (const id of ids) bindPersona(id, avatar);
+    if (chatId() === at) await use(was);
+  };
 }
 
 export function ExtSection({ info, bare }: { info: CardInfo; bare?: boolean }) {
