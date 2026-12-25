@@ -101,29 +101,36 @@ export function Section({ title, tag, hint, actions, children, lintSpacing, sub 
   );
 }
 
-/** 备注直接显示在名字下面（像个人简介）：作者、链接、写的内容。超过 3 行先收起，点「展开」看全部。没写过就什么都不显示 */
-export function NotesBio({ kind, id, onEdit }: { kind: SourceKind; id: string; onEdit: () => void }) {
-  void sourcesTick.value;
-  const v = sourceFor(kind, id);
-  const text = [v.author && `${t('作者')} ${v.author}`, ...v.autoLinks.map((l) => `${l.label} ${l.url}`), ...v.links.map((l) => `${l.label} ${l.url}`), v.notes.trim()].filter(Boolean).join('\n');
-  const ref = useRef<HTMLDivElement>(null);
+/** 一段文字超过样式里定的行数就截断：真的截断了才有「展开」（more） */
+export function useClamp(text: string) {
+  // 元素换了一个（编辑完又显示出来）要重新量，所以记在 state 里
+  const [el, ref] = useState<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
   const [long, setLong] = useState(false);
   // 收起时才量得出有没有被截断；宽度变了（转屏、拉窗口）再量一次
   useLayoutEffect(() => {
-    const el = ref.current;
     if (!el || open) return;
     const ro = new ResizeObserver(() => setLong(el.scrollHeight > el.clientHeight + 2));
     ro.observe(el);
     setLong(el.scrollHeight > el.clientHeight + 2);
     return () => ro.disconnect();
-  }, [text, open]);
+  }, [el, text, open]);
+  const more = long && <button type="button" class="rbt-linkbtn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('收起') : t('展开')}</button>;
+  return { ref, open, more };
+}
+
+/** 备注直接显示在名字下面（像个人简介）：作者、链接、写的内容。超过 3 行先收起，点「展开」看全部。没写过就什么都不显示 */
+export function NotesBio({ kind, id, onEdit }: { kind: SourceKind; id: string; onEdit: () => void }) {
+  void sourcesTick.value;
+  const v = sourceFor(kind, id);
+  const text = [v.author && `${t('作者')} ${v.author}`, ...v.autoLinks.map((l) => `${l.label} ${l.url}`), ...v.links.map((l) => `${l.label} ${l.url}`), v.notes.trim()].filter(Boolean).join('\n');
+  const { ref, open, more } = useClamp(text);
   if (!text) return null;
   return (
     <div class="rbt-bio">
       <div ref={ref} class={`rbt-bio-text ${open ? 'open' : ''}`}><LinkText text={text} /></div>
       <div class="rbt-bio-acts">
-        {long && <button type="button" class="rbt-linkbtn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('收起') : t('展开')}</button>}
+        {more}
         <button type="button" class="rbt-linkbtn" onClick={onEdit}>{t('编辑备注')}</button>
       </div>
     </div>

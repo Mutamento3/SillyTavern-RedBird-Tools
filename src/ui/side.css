@@ -93,6 +93,7 @@ body.rbt-shell #rm_extensions_block > .rbt-sheet-head:has(> .rbt-ext-headslot) >
 .rbt-side-main:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 .rbt-side-rt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .rbt-side-rt > b { font-size: 14px; font-weight: 600; color: var(--t1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rbt-side-pin { margin-right: 6px; font-size: 11px; color: var(--t3); }
 .rbt-side-rt > small { font-size: 12px; color: var(--t3); opacity: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rbt-side-row.off .rbt-side-rt > b { color: var(--t3); }
 .rbt-side-go { flex: none; font-size: 11px; color: var(--t3); }
@@ -165,19 +166,31 @@ textarea.text_pole.rbt-rx-area.code { font-family: ui-monospace, SFMono-Regular,
 .rbt-rx-out > pre { margin: 4px 0 0; padding: 9px 11px; border-radius: 8px; background: var(--g2); color: var(--t1); font: inherit; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow-y: auto; }
 
 /* 扩展 */
-.rbt-ext-kv { display: flex; align-items: center; gap: 12px; min-height: 46px; font-size: 13px; }
+/* 标签、内容的第一行、按钮对齐；内容多高，上下都留一样多。内容最多两行，多的截断 */
+.rbt-ext-kv { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; font-size: 13px; line-height: 20px; }
 .rbt-ext-kv + .rbt-ext-kv { border-top: 1px solid var(--hair); }
-.rbt-ext-kv > span { flex: none; width: 76px; color: var(--t2); }
+.rbt-ext-kv > span { flex: none; min-width: 56px; color: var(--t2); }
 .rbt-ext-kv > a, .rbt-ext-note { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.rbt-ext-note { padding: 10px 0; white-space: pre-wrap; }
+.rbt-ext-kv > a, .rbt-ext-note > div:not(.open) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.rbt-ext-note > div { white-space: pre-wrap; }
 .rbt-ext-note small { font-size: 13px; color: var(--t3); }
+.rbt-ext-note > .rbt-linkbtn { padding: 4px 0 0; }
+/* 按钮好点，但不撑高这一行；不要底色，两行的按钮才不会连成一片 */
+.rbt-ext-kv > .rbt-iconbtn { flex: none; margin: -3px -6px -3px 0; background: none; }
+.rbt-side.phone .rbt-ext-kv > .rbt-iconbtn { margin: -10px -10px -10px 0; }
 h3.rbt-ext-h { margin: 24px 0 8px; font-size: 13px; font-weight: 600; color: var(--t2); }
 .rbt-ext-openown { margin-top: 12px; }
 .rbt-ext-go { align-self: flex-start; margin-bottom: 18px; }
 /* 借来的设置：只显示这一个扩展的；排版是扩展作者的事，不改；输入框和下拉框的底色跟工具箱一样 */
 .rbt-ext-host { border-radius: 12px; background: var(--g2); padding: 10px 14px; font-size: var(--mainFontSize, 15px); line-height: normal; }
+/* 红鸟自己的设置本来就分了几张卡：外面不再套一张。版本在上面已经有了 */
+.rbt-ext-host:has(#rbt_settings.rbt-ext-show) { margin-top: 24px; padding: 0; background: none; }
+.rbt-ext-host #rbt_settings .rbt-set { padding: 0; }
+.rbt-ext-host #rbt_settings .rbt-set-group { background: var(--g2); }
+.rbt-ext-host #rbt_settings .rbt-set-ver { display: none; }
 .rbt-ext-host > :is(#extensions_settings, #extensions_settings2) { width: 100% !important; max-width: none !important; min-width: 0 !important; padding: 0 !important; margin: 0 !important; }
-.rbt-ext-host > :is(#extensions_settings, #extensions_settings2) > :not(.rbt-ext-show) { display: none !important; }
+/* 有的扩展用带 id 的 !important 让某一块总是显示：两个 :not(#…) 只为了让这条比它们强 */
+.rbt-ext-host > :is(#extensions_settings, #extensions_settings2) > :not(.rbt-ext-show):not(#rbt-0):not(#rbt-1) { display: none !important; }
 .rbt-ext-host .rbt-ext-hd:not(.rbt-ext-hdbtn) { display: none !important; }
 .rbt-ext-host .rbt-ext-hdbtn { justify-content: flex-end; pointer-events: none; }
 .rbt-ext-host .rbt-ext-hdbtn :is(b, .inline-drawer-icon) { display: none !important; }
