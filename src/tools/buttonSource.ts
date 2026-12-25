@@ -66,11 +66,13 @@ function scripts(): [string, Set<string>][] {
 }
 
 /** 按钮自己的类名和 id（图标、酒馆通用的不算） */
-const tokens = (el: Element) => [el.id, ...el.classList].filter((c) => c.length > 4 && !/^(fa-|mes_button$|interactable$|menu_button|right_menu_button$)/.test(c));
+export const tokens = (el: Element) => [el.id, ...el.classList].filter((c) => c.length > 4 && !/^(fa-|mes_button$|interactable$|menu_button|right_menu_button$)/.test(c));
 
 /** 是哪个扩展或脚本加的；认不出返回 '' */
-export async function buttonSource(el: Element): Promise<string> {
-  const names = tokens(el);
+export const buttonSource = (el: Element): Promise<string> => sourceOf(tokens(el));
+
+/** 代码里只有一家提到这些名字，就是它加的 */
+export async function sourceOf(names: string[]): Promise<string> {
   const key = names.join(' ');
   if (!key) return '';
   const hit = known.get(key);

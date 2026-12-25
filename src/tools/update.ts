@@ -107,9 +107,12 @@ export async function updateExtension(id: string): Promise<{ ok: true; upToDate:
   }
 }
 
+/** 刷新前要做的事：扩展面板在这里登记，把拨过、还没保存的开关存了，不然刷新后就没了 */
+export const beforeReload: { run?: () => Promise<void> } = {};
+
 /** 刷新页面后新版本才生效：问一句要不要现在刷新。 */
 export async function askReload(): Promise<void> {
-  if (await confirmText(t('更新已安装'), t('刷新页面后启用新版本。现在刷新吗？'), t('刷新页面'), t('稍后'))) location.reload();
+  if (await confirmText(t('更新已安装'), t('刷新页面后启用新版本。现在刷新吗？'), t('刷新页面'), t('稍后'))) { try { await beforeReload.run?.(); } catch (e) { console.warn('[RedBird] before reload', e); } location.reload(); }
   else toast('info', t('下次刷新页面时会换成新版本。'), APP_NAME);
 }
 
@@ -137,10 +140,13 @@ async function afterSelfUpdate(id: string, pulled: boolean): Promise<boolean> {
 }
 
 let updating = false;
+/** 更新和删除一次只做一批：不然先做完的那批提示刷新时，另一批还没做完 */
+const extBusy = (): boolean => deletingPlugins.value || updating || Object.values(pluginStates.value).includes('updating');
 
 /** 一键更新工具箱自己。更新完问要不要刷新页面；失败时说清原因，并给出手动更新的入口。 */
 export async function updateNow(): Promise<void> {
   if (updating) return;
+  if (extBusy()) { toast('info', t('正在更新或删除扩展，完成后再试'), APP_NAME); return; }
   const id = installedId();
   if (!id) { openManager(); return; }
   updating = true;
@@ -184,6 +190,7 @@ export function checkPluginUpdates(ids: string[]): void {
 
 /** 更新这些插件（一个接一个），全部做完后问一次要不要刷新。 */
 export async function updatePlugins(list: { id: string; name: string }[]): Promise<void> {
+  if (extBusy()) { toast('info', t('正在更新或删除扩展，完成后再试'), APP_NAME); return; }
   const set = (id: string, st: PluginState | undefined) => {
     const next = { ...pluginStates.value };
     if (st) next[id] = st; else delete next[id];
@@ -227,7 +234,7 @@ export async function deletePlugin(id: string, name: string, before?: () => Prom
     return;
   }
   if (!(await confirmText(t('删除扩展「{name}」？', { name }), t('将删除扩展文件，无法撤销。删除后页面会刷新。'), t('删除')))) return;
-  if (deletingPlugins.value) return;
+  if (extBusy()) { if (!deletingPlugins.value) toast('info', t('正在更新或删除扩展，完成后再试'), APP_NAME); return; }
   deletingPlugins.value = true;
   try { await before?.(); await ext.deleteExtension(`/${id}`); } finally { setTimeout(() => { deletingPlugins.value = false; }, 1500); } // 酒馆删完 1 秒后刷新页面
 }
@@ -248,7 +255,7 @@ export async function deletePlugins(list: { id: string; name: string }[], after?
   const shared = can.filter((x) => isGlobal(x.id)).length;
   const note = shared ? t('其中 {n} 个是为所有用户安装的，删除后其他用户也不能用。', { n: shared }) : kept ? t('另外 {n} 个是为所有用户安装的，仅管理员可删除。', { n: kept }) : '';
   if (!(await confirmText(t('删除 {n} 个扩展？', { n: can.length }), `${names}　${t('将删除扩展文件，无法撤销。删除后页面会刷新。')}${note}`, t('删除')))) return;
-  if (deletingPlugins.value) return;
+  if (extBusy()) { if (!deletingPlugins.value) toast('info', t('正在更新或删除扩展，完成后再试'), APP_NAME); return; }
   deletingPlugins.value = true;
   const hook = async (id: string): Promise<void> => {
     try {

@@ -8,7 +8,7 @@ import { extButtonHandlers, extDrawers } from '../shell/drawers';
 import { loose } from '../tools/cards/cards';
 import { installPlugin } from '../tools/importer';
 import { sourceFor, sourcesTick } from '../tools/sources';
-import { checkPluginUpdates, deletePlugin, deletePlugins, deletingPlugins, installedId, openManager, pluginRemotes, pluginStates, updatePlugins, type PluginState } from '../tools/update';
+import { beforeReload, checkPluginUpdates, deletePlugin, deletePlugins, deletingPlugins, installedId, openManager, pluginRemotes, pluginStates, updatePlugins, type PluginState } from '../tools/update';
 import { ManageBar, ManageBtn, pickState, Toggle } from '../ui/common';
 import { MoreMenu } from '../ui/Menu';
 import { LinkText, matchText, NotesSection } from '../ui/pages/parts';
@@ -100,7 +100,7 @@ function ExtensionList({ phone, items, cur, onPick }: { phone: boolean; items: E
         <button type="button" class="rbt-btn rbt-side-act" onClick={() => setAdding(true)}><i class="fa-solid fa-plus" aria-hidden="true" /> {t('安装')}</button>
       </SideBar>
       {fresh.length > 1 && !on && (
-        <div class="rbt-side-gate news"><span><b>{t('{n} 个扩展有更新', { n: fresh.length })}</b></span><button type="button" class="rbt-btn rbt-side-act up" disabled={deletingPlugins.value} onClick={() => { void updatePlugins(fresh); }}>{t('全部更新')}</button></div>
+        <div class="rbt-side-gate news"><span><b>{t('{n} 个扩展有更新', { n: fresh.length })}</b></span><button type="button" class="rbt-btn rbt-side-act up" disabled={deletingPlugins.value || items.some((y) => upState(y) === 'updating')} onClick={() => { void updatePlugins(fresh); }}>{t('全部更新')}</button></div>
       )}
       {shown.map((x) => (
         <SideRow key={x.key} id={x.key} name={x.name} sub={subOf(x)} off={!isOn(x)} selected={!phone && x.key === cur} nav={phone}
@@ -127,6 +127,8 @@ function ExtensionList({ phone, items, cur, onPick }: { phone: boolean; items: E
 async function saveSwitches(items: ExtItem[]): Promise<void> {
   for (const x of changedOf(items)) await (want.value[x.key] ? loaded.extensions.enableExtension(x.key, false) : loaded.extensions.disableExtension(x.key, false));
 }
+
+beforeReload.run = () => saveSwitches(extensionItems());
 
 /** 开关、更新都要刷新页面才生效：列表底部一条，加到桌面的网页没有刷新按钮，只能点这里 */
 function ReloadBar({ items }: { items: ExtItem[] }) {
