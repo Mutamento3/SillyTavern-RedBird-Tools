@@ -8,7 +8,7 @@ import { t } from '../../i18n/i18n';
 import { backupTime } from '../../core/cards';
 import { confirmText, ctx, loaded, saveSettings, settings, toast, type Any } from '../../st/st';
 import { refreshEnv } from '../env/env';
-import { archiveVersion, backupCardBook, backupWorld, ensureFullCharacter, entryCount, findChar, worldNames } from './cards';
+import { archiveVersion, backupCardBook, backupWorld, cardUnread, ensureFullCharacter, entryCount, findChar, writeCardBook, worldNames } from './cards';
 
 export type WorldBackup = { file: string; world: string; at: string; card?: string; n?: number };
 
@@ -139,24 +139,18 @@ async function restoreWorld(b: WorldBackup, data: Any): Promise<void> {
   }
 }
 
-/** 和酒馆服务器的 deepMerge 一样：对象逐层合并，数组和其他值整个换掉。让内存里的卡和磁盘上的一样。 */
-function mergeLikeServer(target: Any, source: Any): Any {
-  if (!target || typeof target !== 'object' || Array.isArray(target)) return source;
-  const out: Any = { ...target };
-  for (const [k, v] of Object.entries(source ?? {})) {
-    out[k] = v && typeof v === 'object' && !Array.isArray(v) && out[k] && typeof out[k] === 'object' && !Array.isArray(out[k]) ? mergeLikeServer(out[k], v) : v;
-  }
-  return out;
-}
-
 async function restoreCard(b: WorldBackup, data: Any): Promise<void> {
   const avatar = String(data.rbtBackupOf ?? '');
   try {
     await ensureFullCharacter(avatar);
-  } catch { /* 读不到完整的卡，下面按找不到处理 */ }
+  } catch { /* 下面按没读完整处理 */ }
   const f = findChar(avatar);
   if (!f) {
     toast('error', t('角色卡已删除，没能恢复。'));
+    return;
+  }
+  if (f.char.shallow) {
+    toast('error', cardUnread(f.char.name));
     return;
   }
   const card = f.char.name;
@@ -175,22 +169,7 @@ async function restoreCard(b: WorldBackup, data: Any): Promise<void> {
   if (!await confirmText(t('恢复「{card}」卡里的世界书？', { card }), body, t('恢复'))) return;
   try {
     if (old) await backupCardBook(avatar, b.world, old);
-    const res = await fetch('/api/characters/merge-attributes', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ avatar, data: { character_book: book } }) });
-    if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
-    const merged = mergeLikeServer(old, book);
-    if (f.char.data) f.char.data.character_book = merged;
-    // 酒馆下次保存这张卡时用 json_data 打底（和它自己的 writeExtensionField 一样），不改的话会把旧的写回去
-    if (f.char.json_data) {
-      try {
-        const j = JSON.parse(f.char.json_data);
-        j.data = { ...(j.data ?? {}), character_book: merged };
-        f.char.json_data = JSON.stringify(j);
-        if (Number(ctx().characterId) === f.chid) {
-          const el = document.getElementById('character_json_data') as HTMLTextAreaElement | null;
-          if (el) el.value = f.char.json_data;
-        }
-      } catch { /* json_data 坏了就不动它 */ }
-    }
+    await writeCardBook(f, book);
     refreshEnv();
     archiveVersion.value++;
     toast('success', old ? t('已恢复「{card}」卡里的世界书。恢复前的版本已备份。', { card }) : t('已恢复「{card}」卡里的世界书。', { card }));
