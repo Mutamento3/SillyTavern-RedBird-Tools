@@ -309,6 +309,8 @@ export interface RbtSettings {
   wandMenu?: WandLayout;
   chatMenu?: WandLayout;
   mesMenu?: WandLayout;
+  /** 上面三个菜单里，哪几个用酒馆原来的。没有 = 都用红鸟的 */
+  stMenus?: ('wandMenu' | 'chatMenu' | 'mesMenu')[];
   /** 收起回复开头的思考过程：只改显示和发给 AI 的那份，消息原文和酒馆设置都不动（见 tools/thinkFold.ts）。 */
   thinkFold: boolean;
   /** 聊天里显示每条回复的花费（信息流 › 在聊天里显示）。没设过 = 开；没有花费数据时开着也什么都不显示。 */
@@ -319,7 +321,7 @@ export interface RbtSettings {
   autoCheckPlugins?: boolean;
   /** 置顶的扩展。没设过 = 只有红鸟自己 */
   pinnedPlugins?: string[];
-  /** 悬浮球管理（src/orbs）。off：在设置里关掉了；hidden：藏起来的球，每个是从外到里的选择器；inQr：快速回复那排也放一个按钮。 */
+  /** 悬浮球管理（src/orbs）。off：在设置里关掉了；hidden：藏起来的球，每个是从外到里的选择器；inQr：快速回复那排也放一个按钮，没设过 = 放。 */
   orbs?: { off?: boolean; hidden?: string[][]; inQr?: boolean };
   /** 当作思考的标签名；没有就用默认名单（core/think.ts）。 */
   thinkTags?: string[];
