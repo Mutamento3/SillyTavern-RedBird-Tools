@@ -156,8 +156,47 @@ function injectHeaders(): void {
     const note = document.createElement('span');
     note.className = 'rbt-sheet-note';
     head.insertBefore(note, head.querySelector('.rbt-titlebar-x'));
+    if (GUIDES[d.key]) linkTitle(head, d);
     node.prepend(head);
   }
+}
+
+/** 酒馆官方文档里讲这个面板的那一页。没有对应页面的（预设、背景、角色）标题不能点 */
+const DOCS = 'https://docs.sillytavern.app/';
+const GUIDES: Partial<Record<DrawerKey, string>> = {
+  api: 'usage/api-connections/',
+  persona: 'usage/core-concepts/personas/',
+  extensions: 'extensions/',
+  settings: 'usage/user-settings/',
+  formatting: 'usage/core-concepts/advancedformatting/',
+  worldinfo: 'usage/core-concepts/worldinfo/',
+};
+
+function pointGuide(a: HTMLAnchorElement, page: string, name: string): void {
+  a.href = DOCS + page;
+  a.title = t('酒馆官方说明：{name}（英文网页）', { name });
+  a.setAttribute('aria-label', a.title);
+}
+
+/** 一个面板里有几块内容时，换标题打开的页面 */
+export function setGuide(key: DrawerKey, page: string, name: string): void {
+  GUIDES[key] = page;
+  const a = el(drawerByKey[key])?.querySelector<HTMLAnchorElement>(':scope > .rbt-sheet-head .rbt-titlebar-guide');
+  if (a) pointGuide(a, page, name);
+}
+
+/** 标题变成链接：点「世界书」就打开讲世界书的那一页，后面一个小箭头表示会离开酒馆 */
+function linkTitle(head: HTMLElement, d: DrawerDef): void {
+  const text = head.querySelector('.rbt-titlebar-text');
+  if (!text) return;
+  const a = document.createElement('a');
+  a.className = 'rbt-titlebar-guide';
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  pointGuide(a, GUIDES[d.key]!, d.label);
+  text.replaceWith(a);
+  a.append(text);
+  a.insertAdjacentHTML('beforeend', '<i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>');
 }
 
 /** 某个面板标题栏里的那句说明（标题和 ✕ 之间） */

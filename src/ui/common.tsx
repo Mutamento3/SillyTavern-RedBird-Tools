@@ -101,10 +101,10 @@ export function Empty({ children }: { children: ComponentChildren }) {
   return <div class="rbt-empty">{children}</div>;
 }
 
-export function Toggle({ checked, onChange, title, disabled }: { checked: boolean; onChange: (v: boolean) => void; title?: string; disabled?: boolean }) {
+export function Toggle({ checked, onChange, title, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; title?: string; /** 读屏念的名字 */ label?: string; disabled?: boolean }) {
   return (
     <label class={`rbt-switch ${disabled ? 'disabled' : ''}`} title={title}>
-      <input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(e) => onChange((e.currentTarget as HTMLInputElement).checked)} />
+      <input type="checkbox" role="switch" aria-label={label} checked={checked} disabled={disabled} onChange={(e) => onChange((e.currentTarget as HTMLInputElement).checked)} />
       <span />
     </label>
   );
@@ -170,7 +170,7 @@ export function Tag({ children, tone, color, title, class: cls }: { children: Co
 /**
  * 管理（多选）时底部浮着的那一条：首页的角色、全局工具箱的各个库、全局正则，以后的世界书条目，都用这一个。
  * 最左边一个圆形勾选（和每一行的勾选一样）+「全选」：点它全选，全选了再点取消全选；选了一部分时勾里是一条横线。选了几个看「删除 (2)」上的数字。
- * 选了才出现对选中的操作（按字宽，删除放最后、红字，写着删几个：「删除 (2)」），最右边 ✕ 退出管理（和顶上的「退出管理」一样）。
+ * 对选中的操作一直摆着，没选时是灰的，这样一进来就知道能做什么（按字宽，删除放最后、红字，写着删几个：「删除 (2)」），最右边 ✕ 退出管理（和顶上的「退出管理」一样）。
  * 这条占满列表的宽度；条上的按钮按字宽。手机上操作在第二行。
  */
 export function ManageBar({ label, count, all, onExit, end, children }: {
@@ -194,7 +194,7 @@ export function ManageBar({ label, count, all, onExit, end, children }: {
         <span class={`rbt-mbar-check ${all.state}`} aria-hidden="true">{mark && <i class={`fa-solid ${mark}`} />}</span>
         <span class="rbt-mbar-count">{count ?? t('全选')}</span>
       </button>
-      {children && (end || all.state !== 'none') && <div class="rbt-mbar-acts">{children}</div>}
+      {children && <div class="rbt-mbar-acts">{children}</div>}
       {end ? <div class="rbt-mbar-end">{end}</div> : onExit && (
         <button type="button" class="rbt-mbar-exit" title={t('退出管理')} aria-label={t('退出管理')} onClick={onExit}><i class="fa-solid fa-xmark" /></button>
       )}

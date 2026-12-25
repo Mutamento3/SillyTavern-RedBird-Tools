@@ -13,6 +13,8 @@ import { t } from '../i18n/i18n';
 import { askText, confirmText, ctx, toast } from '../st/st';
 import { CheckRow, Empty, Tag, ManageBar, ManageBtn, ManageSeg, pickState, Toggle, useBatch, useTokenCount } from '../ui/common';
 import { isPhone, MoreMenu, type MoreItem } from '../ui/Menu';
+import { nudgeRow } from '../core/rows';
+import { dragRow } from '../ui/dragRow';
 import { ListBar, scrollBox, SideBar, SideFilter } from '../ui/SidePanel';
 import { MenuAct, MenuLine, Popup, Select, type Opt } from '../ui/pages/setupParts';
 import { NotesBio, NotesSection } from '../ui/pages/parts';
@@ -54,7 +56,7 @@ export const nameOf = (p: Prompt): string => { const b = BUILTIN[p.identifier]; 
 /** 自动填内容的条目，内容从哪来 */
 export const SOURCE: Record<string, string> = {
   charDescription: t('内容来自角色卡，要改请到角色卡里改。'), charPersonality: t('内容来自角色卡，要改请到角色卡里改。'), scenario: t('内容来自角色卡，要改请到角色卡里改。'), dialogueExamples: t('内容来自角色卡，要改请到角色卡里改。'),
-  personaDescription: t('内容来自现在用的人设，要改请到「人设」里改。'), worldInfoBefore: t('内容来自世界书，要改请到「世界书」里改。'), worldInfoAfter: t('内容来自世界书，要改请到「世界书」里改。'), chatHistory: t('内容是这个聊天的消息。'),
+  personaDescription: t('内容来自当前人设，要改请到「人设」里改。'), worldInfoBefore: t('内容来自世界书，要改请到「世界书」里改。'), worldInfoAfter: t('内容来自世界书，要改请到「世界书」里改。'), chatHistory: t('内容是这个聊天的消息。'),
 };
 const inChat = (p: Prompt) => Number(p.injection_position) === 1;
 export const placeOf = (p: Prompt) => (inChat(p) ? t('聊天记录里 · 深度 {n}', { n: p.injection_depth ?? 4 }) : t('按顺序'));
@@ -118,7 +120,7 @@ export function PresetPage({ name, phone, embedded, onMoved, onGone }: {
       <Head name={name} live={live} dirty={dirty} using={using} locked={managing} embedded={embedded} onCards={() => setTab('more')} onMoved={onMoved} onGone={onGone} />
       {!using && (
         <div class="rbt-ps-note">
-          <span>{isChatApi() ? t('没在用，提示词和正则只能看。') : t('没在用，正则只能看。')}</span>
+          <span>{isChatApi() ? t('非当前预设，提示词和正则仅可查看。') : t('非当前预设，正则仅可查看。')}</span>
           <button type="button" class="rbt-btn rbt-btn-primary rbt-btn-small" disabled={busy} onClick={async () => { setBusy(true); try { await switchTo(name); } finally { setBusy(false); } }}>{t('换成这个预设')}</button>
         </div>
       )}
@@ -213,6 +215,7 @@ function PromptsTab({ name, phone, managing, setManaging }: { name: string; phon
     const live = ids.filter((id) => order().some((e) => e.identifier === id));
     // 分组里的条目要排在一起：移进去就排到那一组的最后
     const g = to ? (units.find((u) => u.kind === 'group' && u.g.id === to) as GroupUnit | undefined) : undefined;
+    if (g && !g.items.length) { gather(live, to!); return; }
     writeGroups((x) => { for (const id of live) if (to) x.prompts[id] = { groupId: to }; else delete x.prompts[id]; });
     const set = new Set(live);
     if (g) {
@@ -223,14 +226,9 @@ function PromptsTab({ name, phone, managing, setManaging }: { name: string; phon
     // 移出来的排到原来那组后面：留在组中间的话，列表里看到的先后和发送的先后就不一样了
     reorder(units.flatMap((u) => { const ids = (u.kind === 'group' ? u.items : [u.item]).filter((i) => !i.loose).map((i) => i.p.identifier); return [...ids.filter((i) => !set.has(i)), ...ids.filter((i) => set.has(i))]; }));
   };
-  const toNewGroup = async (ids: string[]) => {
-    const v = await askText(t('新建分组'), '', t('新建'));
-    if (!v) return;
-    const id = newGroupId();
-    const live = ids.filter((i) => order().some((e) => e.identifier === i));
-    if (!live.length) { toast('info', t('先开启这条提示词，再放进分组。')); return; }
-    writeGroups((x) => { x.groups.push({ id, name: v, enabled: true }); for (const i of live) x.prompts[i] = { groupId: id }; });
-    // 排到一起：放在选中的第一条那里；它原来在别的组里，就放在那组后面，不把那组拆开
+  /** 放进一个还空着的组：排到一起，放在选中的第一条那里；它原来在别的组里，就放在那组后面，不把那组拆开 */
+  const gather = (live: string[], to: string) => {
+    writeGroups((x) => { for (const i of live) x.prompts[i] = { groupId: to }; });
     const set = new Set(live);
     let put = false;
     reorder(units.flatMap((u) => {
@@ -239,6 +237,24 @@ function PromptsTab({ name, phone, managing, setManaging }: { name: string; phon
       if (here) put = true;
       return [...own.filter((i) => !set.has(i)), ...(here ? flatten(units).map((i) => i.p.identifier).filter((i) => set.has(i)) : [])];
     }));
+  };
+  /** 「新建 › 分组」：先建一个空的，排在列表最上面，进「管理」挑要放进去的提示词 */
+  const addGroup = async () => {
+    const v = await askText(t('新建分组'), '', t('新建'));
+    if (!v) return;
+    writeGroups((x) => { x.groups.push({ id: newGroupId(), name: v, enabled: true }); });
+    changed();
+    setQ(''); setFilter('all'); setManaging(true);
+    toast('info', t('已新建分组「{name}」。勾选提示词，再点「移到分组」放进去。', { name: v }));
+  };
+  const toNewGroup = async (ids: string[]) => {
+    const v = await askText(t('新建分组'), '', t('新建'));
+    if (!v) return;
+    const id = newGroupId();
+    const live = ids.filter((i) => order().some((e) => e.identifier === i));
+    if (!live.length) { toast('info', t('先开启这条提示词，再放进分组。')); return; }
+    writeGroups((x) => { x.groups.push({ id, name: v, enabled: true }); });
+    gather(live, id);
     openGroups.value = new Set([...openGroups.value, id]);
     setPicked(new Set());
   };
@@ -256,11 +272,8 @@ function PromptsTab({ name, phone, managing, setManaging }: { name: string; phon
   const nudge = (i: number, dir: 1 | -1) => {
     const { kind, id } = rows[i].row;
     requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(`${kind}:${id}`)}"] .rbt-ps-grip`)?.focus());
-    const tops = rows.flatMap((x, k) => (x.row.kind === 'group' || !x.row.group ? [k] : []));
-    if (rows[i].row.kind !== 'group') { if (i + dir >= 0 && i + dir < rows.length) drop(i, dir < 0 ? i - 1 : i + 2); return; }
-    const k = tops.indexOf(i);
-    if (dir < 0 ? k <= 0 : k >= tops.length - 1) return;
-    const at = dir < 0 ? tops[k - 1] : tops[k + 2] ?? rows.length;
+    const at = nudgeRow(rows.map((x) => x.row), i, dir);
+    if (at === null) return;
     if (at >= n) setN(at + STEP); // 越过一个很长的组，会落到还没画的地方：先多画一些，焦点才跟得上
     drop(i, at);
   };
@@ -271,7 +284,7 @@ function PromptsTab({ name, phone, managing, setManaging }: { name: string; phon
     if (row.kind === 'group') {
       const ids = (u as GroupUnit).items.map((x) => x.p.identifier);
       return managing
-        ? <PickLine key={`g:${row.id}`} i={i} id={`group:${row.id}`} name={g!.name} sub={t('{n} 条', { n: ids.length })} group open={isOpen(g!.id)} state={pickState(ids.filter((x) => picked.has(x)).length, ids.length)} onPick={() => pick(ids)} onFold={searching ? undefined : () => flip(openGroups, g!.id)} onDrop={searching ? undefined : drop} onNudge={nudge} total={rows.length} list={list} menu={<GroupMenu g={g!} />} />
+        ? <PickLine key={`g:${row.id}`} i={i} id={`group:${row.id}`} name={g!.name} sub={t('{n} 条', { n: ids.length })} off={g!.enabled === false} group open={isOpen(g!.id)} state={pickState(ids.filter((x) => picked.has(x)).length, ids.length)} onPick={() => pick(ids)} onFold={searching ? undefined : () => flip(openGroups, g!.id)} onDrop={searching ? undefined : drop} onNudge={nudge} total={rows.length} list={list} menu={<GroupMenu g={g!} />} />
         : <GroupRow key={`g:${row.id}`} u={u as GroupUnit} full={units.find((x) => x.kind === 'group' && x.g.id === g!.id) as GroupUnit} open={isOpen(g!.id)} onFold={searching ? undefined : () => flip(openGroups, g!.id)} />;
     }
     const p = item!.p;
@@ -300,7 +313,9 @@ function PromptsTab({ name, phone, managing, setManaging }: { name: string; phon
     <>
       <Squeeze />
       <ListBar cls="rbt-ps-tools" line phone={phone} q={q} setQ={setQ} placeholder={t('搜索提示词')} managing={managing} onManage={() => (managing ? stop() : setManaging(true))}
-        add={<button type="button" class="rbt-btn rbt-side-act" title={t('新建提示词')} onClick={add}><i class="fa-solid fa-plus" aria-hidden="true" /> {t('新建')}</button>}
+        add={canEditGroups()
+          ? <MoreMenu title={t('新建')} items={[{ icon: 'fa-file-lines', text: t('新建提示词'), onClick: add }, { icon: 'fa-folder-plus', text: t('新建分组'), next: true, onClick: () => { void addGroup(); } }]}><span class="rbt-btn rbt-side-act"><i class="fa-solid fa-plus" aria-hidden="true" /> {t('新建')}</span></MoreMenu>
+          : <button type="button" class="rbt-btn rbt-side-act" title={t('新建提示词')} onClick={add}><i class="fa-solid fa-plus" aria-hidden="true" /> {t('新建')}</button>}
         filter={filter} onFilter={setFilter} filters={[{ value: 'all', label: `${t('全部')} ${hits.length}` }, { value: 'on', label: t('已开启 {n}', { n: nOn }) }, { value: 'off', label: t('已关闭 {n}', { n: hits.length - nOn }) }]} />
       <div class="rbt-ps-list" role="list" ref={list}>
         {!found.length && !shown.length && <Empty>{t('没有符合的提示词。')}</Empty>}
@@ -373,7 +388,7 @@ function Head({ name, live, dirty, using, locked, embedded, onCards, onMoved, on
       <div class="rbt-wi-bio">
         <div class="rbt-wi-owner">
           {name === global && <Tag>{t('全局')}</Tag>}
-          {embedded && using && <Tag tone="now">{t('正在用')}</Tag>}
+          {embedded && using && <Tag tone="now">{t('当前')}</Tag>}
           <button type="button" class="rbt-wi-ownerbtn" onClick={onCards}>
             <BookFaces cards={cards} /><span class="rbt-wi-owner-t">{cards.length ? t('绑定 {n} 张卡', { n: cards.length }) : t('没有绑定角色卡')}</span><i class="fa-solid fa-chevron-right" aria-hidden="true" />
           </button>
@@ -463,6 +478,9 @@ function GroupMenu({ g }: { g: Group }) {
   return <MoreMenu title={g.name} items={items} />;
 }
 
+/** 分组名前面的文件夹：一眼和单条提示词分开 */
+const GroupIcon = ({ open }: { open: boolean }) => <i class={`fa-solid ${open ? 'fa-folder-open' : 'fa-folder'} rbt-ps-gicon`} aria-hidden="true" />;
+
 /** u：筛选后的；full：整组。开着几条、共几条按整组算 */
 function GroupRow({ u, full, open, onFold }: { u: GroupUnit; full: GroupUnit; open: boolean; onFold?: () => void }) {
   const g = u.g;
@@ -481,6 +499,7 @@ function GroupRow({ u, full, open, onFold }: { u: GroupUnit; full: GroupUnit; op
       <Chev open={open} disabled={!onFold} onClick={fold} />
       {!groupsLive() ? <span /> : <Toggle checked={!off} title={`${g.name} · ${off ? t('整组已关闭') : t('整组已开启')}`} onChange={(v) => toggleGroup(g, v)} />}
       <button type="button" class="rbt-ps-fold" disabled={!onFold} aria-expanded={open} onClick={fold}>
+        <GroupIcon open={open} />
         <span class="rbt-ps-gname">{g.name || t('（没有名字）')}</span>
         <span class="rbt-ps-n">{on.length}/{full.items.length}</span>
         {!open && !off && on.length > 0 && <span class="rbt-ps-sub">{on.length > 3 ? t('已开：{names}等 {n} 条', { names, n: on.length }) : t('已开：{names}', { names })}</span>}
@@ -612,68 +631,13 @@ function PickLine({ i, id, seq, name, sub, group, inner, off, open, state, onPic
       <button type="button" class="rbt-ps-pickmain" aria-pressed={state === 'all' ? true : state === 'some' ? 'mixed' : false} onClick={onPick}>
         <span class={`rbt-mbar-check ${state}`} aria-hidden="true">{state !== 'none' && <i class={`fa-solid ${state === 'all' ? 'fa-check' : 'fa-minus'}`} />}</span>
         {!group && <span class="rbt-ps-seq">{seq}</span>}
-        <span class="rbt-wi-main"><span class="rbt-wi-title"><span class="rbt-wi-name">{name}</span>{group && <span class="rbt-ps-n">{sub}</span>}</span>{!group && sub && <span class="rbt-ps-sub">{sub}</span>}</span>
+        <span class="rbt-wi-main"><span class="rbt-wi-title">{group && <GroupIcon open={!!open} />}<span class="rbt-wi-name">{name}</span>{group && <span class="rbt-ps-n">{sub}</span>}</span>{!group && sub && <span class="rbt-ps-sub">{sub}</span>}</span>
       </button>
+      {/* 开关换成了勾选框：开着还是关着写在右边 */}
+      {(!group || off) && <span class="rbt-side-st">{off ? t('已关闭') : t('已开启')}</span>}
       {menu}
       {onDrop && <button type="button" class="rbt-ps-grip" title={t('拖动排序')} aria-label={t('拖动「{name}」排序，或用上下方向键', { name })} onPointerDown={start}
         onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); onNudge(i, e.key === 'ArrowUp' ? -1 : 1); } }}><i class="fa-solid fa-grip-lines" aria-hidden="true" /></button>}
     </div>
   );
-}
-
-/** 拖一行：一条线标出会放到哪；靠近上下边时自动滚。松手才改顺序，按 Esc 或被系统打断就不动 */
-function dragRow(e: PointerEvent, from: number, box: HTMLElement, total: number, done: (from: number, at: number, out: boolean) => void): void {
-  if (e.button) return;
-  e.preventDefault();
-  const grip = e.currentTarget as HTMLElement;
-  const el = grip.closest<HTMLElement>('[data-row]')!;
-  const scroller = scrollBox(box)!;
-  const whole = el.classList.contains('group');
-  const line = document.createElement('div');
-  line.className = 'rbt-ps-dropline';
-  el.classList.add('dragging');
-  grip.setPointerCapture(e.pointerId);
-  let y = e.clientY, at = from, raf = 0;
-  let out = !el.classList.contains('inner'); // 放在展开的组的末尾时：在底板里面 = 进组，在底板下面 = 组外面
-  const place = () => {
-    // 拖一整组：只能放在组和组之间，不放进别的组里
-    const rows = [...box.querySelectorAll<HTMLElement>(whole ? '[data-row]:not(.inner)' : '[data-row]')];
-    const next = rows.find((r) => { const b = r.getBoundingClientRect(); return y < b.top + b.height / 2; });
-    const drawn = box.querySelectorAll<HTMLElement>('[data-row]');
-    at = next ? Number(next.dataset.row) : Math.min(total, Number(drawn[drawn.length - 1]?.dataset.row ?? from) + 1);
-    const area = box.getBoundingClientRect();
-    let top = next ? next.getBoundingClientRect().top - 3 : area.bottom - 2;
-    let left = next?.classList.contains('inner') ? next.getBoundingClientRect().left : area.left;
-    out = false;
-    const above = box.querySelector<HTMLElement>(`[data-row="${at - 1}"]`), wrap = above?.closest('.rbt-ps-wrap');
-    if (!whole && wrap && !next?.classList.contains('inner')) {
-      const end = wrap.getBoundingClientRect().bottom;
-      out = y > end || !wrap.querySelector('.rbt-ps-pick.group > .rbt-wi-chev[aria-expanded="true"]');
-      if (!out) { top = end - 4; left = above!.classList.contains('inner') ? above!.getBoundingClientRect().left : left + 36; }
-    }
-    line.style.left = `${left - area.left}px`;
-    line.style.transform = `translateY(${top - area.top}px)`;
-  };
-  const tick = () => {
-    const b = scroller.getBoundingClientRect();
-    const top = box.parentElement?.querySelector('.rbt-ps-tools')?.getBoundingClientRect().bottom ?? b.top; // 搜索和筛选停在上面，盖住的地方不算
-    const d = y < top + 50 ? -10 : y > b.bottom - 110 ? 10 : 0;
-    if (d) { scroller.scrollTop += d; place(); }
-    raf = requestAnimationFrame(tick);
-  };
-  // 真的拖动了才算：按一下就松开，什么都不变，也不自动滚
-  const move = (x: PointerEvent) => {
-    if (!raf) { if (Math.abs(x.clientY - y) < 4) return; box.append(line); raf = requestAnimationFrame(tick); }
-    y = x.clientY; place();
-  };
-  const stop = (ok: boolean) => {
-    cancelAnimationFrame(raf);
-    grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', cancel); document.removeEventListener('keydown', esc, true);
-    line.remove(); el.classList.remove('dragging');
-    if (ok && raf) done(from, at, out);
-  };
-  const up = () => stop(true);
-  const cancel = () => stop(false);
-  const esc = (k: KeyboardEvent) => { if (k.key === 'Escape') { k.stopPropagation(); stop(false); } };
-  grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', cancel); document.addEventListener('keydown', esc, true);
 }

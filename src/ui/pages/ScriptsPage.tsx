@@ -8,6 +8,7 @@
 import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { cardGroup, presetGroup, countRunning, countScripts, currentGroups, presetsWithScripts, cardsWithScripts, setGroupAllowed, setNodeEnabled, thInstalled, thTick, type ThGroup, type ThScript } from '../../tools/scripts/th';
+import { thumbnailUrl } from '../../tools/cards/cards';
 import { guessFrontend } from '../../tools/scripts/frontend';
 import { Empty, NavRow, Tag, Toggle } from '../common';
 import { openScriptManager } from './GlobalPage';
@@ -16,7 +17,7 @@ import { ScopePage } from './scope';
 import { GLOBAL_TAB_LABELS, openDetail } from '../views';
 import { t } from '../../i18n/i18n';
 
-const KIND_TITLE = (g: ThGroup) => (g.kind === 'global' ? t('全局脚本') : g.kind === 'preset' ? t('正在用的预设：{name}', { name: g.label }) : t('正在聊的角色卡：{name}', { name: g.label }));
+const KIND_TITLE = (g: ThGroup) => (g.kind === 'global' ? t('全局脚本') : g.kind === 'preset' ? t('当前预设：{name}', { name: g.label }) : t('正在聊的角色卡：{name}', { name: g.label }));
 const KIND_HINT = (g: ThGroup) => (g.kind === 'global' ? t('酒馆助手（JS-Slash-Runner）的脚本，装了酒馆助手才会运行 · 所有聊天都运行') : g.kind === 'preset' ? t('使用此预设时运行') : t('与这个角色聊天时运行'));
 
 /**
@@ -163,7 +164,7 @@ export function ScriptsPage() {
         {curCard && <ScriptGroupSection g={curCard} hint={runHint(curCard)} />}
         <Section title={curCard ? t('其他含脚本的角色卡') : t('含脚本的角色卡')} hint={t('和对应的角色聊天时运行')}>
           {otherCards.map((c) => (
-            <NavRow key={c.avatar} title={c.name} sub={t('{n} 个脚本', { n: c.count })} trailing={!c.allowed ? <Tag tone="bad">{t('未允许运行')}</Tag> : undefined}
+            <NavRow key={c.avatar} img={thumbnailUrl(c.avatar)} title={c.name} sub={t('{n} 个脚本', { n: c.count })} trailing={!c.allowed ? <Tag tone="bad">{t('未允许运行')}</Tag> : undefined}
               onClick={() => openDetail({ kind: 'card', avatar: c.avatar }, back, t('脚本'))} />
           ))}
           {!otherCards.length && <small class="rbt-muted">{curCard ? t('没有其他含脚本的角色卡。') : t('暂无含脚本的角色卡。')}</small>}

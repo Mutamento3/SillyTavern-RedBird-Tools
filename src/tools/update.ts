@@ -8,7 +8,7 @@ import { t, uiLang } from '../i18n/i18n';
 import { signal } from '@preact/signals';
 import { updateResult } from '../core/updateResult';
 import { compareVersion } from '../core/version';
-import { APP_NAME, confirmText, ctx, loaded, stModule, toast } from '../st/st';
+import { APP_NAME, confirmText, ctx, escHtml, loaded, stModule, toast } from '../st/st';
 
 const REMOTE = 'https://raw.githubusercontent.com/RebBirdTD/SillyTavern-RedBird-Tools/main/manifest.json';
 const REPO = 'https://github.com/RebBirdTD/SillyTavern-RedBird-Tools';
@@ -16,13 +16,17 @@ const DAY_KEY = 'rbt-update-checked';
 const SKIP_KEY = 'rbt-update-skip';
 
 /** This extension's id as ST loaded it, e.g. 'third-party/SillyTavern-RedBird-Tools' (folder names differ between installs). */
-function installedId(): string | null {
+export function installedId(): string | null {
   const names: string[] = loaded.extensions?.extensionNames ?? [];
+  // 先看这份代码是从哪个文件夹跑起来的，最准
+  const here = new URL(import.meta.url).pathname;
+  const mine = names.find((n) => n.startsWith('third-party/') && here.startsWith(`/scripts/extensions/third-party/${encodeURIComponent(n.slice(12))}/`));
+  if (mine) return mine;
   for (const n of names) {
     if (!n.startsWith('third-party/')) continue;
     try {
       const m = loaded.extensions?.getExtensionManifest?.(n);
-      if (m && (m.display_name === APP_NAME || String(m.homePage ?? '').includes('SillyTavern-RedBird-Tools'))) return n;
+      if (m && (m.display_name === '红鸟工具箱 RedBird Toolbox' || String(m.homePage ?? '').includes('SillyTavern-RedBird-Tools'))) return n;
     } catch { /* ignore */ }
   }
   return null;
@@ -208,11 +212,14 @@ export async function updatePlugins(list: { id: string; name: string }[]): Promi
   } finally { if (own) updating = false; }
 }
 
+/** 正在删：这时刷新页面会把它打断，所以面板里的更新、删除、保存并刷新都先不能点 */
+export const deletingPlugins = signal(false);
+
 /**
  * 删除一个插件：先问一句，再用酒馆自己的删除（和「管理扩展程序」里点删除一样，会先跑插件自己的 delete 钩子），
  * 删完酒馆自己刷新页面。给所有用户装的插件只有管理员能删，酒馆的删除不报错，所以先拦下。
  */
-export async function deletePlugin(id: string, name: string): Promise<void> {
+export async function deletePlugin(id: string, name: string, before?: () => Promise<void>): Promise<void> {
   const ext = loaded.extensions;
   if (!ext?.deleteExtension) { openManager(); return; }
   if (isGlobal(id) && (await stModule('/scripts/user.js'))?.isAdmin?.() === false) {
@@ -220,7 +227,51 @@ export async function deletePlugin(id: string, name: string): Promise<void> {
     return;
   }
   if (!(await confirmText(t('删除扩展「{name}」？', { name }), t('将删除扩展文件，无法撤销。删除后页面会刷新。'), t('删除')))) return;
-  await ext.deleteExtension(`/${id}`);
+  if (deletingPlugins.value) return;
+  deletingPlugins.value = true;
+  try { await before?.(); await ext.deleteExtension(`/${id}`); } finally { setTimeout(() => { deletingPlugins.value = false; }, 1500); } // 酒馆删完 1 秒后刷新页面
+}
+
+/**
+ * 一次删除几个。酒馆的 deleteExtension 删完一个，1 秒后就刷新页面，不能一个接一个地调；
+ * 所以照它的步骤自己来：先跑扩展自己的 delete 钩子（最多等 5 秒），再请求删除接口，全部做完存一次设置、刷新。
+ * after：删完、刷新前要做的事（存还没生效的开关，刷新后不会丢），传给它删掉了哪些。
+ */
+export async function deletePlugins(list: { id: string; name: string }[], after?: (gone: string[]) => Promise<void>): Promise<void> {
+  const ext = loaded.extensions;
+  if (!ext?.deleteExtension) { openManager(); return; }
+  const admin = (await stModule('/scripts/user.js'))?.isAdmin?.() !== false;
+  const can = list.filter((x) => admin || !isGlobal(x.id));
+  const kept = list.length - can.length;
+  if (!can.length) { toast('error', t('没能删除。仅管理员可删除为所有用户安装的扩展。'), APP_NAME, { timeOut: 10000 }); return; }
+  const names = can.map((x) => `「${x.name}」`).join('');
+  const shared = can.filter((x) => isGlobal(x.id)).length;
+  const note = shared ? t('其中 {n} 个是为所有用户安装的，删除后其他用户也不能用。', { n: shared }) : kept ? t('另外 {n} 个是为所有用户安装的，仅管理员可删除。', { n: kept }) : '';
+  if (!(await confirmText(t('删除 {n} 个扩展？', { n: can.length }), `${names}　${t('将删除扩展文件，无法撤销。删除后页面会刷新。')}${note}`, t('删除')))) return;
+  if (deletingPlugins.value) return;
+  deletingPlugins.value = true;
+  const hook = async (id: string): Promise<void> => {
+    try {
+      const dir = `/scripts/extensions/third-party/${id}`;
+      const m = await (await fetch(`${dir}/manifest.json`)).json();
+      const fn = m?.hooks?.delete;
+      if (fn && m.js) await Promise.race([(await import(/* @vite-ignore */ `${dir}/${m.js}`))[fn]?.(), new Promise((r) => { setTimeout(r, 5000); })]);
+    } catch (e) { console.warn('[RedBird] delete hook', id, e); }
+  };
+  const failed: string[] = [];
+  const gone: string[] = [];
+  for (const x of can) {
+    await hook(x.id);
+    try {
+      const res = await fetch('/api/extensions/delete', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ extensionName: x.id, global: isGlobal(x.id) }) });
+      if (!res.ok) throw new Error(String(res.status));
+      gone.push(x.id);
+    } catch { failed.push(x.name); }
+  }
+  // 没删掉的先说清楚：刷新后提示就看不到了
+  if (failed.length) await ctx().Popup?.show?.text?.(escHtml(t('没能删除：{names}', { names: failed.join(t('、')) })), escHtml(t('请再试一次，或在酒馆的「管理扩展程序」里删除。')));
+  if (!gone.length) deletingPlugins.value = false;
+  else { try { await after?.(gone); } catch (e) { console.warn('[RedBird] save switches', e); } await (await stModule('/script.js'))?.saveSettings?.(); location.reload(); }
 }
 
 /** 问一句要不要更新到这个版本，点「更新」就更新。 */
