@@ -123,6 +123,13 @@ export function canSwitchChat(): boolean {
   return false;
 }
 
+/**
+ * TauriTavern 开了「聊天 DOM 虚拟化」：聊天里只留屏幕附近的几楼，滚动时由 TT 换上换下、保持位置。
+ * 这时 #chat 里直接放的只能是 TT 管的东西，插件往里放别的，虚拟化就会停（TT 的 docs/API/ChatSurface.md）。
+ * 凡是往 #chat 里直接放东西、加载旧楼层、替玩家补滚动位置的功能，都要先看这个。
+ */
+export const hostManagesChat = (): boolean => (window as Any).__TAURITAVERN__?.api?.chatSurface?.isManagedOwnershipRequired?.() === true;
+
 export function chatBusy(): boolean {
   if (ctx().isGenerating?.()) return true;
   if (document.querySelector('#chat :is(.edit_textarea, .reasoning_edit_textarea)')) return true;
@@ -146,9 +153,10 @@ async function redrawChat(): Promise<void> {
   const top = box.getBoundingClientRect().top;
   const seen = rows.find((el) => el.getBoundingClientRect().bottom > top);
   const from = seen?.getBoundingClientRect().top ?? 0;
-  const keepPlace = (): void => {
+  const keepPlace = (late = false): void => {
     if (atEnd) box.scrollTop = box.scrollHeight;
-    else if (seen) box.scrollTop += seen.getBoundingClientRect().top - from;
+    // TT 虚拟化：楼层变高变矮时它自己会补，马上再补一次就跳走了；等它补完再看差多少
+    else if (seen && (late || !hostManagesChat())) box.scrollTop += seen.getBoundingClientRect().top - from;
   };
   let media = false;
   for (const el of rows) {
@@ -161,7 +169,7 @@ async function redrawChat(): Promise<void> {
   }
   keepPlace();
   // 有图片时，酒馆最多等 0.2 秒把图片放好，再按旧位置滚一次：等它滚完再对回来
-  if (media) setTimeout(() => { if (box.contains(seen ?? null)) keepPlace(); }, 300);
+  if (media) setTimeout(() => { if (box.contains(seen ?? null)) keepPlace(true); }, 300);
   // 换内容时，酒馆助手画在消息里的前端（状态栏、小手机这类）也没了。发酒馆自己打开聊天时的「聊天已载入」，它收到后会全部再画一遍。
   // 不发「显示更多消息」：那时它只补没画过的楼层，以为画过的还在，状态栏就空了。
   // 也不逐条发「消息改了」「画好了」：自动翻译、自动总结、自动朗读会当成新内容再做一遍
