@@ -723,7 +723,7 @@ export function exportArchive(): void {
   const file: ArchiveFile = {
     format: ARCHIVE_FORMAT, version: 1, exportedAt: new Date().toISOString(),
     cards: s.cards, profiles: s.profiles, regexOwners: s.regexOwners,
-    presetInfo: s.presetInfo, pluginInfo: s.pluginInfo, worldSources: s.worldSources, themeInfo: s.themeInfo,
+    presetInfo: s.presetInfo, pluginInfo: s.pluginInfo, worldSources: s.worldSources, themeInfo: s.themeInfo, personaInfo: s.personaInfo,
   };
   void saveFiles([new File([JSON.stringify(file, null, 2)], `RedBird-${t('角色档案@@文件名')}-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' })]);
 }
@@ -734,6 +734,8 @@ export async function importArchive(text: string, mode: 'merge' | 'overwrite'): 
   if (mode === 'overwrite') {
     const ok = await confirmText(t('用文件里的档案替换现在的？'), t('现在所有的角色档案、记住的配套、正则归属，以及预设、世界书、扩展和美化的来源，都会换成文件里的。现在的会被替换，不能撤销。想留一份的话，先点「导出」。'), t('覆盖'));
     if (!ok) return;
+    // 旧版文件里没有人设文件夹，要留着现在的：先取回别的设备刚改的，下面整个替换时才不会丢
+    if (!inc.personaInfo) await syncStore();
   }
   s.cards = mergeRecords(s.cards, inc.cards, mode, (v) => v.updatedAt ?? '');
   s.profiles = mergeRecords(s.profiles, inc.profiles as Record<string, EnvProfile>, mode, (v) => v.updatedAt ?? v.savedAt ?? '');
@@ -742,6 +744,8 @@ export async function importArchive(text: string, mode: 'merge' | 'overwrite'): 
   s.pluginInfo = mergeRecords(s.pluginInfo, inc.pluginInfo ?? {}, mode, (v) => v.updatedAt ?? '');
   s.worldSources = mergeRecords(s.worldSources, inc.worldSources ?? {}, mode, (v) => v.updatedAt ?? '');
   s.themeInfo = mergeRecords(s.themeInfo, inc.themeInfo ?? {}, mode, (v) => v.updatedAt ?? '');
+  // 旧版导出的文件里没有人设文件夹：覆盖导入时也留着现在的
+  if (inc.personaInfo) s.personaInfo = mergeRecords(s.personaInfo, inc.personaInfo, mode, (v) => v.updatedAt ?? '');
   saveSettings();
   // 覆盖导入：文件里的就是全部，直接写进工具箱自己的存档，不和旧的合并
   if (mode === 'overwrite') { s.deleted = {}; void syncStore(true); }

@@ -6,6 +6,8 @@
  */
 import { t, uiLang } from '../i18n/i18n';
 import { APP_NAME, chatId, confirmText, ctx, currentCharacter, loaded, stModule, toast, type Any } from './st';
+import type { SourceRecord } from '../core/cards';
+import { restoreSource, setSeries, sourceFor, takeSource } from '../tools/sources';
 
 const pu = (): Any => ctx().powerUserSettings ?? {};
 export const currentPersona = (): string => String(loaded.personas?.user_avatar ?? '');
@@ -254,7 +256,7 @@ export async function deletePersonas(ids: string[], onUndo: () => void, onStart?
   const chatAt = chatId();
   const current = currentPersona();
   const locked = String(c.chatMetadata?.persona ?? '');
-  const done: { id: string; name: string; desc: Any | null; image: Blob | null }[] = [];
+  const done: { id: string; name: string; desc: Any | null; image: Blob | null; folder?: SourceRecord }[] = [];
   const failed: string[] = [];
   let why = '';
   // 一个一个删：中间有删不掉的，前面删掉的照样能撤销
@@ -267,7 +269,7 @@ export async function deletePersonas(ids: string[], onUndo: () => void, onStart?
       const image = pic.ok ? await pic.blob() : null;
       const r = await fetch('/api/avatars/delete', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ avatar: id }) });
       if (!r.ok) throw new Error(String(r.status));
-      done.push({ id, name, image, desc: p.persona_descriptions?.[id] ? structuredClone(p.persona_descriptions[id]) : null });
+      done.push({ id, name, image, desc: p.persona_descriptions?.[id] ? structuredClone(p.persona_descriptions[id]) : null, folder: takeSource('persona', id) });
       delete p.personas[id];
       delete p.persona_descriptions?.[id];
       if (p.default_persona === id) p.default_persona = null;
@@ -294,11 +296,12 @@ export async function deletePersonas(ids: string[], onUndo: () => void, onStart?
       const lost: string[] = [];
       let msg = '';
       const back = new Set<string>();
-      for (const { id, name, desc, image } of done) {
+      for (const { id, name, desc, image, folder } of done) {
         try {
           if (image) await upload(id, image);
           p.personas[id] = name;
           if (desc) p.persona_descriptions[id] = desc;
+          if (folder) restoreSource('persona', id, folder);
           // 删完又选了别的全局人设：听新的
           if (id === def && !p.default_persona) p.default_persona = id;
           back.add(id);
@@ -349,4 +352,15 @@ export function setPersonaPlace(id: string, patch: Partial<PersonaPlace>): void 
   }
   ctx().saveSettingsDebounced();
   emit('PERSONA_UPDATED', id);
+}
+
+/** 在酒馆原版人设面板里复制、删除时，文件夹也跟着：副本放进同一个文件夹，删掉的不留记录 */
+export function installPersonaFolders(): void {
+  const c = ctx();
+  const on = (k: string, f: (e: Any) => void) => { const ev = c.eventTypes?.[k]; if (ev) c.eventSource?.on(ev, f); };
+  on('PERSONA_CREATED', (e) => {
+    const folder = e?.duplicatedFromAvatarId && sourceFor('persona', e.duplicatedFromAvatarId).series;
+    if (folder) setSeries('persona', [e.avatarId], folder);
+  });
+  on('PERSONA_DELETED', (e) => { if (e?.avatarId) takeSource('persona', e.avatarId); });
 }

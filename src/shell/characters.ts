@@ -8,11 +8,12 @@ import { saveFiles } from '../st/saveFile';
 import { t, uiLang } from '../i18n/i18n';
 import { signal } from '@preact/signals';
 import { cleanPreview } from './recent';
-import { canSwitchChat, charaFileName, ctx, escHtml, loaded, openGroup, stModule, toast, type Any } from '../st/st';
+import { canSwitchChat, charaFileName, ctx, escHtml, listThumb, loaded, openGroup, stModule, toast, type Any } from '../st/st';
 import { openDrawer } from './drawers';
 import { openCard, opening } from '../tools/env/autoapply';
 import { cardFacts, cardInfo, extStatus, installedExtensions, requiredExtensions, worldNames } from '../tools/cards/cards';
 import { trash } from '../tools/trash';
+import { isFolderTag, type FolderType, type RawTag } from '../core/tagFolders';
 
 export interface TagInfo {
   id: string;
@@ -78,7 +79,8 @@ function tagsFor(key: string): TagInfo[] {
   const c = ctx();
   const ids: string[] = c.tagMap?.[key] ?? [];
   const all: Any[] = c.tags ?? [];
-  return ids.map((id) => all.find((t) => t.id === id)).filter(Boolean).map((t) => ({ id: t.id, name: t.name, color: t.color || undefined, color2: t.color2 || undefined }));
+  // 有的存档里同一个标签记了两遍：只算一次
+  return [...new Set(ids)].map((id) => all.find((t) => t.id === id)).filter(Boolean).map((t) => ({ id: t.id, name: t.name, color: t.color || undefined, color2: t.color2 || undefined }));
 }
 
 /** 还没聊过的角色卡，新添加的在前。左栏用：只算画一行要的几样，不像 listCharacters 每张卡都查配套 */
@@ -86,7 +88,7 @@ export type CharLine = Pick<CharItem, 'key' | 'kind' | 'ref' | 'name' | 'thumb' 
 export function newCards(q: string): CharLine[] {
   const c = ctx();
   return ((c.characters ?? []) as Any[]).filter((ch) => !toTime(ch.date_last_chat) && (!q || matchSearch(q, String(ch.name ?? ''), cleanPreview(ch.data?.creator_notes ?? ch.creatorcomment ?? ''))))
-    .map((ch) => ({ kind: 'character' as const, ref: String(ch.avatar), key: `c:${ch.avatar}`, name: String(ch.name ?? ''), thumb: c.getThumbnailUrl('avatar', ch.avatar), added: addedTime(ch), lastChat: 0 }))
+    .map((ch) => ({ kind: 'character' as const, ref: String(ch.avatar), key: `c:${ch.avatar}`, name: String(ch.name ?? ''), thumb: listThumb(ch.avatar), added: addedTime(ch), lastChat: 0 }))
     .filter((x) => x.added).sort((a, b) => b.added - a.added);
 }
 
@@ -108,7 +110,7 @@ export function listCharacters(): CharItem[] {
       ref: String(ch.avatar),
       key: `c:${ch.avatar}`,
       name: String(ch.name ?? ''),
-      thumb: c.getThumbnailUrl('avatar', ch.avatar),
+      thumb: listThumb(ch.avatar),
       fav: isFav(ch),
       note: notes,
       aux: String(ch.data?.[auxField] ?? ''),
@@ -303,19 +305,23 @@ export async function duplicateCharacter(it: CharItem): Promise<void> {
 /** 一个标签在选中的这些卡上：全都有 / 有的有 / 都没有。 */
 export function tagState(items: CharItem[], tagId: string): 'all' | 'some' | 'none' {
   const map = (ctx().tagMap ?? {}) as Record<string, string[]>;
-  const has = items.filter((it) => (map[charOf(it)?.avatar ?? ''] ?? []).includes(tagId)).length;
+  const has = items.filter((it) => it.kind === 'character' && map[it.ref]?.includes(tagId)).length;
   return has === 0 ? 'none' : has === items.length ? 'all' : 'some';
 }
 
-/** 给这些卡都加上（或都去掉）一个标签。 */
-export async function setTagOn(items: CharItem[], tagId: string, add: boolean): Promise<void> {
+/** 给这些卡都加上（或都去掉）一个标签。返回 false = 没有做（标签已经不在了） */
+export async function setTagOn(items: CharItem[], tagId: string, add: boolean): Promise<boolean> {
   const m = await stModule('/scripts/tags.js');
   const tag = (ctx().tags ?? []).find((t: Any) => t.id === tagId);
-  const keys = items.map((it) => charOf(it)?.avatar).filter(Boolean) as string[];
-  if (!m || !tag || !keys.length) return;
+  // 去掉时只给真有这个标签的：酒馆的 removeTagFromMap 在没有这个标签时会误删最后一个标签
+  const map = (ctx().tagMap ?? {}) as Record<string, string[]>;
+  const keys = [...new Set(items.map((it) => charOf(it)?.avatar).filter(Boolean) as string[])].filter((k) => add || map[k]?.includes(tagId));
+  if (!m || !tag || !keys.length) return false;
   if (add) m.addTagsToEntity?.(tag, keys);
-  else m.removeTagFromEntity?.(tag, keys);
+  // 酒馆一次只去掉一个：同一个标签记了几遍的，去到没有为止
+  else for (let left = keys, i = 0; left.length && i < 20; left = left.filter((k) => map[k]?.includes(tagId)), i++) m.removeTagFromEntity?.(tag, left);
   charsTick.value++;
+  return true;
 }
 
 /**
@@ -336,6 +342,12 @@ export function openTagManager(): void {
   watch();
 }
 
+/** 酒馆按名字找标签时不分大小写，也不分 é 和 e：判断重名要和它一样，不然会认错 */
+const sameTagName = (a: string, b: string): boolean => {
+  const plain = (x: string) => String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return plain(a) === plain(b);
+};
+
 /** 新建一个标签（同名的已经有了就用现有的），返回它的 id。 */
 export async function createTag(name: string): Promise<string | null> {
   const n = name.trim();
@@ -343,7 +355,7 @@ export async function createTag(name: string): Promise<string | null> {
   const m = await stModule('/scripts/tags.js');
   const list: Any[] = m?.tags ?? ctx().tags;
   if (!list) return null;
-  const same = list.find((t) => String(t.name).toLowerCase() === n.toLowerCase());
+  const same = list.find((t) => t.name === n) ?? list.find((t) => sameTagName(t.name, n));
   if (same) return same.id;
   const id = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   list.push({
@@ -354,6 +366,46 @@ export async function createTag(name: string): Promise<string | null> {
   ctx().saveSettingsDebounced?.();
   return id;
 }
+
+const rawTag = (id: string): Any => (ctx().tags ?? []).find((x: Any) => x.id === id);
+/** 改了标签本身：存酒馆设置，原版角色列表跟着重画 */
+async function tagChanged(): Promise<void> {
+  ctx().saveSettingsDebounced?.();
+  charsTick.value++;
+  (await stModule('/script.js'))?.printCharactersDebounced?.();
+}
+
+/**
+ * 把标签变成文件夹，或变回普通标签。
+ * 酒馆的「标签作为文件夹」默认关着（换美化也会变），关着时原版列表不显示文件夹：在这里建了就顺手打开，和酒馆自己点文件夹筛选时一样。
+ */
+export async function setFolderType(id: string, type: FolderType): Promise<void> {
+  const tag = rawTag(id);
+  if (!tag) return;
+  tag.folder_type = type;
+  const on = document.querySelector<HTMLInputElement>('#bogus_folders');
+  if (isFolderTag(tag) && on && !on.checked) { on.checked = true; on.dispatchEvent(new Event('input', { bubbles: true })); }
+  await tagChanged();
+}
+
+/** 新建文件夹 = 新建一个标签再设成文件夹；同名的标签已经有了，就把它变成文件夹。返回标签 id */
+export async function createFolder(name: string): Promise<string | null> {
+  const id = await createTag(name);
+  if (id && !isFolderTag(rawTag(id))) await setFolderType(id, 'OPEN');
+  return id;
+}
+
+/** 给标签改名。和别的标签重名时不改，返回 false（酒馆按名字认标签，重名会分不清） */
+export async function renameTag(id: string, name: string): Promise<boolean> {
+  const tag = rawTag(id);
+  if (!tag || ((ctx().tags ?? []) as Any[]).some((x) => x.id !== id && sameTagName(x.name, name))) return false;
+  tag.name = name;
+  await tagChanged();
+  (await stModule('/scripts/tags.js'))?.applyCharacterTagsToMessageDivs?.();
+  return true;
+}
+
+export const rawTags = (): RawTag[] => (ctx().tags ?? []) as RawTag[];
 
 /** Set favourite on several characters at once. */
 export async function setFavorite(items: CharItem[], fav: boolean): Promise<void> {
