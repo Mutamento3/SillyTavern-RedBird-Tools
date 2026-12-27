@@ -9,7 +9,7 @@ body.rbt-shell #rm_extensions_block.rbt-ext-own > :not(.rbt-sheet-head):not(#rbt
 /* 左栏 360：英文的搜索提示和两个按钮能排在一行；窗口窄时让一点给右边（人设也用） */
 body { --rbt-side-w: clamp(320px, 29vw, 360px); }
 .rbt-side:not(.phone) { display: grid; grid-template-columns: var(--rbt-side-w) minmax(0, 1fr); height: 100%; min-height: 0; }
-.rbt-side-l { box-sizing: border-box; min-height: 0; overflow-y: auto; padding: 14px 12px; background: var(--g2); display: flex; flex-direction: column; }
+.rbt-side-l { --side-y: 14px; box-sizing: border-box; min-height: 0; overflow-y: auto; padding: var(--side-y) 12px; background: var(--g2); display: flex; flex-direction: column; }
 .rbt-side-r { box-sizing: border-box; min-width: 0; min-height: 0; overflow-y: auto; padding: 22px 28px 32px; }
 @media (min-width: 1001px) {
   body.rbt-shell #rm_extensions_block.rbt-ext-own { overflow: hidden !important; padding-bottom: 0 !important; }
@@ -19,10 +19,9 @@ body { --rbt-side-w: clamp(320px, 29vw, 360px); }
 .rbt-sheet-body:has(> .rbt-side:not(.phone)) { padding: 0; overflow: hidden; }
 
 /* ---- 左边栏 ---- */
-.rbt-side-tabs { display: flex; flex: none; margin-bottom: 12px; padding: 2px; border-radius: 9px; background: var(--rbd-fill); }
-.rbt-side-tabs > button { all: unset; box-sizing: border-box; flex: 1; min-height: 32px; border-radius: 7px; text-align: center; font-size: 13.5px; color: var(--t2); cursor: pointer; }
-.rbt-side-tabs > button.on { background: var(--rbd-fill-hover); color: var(--t1); font-weight: 600; }
-.rbt-side-tabs > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* 扩展 / 正则：通用的分段切换（.rbt-vseg），这里只管铺满一行 */
+.rbt-vseg.rbt-side-tabs { display: flex; align-self: stretch; margin-bottom: 12px; }
+.rbt-vseg.rbt-side-tabs > button { flex: 1; height: 32px; }
 .rbt-side-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex: none; margin-bottom: 4px; }
 .rbt-side-filter > button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 5px; height: 28px; font-size: 12px; white-space: nowrap; color: var(--t2); cursor: pointer; }
 /* 没选中的只有字，选中的蓝底：和旁边的按钮不会看混 */
@@ -58,6 +57,14 @@ body { --rbt-side-w: clamp(320px, 29vw, 360px); }
 /* 管理时停在标题栏下面，不盖住标题和 ✕ */
 .rbt-lb.managing { position: sticky; top: 60px; z-index: 4; padding: 8px 0; background: var(--rbd-bg1); }
 @media (max-width: 1000px) { .rbt-lb.managing { top: 56px; } }
+/* 在卡片、左边栏里：钉的位置减掉滚动区上方的内边距，不然上面露出一截列表；左右盖满行的底色 */
+.rbt-lb.side.managing { --lb-x: 8px; top: calc(-1 * var(--rbd-s-4)); margin: -8px calc(-1 * var(--lb-x)) 0; padding: 8px var(--lb-x); background: var(--rbd-bg2); }
+.rbt-side-l > .rbt-lb.side.managing { --lb-x: 12px; top: calc(-1 * var(--side-y)); margin-top: calc(-1 * var(--side-y)); padding-top: var(--side-y); }
+@media (max-width: 1000px) { .rbt-lb.side.managing { top: calc(-1 * var(--rbd-s-3)); } }
+@media (min-width: 1001px) { .rbt-pe-side > .rbt-pe-list .rbt-lb.side.managing { top: 0; } } /* 这一栏自己滚，上面没有内边距 */
+/* 手机上单独打开的扩展、正则、人设面板：停在标题栏下面 */
+@media (max-width: 1000px) { #rbt-ext-root > .rbt-side.phone .rbt-lb.side.managing { top: var(--rbt-ext-head, 56px); background: var(--rbd-bg1); }
+  #rbt-pe-root .rbt-lb.side.managing { top: 56px; } }
 
 /* 列表的表头：每一列都写名字，同一个字号、同一个灰 */
 .rbt-wi-colhead { color: var(--t3); font-size: 12px; line-height: 16px; white-space: nowrap; }
@@ -90,7 +97,9 @@ body { --rbt-side-w: clamp(320px, 29vw, 360px); }
 .rbt-side-rt > small { font-size: 12px; color: var(--t3); opacity: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rbt-side-row.off .rbt-side-rt b { color: var(--t3); }
 .rbt-side-go { flex: none; font-size: 11px; color: var(--t3); }
-.rbt-side-row > input.rbt-side-check { flex: none; width: 20px; height: 20px; margin: 0 7px; border-radius: 50%; }
+label.rbt-side-row.on { background: var(--accent-soft); }
+/* 勾选框靠左；它换掉的是开关（36 宽）时，右边补齐，名字不会左右跳 */
+label.rbt-side-row:has(> .rbt-side-st) > input { margin-right: 16px !important; }
 .rbt-side-l > .rbt-mbar, .rbt-side-l > .rbt-side-reload { margin-top: auto; }
 .rbt-side-l > .rbt-mbar { bottom: 0; }
 .rbt-mbar .rbt-more-trigger { width: auto; margin: 0; padding: 0; }
@@ -195,7 +204,7 @@ button.rbt-side-back { all: unset; box-sizing: border-box; display: none; }
 .rbt-side.phone > button.rbt-side-back { position: sticky; z-index: 4; top: var(--rbt-ext-head, 56px); display: flex; align-items: center; gap: 7px; width: calc(100% + 2 * var(--rbd-inset)); min-height: 44px; margin: calc(-1 * var(--rbd-s-3)) calc(-1 * var(--rbd-inset)) 8px; padding: 0 var(--rbd-inset); background: var(--rbd-bg1); color: var(--t1); font-size: 15px; cursor: pointer; }
 .rbt-sheet-body > .rbt-side.phone > button.rbt-side-back { top: calc(-1 * var(--rbd-s-3)); }
 .rbt-side-back > i { font-size: 13px; }
-.rbt-side.phone .rbt-side-tabs > button { min-height: 38px; }
+.rbt-side.phone .rbt-side-tabs > button { height: 36px; }
 :is(.rbt-side, .rbt-side-tools, .rbt-lb).phone .rbt-side-filter > button { height: 36px; font-size: 13px; }
 :is(.rbt-side, .rbt-side-tools, .rbt-lb).phone .rbt-side-filter > .rbt-side-pill { padding: 0 13px; border-radius: 18px; }
 :is(.rbt-side, .rbt-side-tools, .rbt-lb).phone .rbt-side-row { min-height: 58px; padding: 0 4px; }
@@ -204,7 +213,7 @@ button.rbt-side-back { all: unset; box-sizing: border-box; display: none; }
 .rbt-side.phone .rbt-side-head { flex-wrap: wrap; gap: 8px 12px; }
 .rbt-side.phone .rbt-side-ht { flex: 1 1 170px; }
 .rbt-side.phone .rbt-side-acts { min-height: 40px; }
-.rbt-side.phone .rbt-wi-pill { min-height: 36px; }
+.rbt-side.phone .rbt-wi-pill { min-height: 36px; font-size: 13px; }
 /* 手机：列表很短时，检查更新这一行也在屏幕最下面 */
 .rbt-side.phone:has(> .rbt-side-keep:not([hidden]) > .rbt-side-upd) { display: flex; flex-direction: column; min-height: 100%; }
 /* 竖排的弹性布局里上下留白不合并：免得这一行出现、消失时列表跳 4 */

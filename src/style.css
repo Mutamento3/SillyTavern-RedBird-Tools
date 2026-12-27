@@ -390,13 +390,14 @@ body.rbt-resizing #sheld { transition: none !important; }
   transform: translateX(-50%); background: var(--rbd-accent);
 }
 @media (max-width: 1000px) { :is(.rbt-tabs, .rbt-sheet-tabs) button { height: 38px; font-size: 14px; } }
-/* 第二排的筛选和切换（全部 / 已绑定、数值 / %、适用范围……）：小号分段控件，按内容宽度靠左 */
+/* 几选一的切换（提示词 / 正则、数值 / %、头像形状……），和上面没有搜索框的筛选：分段控件，按内容宽度靠左。
+   有搜索框的列表，筛选用搜索框下面的药丸（SideFilter） */
 :is(.rbt-vseg, .rbt-seg2, .rbt-dock-subtabs .rbt-sheet-tabs) {
   display: inline-flex; flex: none; align-self: flex-start; gap: 2px; padding: 2px; border-radius: 9px; background: var(--rbd-bg3);
 }
 :is(.rbt-vseg, .rbt-seg2, .rbt-dock-subtabs .rbt-sheet-tabs) button {
   flex: none; height: 28px; padding: 0 12px; border: 0; border-radius: 7px; background: none;
-  color: var(--rbd-text2); font: inherit; font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer;
+  color: var(--rbd-text2); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer;
 }
 :is(.rbt-vseg, .rbt-seg2, .rbt-dock-subtabs .rbt-sheet-tabs) button:hover { color: var(--rbd-text1); }
 :is(.rbt-vseg, .rbt-seg2, .rbt-dock-subtabs .rbt-sheet-tabs) button:is(.active, .on) {
@@ -575,18 +576,20 @@ body.rbt-resizing #sheld { transition: none !important; }
   color: var(--t1); font: inherit; text-align: left; cursor: pointer;
 }
 /* 行和行之间的细线：直的，和文字左右对齐（不跟着行的圆角弯）；悬停的那行上下两条线都藏起来 */
-:is(.rbt-navrow, .rbt-pickrow) { position: relative; }
-.rbt-navrow + .rbt-navrow::before,
-.rbt-pickrow + .rbt-pickrow::before { content: ""; position: absolute; top: 0; left: var(--rbd-s-2); right: var(--rbd-s-2); border-top: 1px solid var(--hair); }
-:is(.rbt-navrow, .rbt-pickrow):hover::before,
-:is(.rbt-navrow, .rbt-pickrow):hover + :is(.rbt-navrow, .rbt-pickrow)::before { display: none; }
+.rbt-navrow { position: relative; }
+.rbt-navrow + .rbt-navrow::before { content: ""; position: absolute; top: 0; left: var(--rbd-s-2); right: var(--rbd-s-2); border-top: 1px solid var(--hair); }
+.rbt-navrow:hover::before,
+.rbt-navrow:hover + .rbt-navrow::before { display: none; }
 .rbt-navrow:hover { background: var(--g2h); }
+label.rbt-navrow.on { background: var(--accent-soft); }
 .rbt-navrow:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .rbt-navrow-img { flex: none; width: 28px; height: 28px; border-radius: 50%; object-fit: cover; object-position: 50% 20%; }
 /* 没有头像的行：头像的位置放图标 */
 .rbt-navrow-ic { display: grid; place-items: center; background: var(--g3); color: var(--t2); font-size: 12px; }
 .rbt-navrow-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.rbt-navrow-title { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rbt-navrow-title { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rbt-navrow-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.rbt-navrow-head > .rbt-tag { flex: none; }
 .rbt-navrow-sub { font-size: 12px; color: var(--t3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rbt-navrow-trail { flex: none; display: flex; gap: 6px; align-items: center; }
 .rbt-navrow-icon { flex: none; width: 12px; font-size: 11px; color: var(--t3); text-align: center; }
@@ -671,22 +674,19 @@ body.rbt-resizing #sheld { transition: none !important; }
 /* 侧边栏里的全局工具箱：子标签单独一行 */
 .rbt-dock-subtabs { margin-bottom: 12px; }
 
-/* 整理模式：顶部一条工具栏，每行变成勾选框 */
-.rbt-pickrow {
-  display: flex; align-items: center; gap: 10px;
-  width: calc(100% + 2 * var(--rbd-s-2)); margin: 0 calc(-1 * var(--rbd-s-2)); padding: var(--rbd-row-y) var(--rbd-s-2); border-radius: var(--rbd-r-s); cursor: pointer;
+/* 列表管理时每行前面的圆形勾选框：和底部「全选」的圆圈一样（压过酒馆和美化里的勾选框样式） */
+input.rbt-pickmark.rbt-pickmark.rbt-pickmark[type='checkbox'] {
+  appearance: none; -webkit-appearance: none; flex: none; box-sizing: border-box; width: 20px; height: 20px; margin: 0; padding: 0;
+  display: grid; place-content: center; border: 1.5px solid var(--t3); border-radius: 50%;
+  background: transparent; outline: none; box-shadow: none; filter: none; transform: none; cursor: pointer;
 }
-.rbt-pickrow:hover { background: var(--g2h); }
-.rbt-pickrow.on { background: var(--accent-soft); }
-/* 多选：圆形勾选标记（整行都能点） */
-.rbt-pickrow.rbt-pickrow input[type='checkbox'] {
-  flex: none; margin: 0; width: 20px; height: 20px; border-radius: 50%;
-  appearance: none; display: grid; place-content: center;
-  border: 1.5px solid var(--t3); outline: none; box-shadow: none; filter: none;
-  background: transparent; transform: none; cursor: pointer;
+input.rbt-pickmark.rbt-pickmark.rbt-pickmark[type='checkbox']:checked { background: var(--accent); border-color: var(--accent); }
+input.rbt-pickmark.rbt-pickmark.rbt-pickmark[type='checkbox']::before {
+  content: ''; width: 11px; height: 11px; transform: scale(0);
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%); box-shadow: inset 1em 1em var(--rbd-on-accent);
 }
-.rbt-pickrow.rbt-pickrow input[type='checkbox']:checked { background: var(--accent); border-color: var(--accent); }
-.rbt-pickrow.rbt-pickrow input[type='checkbox']::before { width: 0.6em; height: 0.6em; box-shadow: inset 1em 1em var(--rbd-on-accent); }
+input.rbt-pickmark.rbt-pickmark.rbt-pickmark[type='checkbox']:checked::before { transform: scale(1); }
+input.rbt-pickmark.rbt-pickmark.rbt-pickmark[type='checkbox']:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .rbt-list-filter { margin-bottom: var(--rbd-s-3); }
 /* 在卡片里：和上下的间距由卡片统一给 */
@@ -1377,8 +1377,8 @@ html.rbt-en #rbt_settings .rbt-set-text > small { white-space: normal; }
 /* 文件夹里的行和文件夹图标左对齐（只缩进一个箭头的宽度） */
 .rbt-folder-items { padding-left: calc(12px + var(--rbd-s-2)); }
 /* 文件夹之间、文件夹和下面散着的那几行之间，和行与行之间一样的细线 */
-.rbt-folder + .rbt-folder, :is(.rbt-navrow, .rbt-pickrow) + .rbt-folder { border-top: 1px solid var(--hair); }
-.rbt-folder + :is(.rbt-navrow, .rbt-pickrow)::before { content: ""; position: absolute; top: 0; left: var(--rbd-s-2); right: var(--rbd-s-2); border-top: 1px solid var(--hair); }
+.rbt-folder + .rbt-folder, .rbt-navrow + .rbt-folder { border-top: 1px solid var(--hair); }
+.rbt-folder + .rbt-navrow::before { content: ""; position: absolute; top: 0; left: var(--rbd-s-2); right: var(--rbd-s-2); border-top: 1px solid var(--hair); }
 /* 小提醒（common.tsx 的 Tip）：💡 一列，句子一列（会折行，折行后和第一行左对齐），句子后面一个带下划线的操作；
    ✕ 固定在右上角，不管句子几行、几条提醒，位置都一样 */
 .rbt-tip { position: relative; display: flex; align-items: flex-start; gap: var(--rbd-s-2); padding-right: 48px; }
@@ -2040,27 +2040,29 @@ button.rbt-mbar-btn.primary:hover:not(:disabled) { background: var(--rbd-accent-
 .rbt-mbar .rbt-pick.rbt-move .rbt-menu { left: 0; right: auto; }
 /* 顶上的「管理 / 退出管理」：管理时是按下去的样子 */
 /* 管理时，列表标题那一行（标题 +「退出管理」）钉在顶上 */
-.rbt-card-section:has(> .rbt-mbar) > .rbt-card-section-head {
+.rbt-card-section:has(> .rbt-mbar):not(:has(> .rbt-lb)) > .rbt-card-section-head {
   /* 钉的位置减掉滚动区上方的内边距（电脑 16、手机 12），不然上面露出一截列表 */
   position: sticky; top: calc(-1 * var(--rbd-s-4)); z-index: 6;
   margin: calc(-1 * var(--rbd-card)) calc(-1 * var(--rbd-card)) 0; padding: var(--rbd-card) var(--rbd-card) var(--rbd-s-2);
   border-radius: var(--rbd-r-m) var(--rbd-r-m) 0 0; background: var(--rbd-bg2);
 }
 
-/* 手机：两行。上面「◯ 全选 … ✕」；下面操作，按字宽从左排 */
+/* 手机：有 ✕ 时两行。上面「◯ 全选 … ✕」；下面操作，按字宽从左排 */
 @media (max-width: 1000px) {
   .rbt-mbar { flex-wrap: wrap; row-gap: 6px; }
   .rbt-mbar > .rbt-mbar-all { order: 1; flex: 1 1 auto; justify-content: flex-start; min-height: 40px; }
   .rbt-mbar > :is(.rbt-mbar-exit, .rbt-mbar-end) { order: 2; }
   .rbt-mbar > .rbt-mbar-acts { order: 3; flex: 1 1 100%; margin-left: 0 !important; flex-wrap: wrap; }
   .rbt-mbar > :is(.rbt-mbar-acts, .rbt-mbar-exit, .rbt-mbar-end)::before { display: none; }
+  /* 右边没有 ✕ 或「取消 / 移入」：放得下就只要一行，放不下时操作自己换到下一行 */
+  .rbt-mbar:not(:has(> .rbt-mbar-exit, > .rbt-mbar-end)) > .rbt-mbar-acts { flex: 0 1 auto; margin-left: auto !important; }
   .rbt-mbar-acts button.rbt-mbar-btn { min-height: 40px; padding: 0 8px; gap: 5px; }
   .rbt-mbar-end button.rbt-mbar-btn { min-height: 40px; }
   .rbt-vseg.rbt-mbar-seg > button { height: 36px; padding: 0 9px; }
   /* 世界书的操作多：手机上按钮收紧一点，两行放得下 */
   .rbt-mbar-acts:has(.rbt-mbar-seg) { gap: 4px; }
   .rbt-mbar-acts:has(.rbt-mbar-seg) button.rbt-mbar-btn { padding: 0 7px; gap: 4px; }
-  .rbt-card-section:has(> .rbt-mbar) > .rbt-card-section-head { top: calc(-1 * var(--rbd-s-3)); }
+  .rbt-card-section:has(> .rbt-mbar):not(:has(> .rbt-lb)) > .rbt-card-section-head { top: calc(-1 * var(--rbd-s-3)); }
 }
 /* 选项小字前面的小头像（世界书属于哪几张卡）：名字是主角，头像跟着小字 */
 .rbt-menu-t small.rbt-menu-subav { display: flex; align-items: center; gap: 5px; margin-top: 2px; }
