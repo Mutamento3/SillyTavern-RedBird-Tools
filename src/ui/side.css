@@ -60,7 +60,7 @@ body { --rbt-side-w: clamp(320px, 29vw, 360px); }
 @media (max-width: 1000px) { .rbt-lb.managing { top: 56px; } }
 
 /* 列表的表头：每一列都写名字，同一个字号、同一个灰 */
-.rbt-wi-colhead { color: var(--t3); font-size: 11.5px; line-height: 16px; white-space: nowrap; }
+.rbt-wi-colhead { color: var(--t3); font-size: 12px; line-height: 16px; white-space: nowrap; }
 .rbt-wi-colhead .end { text-align: right; }
 .rbt-btn.rbt-btn:is(.up, .rbt-side-up) { color: var(--accent-ink); font-weight: 600; }
 .rbt-btn.rbt-side-up { flex: none; }
@@ -105,7 +105,7 @@ body { --rbt-side-w: clamp(320px, 29vw, 360px); }
 }
 .rbt-side-upd > div { display: flex; align-items: center; gap: 8px; }
 .rbt-side-upd label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 32px; margin: 0; padding-left: 10px; font-size: 13px; color: var(--t1); cursor: pointer; }
-.rbt-side-upd > .rbt-side-upd-err { padding: 0 0 8px 10px; font-size: 12.5px; line-height: 1.45; color: var(--t1); }
+.rbt-side-upd > .rbt-side-upd-err { padding: 0 0 8px 10px; font-size: 12px; line-height: 1.45; color: var(--t1); }
 .rbt-side-upd-err > span { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
 .rbt-side-upd-ok { color: var(--rbd-ok); }
 .rbt-side-reload { position: sticky; bottom: 0; z-index: 5; flex: none; display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--rbd-menu); font-size: 12.5px; color: var(--t1); }
@@ -120,17 +120,17 @@ img.rbt-side-av { flex: none; width: 40px; height: 40px; margin-right: 4px; bord
 .rbt-side-hs { margin-top: 3px; font-size: 13px; color: var(--t2); overflow-wrap: anywhere; }
 .rbt-side-acts { flex: none; display: flex; align-items: center; gap: 12px; min-height: 34px; }
 .rbt-side-card { padding: 2px var(--rbd-card); }
-.rbt-side-card.fold { padding: 0; margin-top: 10px; }
-button.rbt-side-foldbtn { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 8px 14px; border-radius: 12px; cursor: pointer; }
-button.rbt-side-foldbtn.rbt-side-card { background: var(--g2); }
-button.rbt-side-foldbtn:hover { background: var(--g2h); }
-button.rbt-side-foldbtn:focus-visible { outline: 2px solid var(--accent); }
+.rbt-side-card.fold { margin-top: 10px; }
+button.rbt-side-navbtn { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 8px 14px; border-radius: 12px; cursor: pointer; }
+button.rbt-side-navbtn.rbt-side-card { background: var(--g2); }
+button.rbt-side-navbtn:hover { background: var(--g2h); }
+button.rbt-side-navbtn:focus-visible { outline: 2px solid var(--accent); }
 
-.rbt-side-foldbtn > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.rbt-side-foldbtn b { font-size: 14px; font-weight: 600; color: var(--t1); }
-.rbt-side-foldbtn small { font-size: 12px; color: var(--t3); opacity: 1; }
-.rbt-side-foldbtn > i { font-size: 11px; color: var(--t3); }
-.rbt-side-foldbody { padding: 8px 14px 14px; }
+.rbt-side-navbtn > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rbt-side-navbtn b { font-size: 14px; font-weight: 600; color: var(--t1); }
+.rbt-side-navbtn small { font-size: 12px; color: var(--t3); opacity: 1; }
+.rbt-side-navbtn > i { font-size: 11px; color: var(--t3); }
+.rbt-side-foldbody { padding: 4px 0 12px; }
 .rbt-side-foldbody > .rbt-check-row { margin-bottom: 14px; }
 .rbt-side-foldbody > .rbt-rx-f:last-child { margin-bottom: 0; }
 
@@ -165,9 +165,8 @@ textarea.text_pole.rbt-rx-area.code { font-family: ui-monospace, SFMono-Regular,
 .rbt-ext-note > div { white-space: pre-wrap; }
 .rbt-ext-note small { font-size: 13px; color: var(--t3); }
 .rbt-ext-note > .rbt-linkbtn { padding: 4px 0 0; }
-/* 按钮好点，但不撑高这一行；不要底色，两行的按钮才不会连成一片 */
-.rbt-ext-kv > .rbt-iconbtn { flex: none; margin: -3px -6px -3px 0; background: none; }
-.rbt-side.phone .rbt-ext-kv > .rbt-iconbtn { margin: -10px -10px -10px 0; }
+/* 按钮好点，但不撑高这一行 */
+.rbt-ext-kv > .rbt-ib.rbt-ib { margin: -4px -6px -4px 0; }
 h3.rbt-ext-h { margin: 24px 0 8px; font-size: 13px; font-weight: 600; color: var(--t2); }
 .rbt-ext-openown { margin-top: 12px; }
 .rbt-ext-go { align-self: flex-start; margin-bottom: 18px; }
@@ -206,7 +205,6 @@ button.rbt-side-back { all: unset; box-sizing: border-box; display: none; }
 .rbt-side.phone .rbt-side-ht { flex: 1 1 170px; }
 .rbt-side.phone .rbt-side-acts { min-height: 40px; }
 .rbt-side.phone .rbt-wi-pill { min-height: 36px; }
-.rbt-side.phone .rbt-iconbtn { min-width: 40px; min-height: 40px; }
 /* 手机：列表很短时，检查更新这一行也在屏幕最下面 */
 .rbt-side.phone:has(> .rbt-side-keep:not([hidden]) > .rbt-side-upd) { display: flex; flex-direction: column; min-height: 100%; }
 /* 竖排的弹性布局里上下留白不合并：免得这一行出现、消失时列表跳 4 */

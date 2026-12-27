@@ -2,6 +2,8 @@ import type { ComponentChildren, RefObject } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ctx } from '../st/st';
 import { t } from '../i18n/i18n';
+import { birdSvg } from './bird';
+import { IconBtn, LinkBtn } from './Btn';
 
 /** 一段字大约多少 Token：停止改动半秒后再算（用酒馆的分词器，和酒馆面板里显示的一样）。还没算出来是 null。 */
 export function useTokenCount(text: string): number | null {
@@ -50,15 +52,18 @@ export function Tip({ children, action, onDismiss }: { children: ComponentChildr
   return (
     <div class="rbt-hint rbt-tip">
       <i class="fa-solid fa-lightbulb rbt-tip-icon" aria-hidden="true" />
-      <p class="rbt-tip-text">{children} <button type="button" class="rbt-linkbtn" onClick={action[1]}>{action[0]}</button></p>
-      <button type="button" class="rbt-tip-x" aria-label={t('忽略这条提醒')} title={t('忽略这条提醒')} onClick={onDismiss}><i class="fa-solid fa-xmark" aria-hidden="true" /></button>
+      <p class="rbt-tip-text">{children} <LinkBtn onClick={action[1]}>{action[0]}</LinkBtn></p>
+      <IconBtn class="rbt-tip-x" icon="fa-xmark" label={t('忽略这条提醒')} onClick={onDismiss} />
     </div>
   );
 }
 
-/** 列表是空的、搜不到、还在读：都用这一个。note = 详情页里的一段说明，靠左排 */
-export function Empty({ children, note, class: cls, role }: { children: ComponentChildren; note?: boolean; class?: string; role?: 'status' | 'alert' }) {
-  return <div class={`rbt-empty${note ? ' note' : ''}${cls ? ` ${cls}` : ''}`} role={role}>{children}</div>;
+/** 小红鸟（bird.ts） */
+export const Bird = ({ class: cls, face }: { class: string; face?: 'home' | 'lost' }) => <span class="rbt-bird-box" dangerouslySetInnerHTML={{ __html: birdSvg(cls, face) }} />;
+
+/** 列表是空的、搜不到、还在读：都用这一个，上面有只灰色小鸟。busy = 还在读，不放小鸟；role 有值（进行中、出错）也不放。note = 详情页里的一段说明，靠左排 */
+export function Empty({ children, note, busy, class: cls, role }: { children: ComponentChildren; note?: boolean; busy?: boolean; class?: string; role?: 'status' | 'alert' }) {
+  return <div class={`rbt-empty${note ? ' note' : ''}${cls ? ` ${cls}` : ''}`} role={role}>{!note && !busy && !role && <Bird class="rbt-empty-bird" face="lost" />}{children}</div>;
 }
 
 export function Toggle({ checked, onChange, title, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; title?: string; /** 读屏念的名字 */ label?: string; disabled?: boolean }) {
@@ -164,7 +169,7 @@ export function ManageBar({ label, count, all, onExit, end, children }: {
       </button>
       {children && <div class="rbt-mbar-acts">{children}</div>}
       {end ? <div class="rbt-mbar-end">{end}</div> : onExit && (
-        <button type="button" class="rbt-mbar-exit" title={t('退出管理')} aria-label={t('退出管理')} onClick={onExit}><i class="fa-solid fa-xmark" /></button>
+        <IconBtn class="rbt-mbar-exit" icon="fa-xmark" label={t('退出管理')} onClick={onExit} />
       )}
     </div>
   );

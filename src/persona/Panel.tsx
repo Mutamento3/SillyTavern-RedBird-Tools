@@ -5,6 +5,7 @@
  */
 import type { RefObject } from 'preact';
 import { signal } from '@preact/signals';
+import { FoldHead } from '../ui/Fold';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n/i18n';
 import { chatId, ctx, currentCharacter, loaded, toast, confirmText } from '../st/st';
@@ -435,14 +436,14 @@ function Where({ id, run, isGlobal, toggleGlobal, onCard }: { id: string; run: R
             <div class="rbt-pe-chips">
               {cards.map((c) => (
                 <span key={c.avatar} class="rbt-pe-chip">
-                  {onCard ? <button type="button" class="rbt-pe-chip-card" title={t('角色档案')} onClick={() => onCard(c.avatar)}><img src={thumbnailUrl(c.avatar)} alt="" />{c.name}<i class="fa-solid fa-chevron-right" aria-hidden="true" /></button>
-                    : <><img src={thumbnailUrl(c.avatar)} alt="" />{c.name}</>}
-                  <button type="button" aria-label={t('解除和「{card}」的绑定', { card: c.name })} title={t('解除和「{card}」的绑定', { card: c.name })} onClick={() => void run(() => unbind(c.avatar))}><i class="fa-solid fa-xmark" aria-hidden="true" /></button>
+                  {onCard ? <button type="button" class="rbt-pe-chip-t" title={t('角色档案')} onClick={() => onCard(c.avatar)}><img src={thumbnailUrl(c.avatar)} alt="" /><span>{c.name}</span></button>
+                    : <span class="rbt-pe-chip-t"><img src={thumbnailUrl(c.avatar)} alt="" /><span>{c.name}</span></span>}
+                  <button type="button" class="rbt-pe-chip-x" aria-label={t('解除和「{card}」的绑定', { card: c.name })} title={t('解除和「{card}」的绑定', { card: c.name })} onClick={() => void run(() => unbind(c.avatar))}><i class="fa-solid fa-xmark" aria-hidden="true" /></button>
                 </span>
               ))}
               {groups.map((g) => (
-                <span key={g.id} class="rbt-pe-chip"><i class="fa-solid fa-user-group" aria-hidden="true" />{g.name}
-                  <button type="button" aria-label={t('解除和「{card}」的绑定', { card: g.name })} title={t('解除和「{card}」的绑定', { card: g.name })} onClick={() => void run(() => unbindGroup(g.id))}><i class="fa-solid fa-xmark" aria-hidden="true" /></button>
+                <span key={g.id} class="rbt-pe-chip"><span class="rbt-pe-chip-t"><i class="fa-solid fa-user-group" aria-hidden="true" /><span>{g.name}</span></span>
+                  <button type="button" class="rbt-pe-chip-x" aria-label={t('解除和「{card}」的绑定', { card: g.name })} title={t('解除和「{card}」的绑定', { card: g.name })} onClick={() => void run(() => unbindGroup(g.id))}><i class="fa-solid fa-xmark" aria-hidden="true" /></button>
                 </span>
               ))}
             </div>
@@ -501,11 +502,7 @@ function More({ id }: { id: string }) {
   };
   return (
     <section class={`rbt-pe-card rbt-pe-more ${open ? 'open' : ''}`}>
-      <button type="button" class="rbt-pe-morehead" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <b>{t('更多设置')}</b>
-        {!open && <small>{t('描述放在提示词哪里 · 人设世界书 · 把这个存档里旧消息的名字改成它 · 原版高级设置')}</small>}
-        <i class={`fa-solid ${open ? 'fa-chevron-up' : 'fa-chevron-down'}`} aria-hidden="true" />
-      </button>
+      <FoldHead level="card" title={t('更多设置')} sub={open ? undefined : t('描述放在提示词哪里 · 人设世界书 · 把这个存档里旧消息的名字改成它 · 原版高级设置')} open={open} onToggle={() => setOpen(!open)} />
       {open && (
         <div class="rbt-pe-morebody">
           <div class="rbt-pe-mrow">

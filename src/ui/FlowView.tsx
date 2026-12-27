@@ -46,7 +46,8 @@ function PreviewButton({ onDone }: { onDone: () => void }) {
     </Btn>
   );
 }
-import { CheckRow, Tag } from './common';
+import { Bird, CheckRow, Tag } from './common';
+import { Fold } from './Fold';
 import { Select } from './pages/setupParts';
 import { Btn } from './Btn';
 
@@ -90,12 +91,7 @@ function ShowInChat() {
   const floor = floorOn(), timer = timerOn(), tokens = tokensOn(), cost = costOn(), bird = birdOn();
   const on = [floor && U.showFloor, timer && U.showTimer, tokens && U.showTokens, cost && U.showCost, bird && U.showBird].filter(Boolean) as string[];
   return (
-    <details class="rbt-sec rbt-show">
-      <summary class="rbt-sec-h">
-        <b>{U.showTitle}</b>
-        <span class="rbt-show-sum">{on.length ? on.join(' · ') : U.showNone}</span>
-        <i class="fa-solid fa-chevron-down rbt-show-ar" aria-hidden="true" />
-      </summary>
+    <Fold box="rbt-sec rbt-show" level="card" title={U.showTitle} value={on.length ? on.join(' · ') : U.showNone}>
       <div class="rbt-show-body">
       <div class="rbt-show-block">
       <div class="rbt-show-group"><PlaceIcon at="avatar" phone={phone} />{U.showUnderAvatar(phone)}</div>
@@ -110,11 +106,11 @@ function ShowInChat() {
       <div class="rbt-show-block">
       <div class="rbt-show-group"><PlaceIcon at="bottom" phone={phone} />{U.showBottom}</div>
       <div class="rbt-show-list">
-        <ShowRow label={U.showBird} sample={<><i class="fa-solid fa-crow rbt-show-crow" />{t('写完了 · 54 秒 · $0.21')}</>} checked={bird} onChange={setBirdOn} />
+        <ShowRow label={U.showBird} sample={<><Bird class="rbt-show-crow" />{t('写完了 · 54 秒 · $0.21')}</>} checked={bird} onChange={setBirdOn} />
       </div>
       </div>
       </div>
-    </details>
+    </Fold>
   );
 }
 

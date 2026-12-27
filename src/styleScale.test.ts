@@ -13,14 +13,14 @@ const SPACE = new Set([0, 1, 2, 4, 6, 8, 10, 12, 16, 20, 24, 32]);
 const KNOWN: Record<string, [number, number, number]> = {
   'look/look.css': [4, 1, 6],
   'orbs/orbs.css': [0, 7, 3],
-  'persona/persona.css': [4, 10, 8],
-  'preset/preset.css': [0, 3, 6],
-  'shell/shell.css': [35, 25, 53],
-  'style.css': [54, 38, 73],
+  'persona/persona.css': [4, 6, 6],
+  'preset/preset.css': [0, 3, 4],
+  'shell/shell.css': [30, 25, 53],
+  'style.css': [28, 38, 71],
   'ui/field.css': [1, 0, 0], // 手机上要 16px，不然 iPhone 点进去会放大页面
-  'ui/listRow.css': [0, 0, 2],
-  'ui/side.css': [10, 12, 25],
-  'wi/wi.css': [12, 25, 23],
+  'ui/listRow.css': [0, 0, 1],
+  'ui/side.css': [8, 12, 21],
+  'wi/wi.css': [12, 22, 21],
 };
 
 export function count(css: string): [number, number, number] {
@@ -50,6 +50,9 @@ describe('按钮', () => {
     // 自己写 class 就会又冒出新的大小和颜色
     expect(Object.keys(code).filter((f) => !/\.test\.|\/Btn\.tsx$/.test(f) && /['"`\s]rbt-btn(?=['"`\s-])/.test(code[f]))).toEqual([]);
   });
+  it('只有图标的、链接式的也在 ui/Btn.tsx（IconBtn、LinkBtn）', () => {
+    expect(Object.keys(code).filter((f) => !/\.test\.|\/Btn\.tsx$/.test(f) && /['"`\s](rbt-ib|rbt-iconbtn|rbt-linkbtn)(?=['"`\s])/.test(code[f]))).toEqual([]);
+  });
 });
 
 describe('输入框', () => {
@@ -64,5 +67,41 @@ describe('输入框', () => {
       if (own.length) found[f] = own.length;
     }
     expect(found).toEqual(OWN);
+  });
+});
+
+describe('展开收起的标题行', () => {
+  const code = import.meta.glob<string>('./**/*.tsx', { query: '?raw', import: 'default', eager: true });
+  it('都用 ui/Fold.tsx，不用浏览器自带的 details', () => {
+    expect(Object.keys(code).filter((f) => /<(details|summary)\b/.test(code[f]))).toEqual(['./ui/pages/GlobalPage.tsx']); // 整行带开关的那种，点哪里都能展开
+  });
+  it('原地展开的箭头用 foldIcon：朝右只表示去下一页', () => {
+    const all = import.meta.glob<string>('./**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true });
+    const bad = Object.keys(all).filter((f) => !/\.test\./.test(f) && /\?\s*'fa-chevron-(right'\s*:\s*'fa-chevron-down|down'\s*:\s*'fa-chevron-right)/.test(all[f]));
+    expect(bad).toEqual([]);
+  });
+  it('展开的箭头都用 FoldHead 或 Chev（在最右边），不自己写', () => {
+    /** 不是标题行的几处：按钮「预览发送内容」，列表里写不下的灰字，左栏图标格子的「更多」 */
+    const OWN: Record<string, number> = { './preset/Panel.tsx': 1, './ui/ListRow.tsx': 1, './shell/Shell.tsx': 1 };
+    const found: Record<string, number> = {};
+    for (const [f, s] of Object.entries(code)) {
+      const n = [...s.matchAll(/aria-expanded=/g)].filter((m) => {
+        const tag = s.slice(s.lastIndexOf('<', m.index), m.index! + 160), body = s.slice(m.index, m.index! + 420);
+        return !/aria-haspopup/.test(tag) && /fa-chevron-up/.test(body);
+      }).length;
+      if (n) found[f] = n;
+    }
+    expect(found).toEqual(OWN);
+  });
+});
+
+describe('样式文件', () => {
+  // 少一个 }，后面所有样式会一起失效，打包时却不报错
+  const css = import.meta.glob<string>('./**/*.css', { query: '?raw', import: 'default', eager: true });
+  it.each(Object.keys(css))('%s 大括号成对', (f) => {
+    const s = css[f].replace(/\/\*[\s\S]*?\*\//g, '').replace(/"[^"\n]*"|'[^'\n]*'/g, '');
+    let depth = 0;
+    for (const c of s) { if (c === '{') depth++; else if (c === '}' && --depth < 0) break; }
+    expect(depth).toBe(0);
   });
 });

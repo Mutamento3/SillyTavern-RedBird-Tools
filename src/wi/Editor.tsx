@@ -6,11 +6,13 @@
  * 「管理」和首页、全局工具箱是同一个管理条。右上「酒馆原版」切回酒馆自己的编辑器（别的插件对编辑器的改动都在那边）。
  */
 import type { ComponentChildren } from 'preact';
+import { FoldHead, foldIcon } from '../ui/Fold';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { signal } from '@preact/signals';
 import { t } from '../i18n/i18n';
 import { askText, confirmText, ctx, loaded, toast, type Any, saveSettings, settings } from '../st/st';
 import { Empty, ManageBar, ManageBtn, ManageSeg, pickState, Toggle, useBatch, useTokenCount, CheckRow } from '../ui/common';
-import { isPhone, MoreMenu } from '../ui/Menu';
+import { isPhone, ActionRow, MoreMenu, type MoreItem } from '../ui/Menu';
 import { ListBar, SideBar, SideFilter } from '../ui/SidePanel';
 import { NotesBio } from '../ui/pages/parts';
 import { Popup, Select, type Opt } from '../ui/pages/setupParts';
@@ -33,11 +35,10 @@ import {
 } from './model';
 import {
   bookActions, bookNames, deleteEntry, duplicateEntry, editorBook, flushBook, loadBook, newEntry, numRange, openBook,
-  readCheck, readNum, readSelect, saveBook, savedEntries, wiTick, writeCheck, writeNum, writeSelect,
-} from './bridge';
+  readCheck, readNum, readSelect, saveBook, savedEntries, wiTick, writeCheck, writeNum, writeSelect, within } from './bridge';
 import { setWiMode } from './mount';
 import { LongField } from '../ui/LongField';
-import { Btn, btnClass } from '../ui/Btn';
+import { Btn, LinkBtn, btnClass } from '../ui/Btn';
 import { ModeBtn, TitleAct } from '../ui/TitleBtn';
 import { TextInput } from '../ui/Field';
 
@@ -70,7 +71,7 @@ function NoBook() {
         <button type="button" class="rbt-home-btn" onClick={() => bookActions.create()}><i class="fa-solid fa-plus" aria-hidden="true" /> {t('新建世界书')}</button>
         <button type="button" class="rbt-home-btn" onClick={() => bookActions.import()}><i class="fa-solid fa-file-import" aria-hidden="true" /> {t('导入世界书')}</button>
       </div>
-      {total > 0 && <button type="button" class="rbt-linkbtn rbt-wi-nobook-all" onClick={() => openGlobal('worlds')}>{t('查看全部 {n} 本世界书（全局工具箱）', { n: total })}<i class="fa-solid fa-chevron-right" aria-hidden="true" /></button>}
+      {total > 0 && <LinkBtn class="rbt-wi-nobook-all" onClick={() => openGlobal('worlds')}>{t('查看全部 {n} 本世界书（全局工具箱）', { n: total })}<i class="fa-solid fa-chevron-right" aria-hidden="true" /></LinkBtn>}
     </div>
   );
 }
@@ -118,7 +119,6 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
   const [managing, setManaging] = useState(false);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const listRef = useRef<HTMLDivElement>(null);
-  const moving = useRef<Promise<void>>(Promise.resolve());
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
@@ -229,15 +229,20 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
   /**
    * 移到 / 复制到另一本书：自己搬（提示一次），不一条条调用酒馆的移动。
    * 先存目标书，读回来确认真的写进去了，才从这本里删：中间断网、存失败，条目还在原来的书里。
-   * 一次搬一批：上一批没搬完时排队，不然两批各拿一份目标书，后存的会盖掉先存的。
+   * 搬的时候整个编辑区锁住（inert）：等保存时再改、再删、再复制，编号会对到别的条目上。
+   * 一次搬一批：两批各拿一份目标书的话，后存的会盖掉先存的。
    */
   const move = (uids: number[], to: string, keep: boolean) => {
     if (!book || !uids.length || to === book) return;
-    moving.current = moving.current.then(() => moveNow(book, uids, to, keep)).catch((e) => { console.error('[RedBird] move failed', e); });
+    movesRunning.value++;
+    moveQueue = moveQueue.then(() => moveNow(book, uids, to, keep)).catch((e) => { console.error('[RedBird] move failed', e); }).finally(() => { movesRunning.value--; });
   };
   const moveNow = async (from: string, uids: number[], to: string, keep: boolean) => {
     // 编辑器还开着这本：用手上这份；关了：重新拿（书删了就是没有，不会再存出一本）
     const latest = async () => (alive.current && loadedRef.current?.name === from && loadedRef.current.data) || loadBook(from);
+    const failedText = () => (keep ? t('没能复制到「{book}」。请再试一次。', { book: to }) : t('没能移动到「{book}」，条目还在原来的世界书里。请再试一次。', { book: to }));
+    // 目标书刚改过、还在存的话先等它存完：晚到的旧内容会把搬过去的条目盖掉
+    if (!(await within(flushBook()))) { toast('error', failedText()); return; }
     const src = await latest();
     const target = await loadBook(to);
     if (!src || !target) { toast('error', t('没能打开世界书「{book}」。请再试一次。', { book: src ? to : from })); return; }
@@ -258,7 +263,7 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
     if (!made.size) return;
     // 存目标书，读回来比对内容（只看编号不够：那个编号可能是别的条目）
     const store = async () => {
-      await saveBook(to, target, true).catch(() => {});
+      await within(saveBook(to, target, true));
       const got = await savedEntries(to);
       return !!got && [...made.keys()].every((nu) => JSON.stringify(got[nu]) === JSON.stringify(target.entries[nu]));
     };
@@ -266,31 +271,36 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
       // 没写进去：酒馆缓存里的那份也拿掉，免得看着像搬过去了
       for (const nu of made.keys()) delete target.entries[nu];
       touch();
-      toast('error', keep ? t('没能复制到「{book}」。请再试一次。', { book: to }) : t('没能移动到「{book}」，条目还在原来的世界书里。请再试一次。', { book: to }));
+      toast('error', failedText());
     };
     if (!(await store())) { failed(); return; }
     if (!keep) {
-      let now = await latest();
-      // 等的这会儿又改过要搬的条目：把新内容也搬过去，再删
-      for (let i = 0; now && i < 5; i++) {
-        const changed = [...made].filter(([, m]) => now!.entries[m.from] && JSON.stringify(now!.entries[m.from]) !== m.was);
-        if (!changed.length) break;
-        for (const [nu, m] of changed) put(nu, now.entries[m.from]);
-        if (i === 4 || !(await store())) { failed(); void saveBook(to, target, true); return; }
-        now = await latest();
+      const now = await latest();
+      if (!now) { toast('error', t('已复制到「{to}」，但没能从「{from}」里删除。请在「{from}」里删掉它们。', { to, from })); return; }
+      const back: WiEntry[] = [];
+      let left = 0;
+      for (const m of made.values()) {
+        const x = now.entries[m.from];
+        if (!x) continue;
+        // 搬的时候这里锁着，内容不该变；在别处（酒馆原版面板）改过，或同一个编号换成了别的条目，就留着不删
+        if (JSON.stringify(x) !== m.was) { left++; continue; }
+        back.push(x); delete now.entries[m.from];
       }
-      if (now) {
-        const back: WiEntry[] = [];
-        for (const { from: u } of made.values()) if (now.entries[u]) { back.push(now.entries[u]); delete now.entries[u]; }
-        await saveBook(from, now, true).catch(() => {});
-        const got = await savedEntries(from);
-        if (!got || back.some((e) => String(e.uid) in got)) {
-          const again = (await latest()) ?? now;
-          for (const e of back) again.entries[e.uid] ??= e;
-          if (bookRef.current === from) touch();
-          toast('error', t('已复制到「{to}」，但没能从「{from}」里删除。请在「{from}」里删掉它们。', { to, from }));
-          return;
-        }
+      await within(saveBook(from, now, true));
+      const got = await savedEntries(from);
+      if (!got || back.some((e) => String(e.uid) in got)) {
+        const again = (await latest()) ?? now;
+        for (const e of back) again.entries[e.uid] ??= e;
+        if (bookRef.current === from) touch();
+        // 有变过的条目时不叫人删：删了会丢掉刚改的内容
+        if (left) toast('info', t('已复制到「{to}」。「{from}」里有 {n} 条在移动时变了，所以还留着。', { to, from, n: left }));
+        else toast('error', t('已复制到「{to}」，但没能从「{from}」里删除。请在「{from}」里删掉它们。', { to, from }));
+        return;
+      }
+      if (left) {
+        if (bookRef.current === from) { setPicked(new Set()); touch(); }
+        toast('info', t('已复制到「{to}」。「{from}」里有 {n} 条在移动时变了，所以还留着。', { to, from, n: left }));
+        return;
       }
     }
     if (bookRef.current === from) { setPicked(new Set()); touch(); }
@@ -342,7 +352,7 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
   const pickAll = () => setPicked(allState === 'all' ? new Set() : new Set(list.map((e) => e.uid)));
 
   return (
-    <div class={'rbt-wi' + (narrow || isPhone() ? ' narrow' : '')} data-lint-spacing="ok" ref={rootRef}>
+    <div class={'rbt-wi' + (narrow || isPhone() ? ' narrow' : '')} data-lint-spacing="ok" ref={rootRef} inert={movesRunning.value > 0} aria-busy={movesRunning.value > 0}>
       {/* 管理时只管条目：书不能换，书的操作也收起来 */}
       <EditorHead book={book} total={total} locked={managing} embedded={embedded} onGone={onGone} onFill={fill} onApplyOrder={() => { void applyOrder(); }} />
       <ListBar phone={narrow || isPhone()} q={q} setQ={setQ} placeholder={t('搜索条目')} managing={managing} onManage={() => (managing ? stopManaging() : setManaging(true))} noManage={!total}
@@ -355,10 +365,9 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
 
       {/* 表头：和条目同样的列，每一列都写名字。手机上没有这些列，只留「全部收起」 */}
       {list.length > 0 && (
-        <div class="rbt-wi-colhead">
-          <span />
+        <div class={`rbt-wi-colhead ${managing ? 'pick' : ''}`}>
           <span>{managing ? '' : t('开关')}</span>
-          <span class="rbt-wi-colname">{t('名称')}{!managing && open.size >= 2 && <button type="button" class="rbt-linkbtn rbt-wi-collapse" onClick={() => { setOpen(new Set()); setFresh(new Set()); setOrder((r) => r + 1); }}>{t('全部收起')}</button>}</span>
+          <span class="rbt-wi-colname">{t('名称')}{!managing && list.filter((x) => open.has(x.uid)).length >= 2 && <LinkBtn class="rbt-wi-collapse" onClick={() => { setOpen(new Set()); setFresh(new Set()); setOrder((r) => r + 1); }}>{t('全部收起')}</LinkBtn>}</span>
           <span>{t('触发方式')}</span>
           <span>{t('插入位置')}</span>
           <span class="end">{t('顺序')}</span>
@@ -367,14 +376,14 @@ export function WiEditor({ fixed, embedded, onGone }: { fixed?: string; embedded
       )}
 
       <div class="rbt-wi-list" ref={listRef} role="list">
-        {loading && <Empty>{t('正在打开「{name}」', { name: book })}</Empty>}
+        {loading && <Empty busy>{t('正在打开「{name}」', { name: book })}</Empty>}
         {!loading && !total && <Empty>{t('这本世界书还没有条目。')}</Empty>}
         {total > 0 && !list.length && <Empty>{t('没有符合的条目')}</Empty>}
         {shown.map((e) => (managing
           ? <PickRowItem key={e.uid} e={e} picked={picked.has(e.uid)} onPick={() => setPicked((s) => { const x = new Set(s); if (x.has(e.uid)) x.delete(e.uid); else x.add(e.uid); return x; })} />
           : open.has(e.uid)
             ? <EntryCard key={e.uid} e={e} book={book} edit={edit} onClose={() => toggleOpen(e.uid)} onDuplicate={() => duplicate(e.uid)} onMove={(to, keep) => { move([e.uid], to, keep); }} onDelete={() => { void remove([e.uid]); }} />
-            : <EntryRow key={e.uid} e={e} book={book} edit={edit} onOpen={() => toggleOpen(e.uid)} onDuplicate={() => duplicate(e.uid)} onMove={(to, keep) => { move([e.uid], to, keep); }} onDelete={() => { void remove([e.uid]); }} />))}
+            : <EntryRow key={e.uid} narrow={narrow} e={e} book={book} edit={edit} onOpen={() => toggleOpen(e.uid)} onDuplicate={() => duplicate(e.uid)} onMove={(to, keep) => { move([e.uid], to, keep); }} onDelete={() => { void remove([e.uid]); }} />))}
         {end}
       </div>
 
@@ -422,7 +431,7 @@ export function BookFaces({ cards }: { cards: { avatar: string; name: string }[]
   );
 }
 
-/** 书名下面：绑定了谁（点了打开备注和绑定的角色卡）、有几条，再下面是备注 */
+/** 书名下面：有几条、绑定了谁（点了打开备注和绑定的角色卡），再下面是备注 */
 function BookBio({ book, total, onOpen }: { book: string; total: number; onOpen?: (editNotes: boolean) => void }) {
   const o = bookOwner(book);
   const owner = <>
@@ -433,8 +442,8 @@ function BookBio({ book, total, onOpen }: { book: string; total: number; onOpen?
   return (
     <div class="rbt-wi-bio">
       <div class="rbt-wi-owner" title={o.cards.length > 1 ? o.cards.map((c) => c.name).join('、') : undefined}>
+        <span class="rbt-wi-owner-n">{t('{n} 条', { n: total })} ·</span>
         {onOpen ? <button type="button" class="rbt-wi-ownerbtn" aria-haspopup="dialog" onClick={() => onOpen(false)}>{owner}<i class="fa-solid fa-chevron-right" aria-hidden="true" /></button> : owner}
-        <span class="rbt-wi-owner-n">{!onOpen && '· '}{t('{n} 条', { n: total })}</span>
       </div>
       {onOpen && <NotesBio key={book} kind="world" id={book} onEdit={() => onOpen(true)} />}
     </div>
@@ -503,9 +512,9 @@ function EditorHead({ book, total, locked, embedded, onGone, onFill, onApplyOrde
   return (
     <div class="rbt-wi-headwrap">
       <div class="rbt-wi-head">
-        <h2 class="rbt-wi-title-h" title={book} onClick={(e) => e.currentTarget.classList.toggle('full')}><i class="fa-solid fa-book-atlas" aria-hidden="true" />{book}</h2>
+        <h2 class="rbt-wi-title-h" title={book} onClick={(e) => e.currentTarget.classList.toggle('full')}>{book}</h2>
         {!locked && !embedded && picker}
-        {!locked && <MoreMenu title={book} items={[
+        {!locked && <MoreMenu fill title={book} items={[
           { icon: 'fa-globe', text: global ? t('取消全局') : t('设为全局世界书'), onClick: () => { void toggleGlobal(book, !global); } },
           { icon: 'fa-note-sticky', text: t('备注和绑定的角色卡'), next: true, onClick: () => setAbout({ book, edit: false }) },
           { icon: 'fa-wand-magic-sparkles', text: t('用关键字填空白标题'), onClick: () => onFill?.() },
@@ -702,15 +711,19 @@ function trigLabel(e: WiEntry): string {
 /** 条目一行里标题后面的部分：电脑上分成三列（触发方式、插入位置、顺序），手机上收成标题下面一行灰字 */
 function RowMeta({ e, a }: { e: WiEntry; a?: RowActs }) {
   return <>
-    {a ? <span class="rbt-wi-trigcell"><TrigPick e={e} a={a} /></span> : <span class="rbt-wi-trig">{trigLabel(e)}</span>}
+    {a ? <span class="rbt-wi-trigcell"><TrigPick e={e} a={a} /></span> : <span class="rbt-wi-trig"><Dot e={e} />{trigLabel(e)}</span>}
     <span class="rbt-wi-pos">{positionLabel(e)}</span>
     <span class="rbt-wi-order">{e.order}</span>
   </>;
 }
 
 function PhoneMeta({ e }: { e: WiEntry }) {
-  return <span class="rbt-wi-sub">{trigLabel(e)} · {positionLabel(e)} · {t('顺序 {n}', { n: e.order })}</span>;
+  return <span class="rbt-wi-sub"><Dot e={e} />{trigLabel(e)} · {positionLabel(e)} · {t('顺序 {n}', { n: e.order })}</span>;
 }
+
+/** 正在移动或复制到别的书的批数。放在组件外面：面板关了再开、工具箱里另一个编辑区，也一起锁住 */
+const movesRunning = signal(0);
+let moveQueue: Promise<void> = Promise.resolve();
 
 interface RowActs { book: string; edit: (e: WiEntry, patch: Partial<WiEntry>, now?: boolean) => void; onDuplicate: () => void; onMove: (to: string, keep: boolean) => void; onDelete: () => void }
 
@@ -727,45 +740,47 @@ function TrigPick({ e, a }: { e: WiEntry; a: RowActs }) {
     <Popup title={t('触发方式')} open={open} onClose={() => setOpen(false)} cls="rbt-move" noSearch
       options={TRIGGERS.map((x) => ({ key: x.v, title: x.label, selected: x.v === cur, onPick: () => { setOpen(false); setTrig(e, a, x.v); } }))}>
       <button type="button" class="rbt-wi-trig rbt-wi-trigbtn" title={t('换触发方式')} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {trigLabel(e)}<i class="fa-solid fa-chevron-down" aria-hidden="true" />
+        <Dot e={e} />{trigLabel(e)}<i class="fa-solid fa-chevron-down" aria-hidden="true" />
       </button>
     </Popup>
   );
 }
 
-/** 一条的「⋯」：复制、移动到、删除。手机上这一行没有「触发方式」那一列，换触发方式也放在这里 */
-function rowMenu(e: WiEntry, a: RowActs, pickBook: () => void, withTrigger = false) {
+/**
+ * 一条的复制、移动到、删除：行尾的「⋯」（收起、展开都在同一个位置），和展开内容最底部的按钮（foot）。
+ * trig：手机上、很窄时收起的一行没有「触发方式」那一列，换触发方式也放进「⋯」
+ */
+function EntryActions({ e, a, foot, trig }: { e: WiEntry; a: RowActs; foot?: boolean; trig?: boolean }) {
+  const [moving, setMoving] = useState(false);
   const cur = triggerOf(e);
-  const trig = withTrigger ? TRIGGERS.filter((x) => x.v !== cur).map((x) => ({ icon: '', dot: x.v, text: t('改成{type}', { type: x.label }), onClick: () => setTrig(e, a, x.v) })) : [];
-  return <MoreMenu title={titleOf(e)} items={[
-    ...trig,
+  const items: MoreItem[] = [
+    ...(trig ? TRIGGERS.filter((x) => x.v !== cur).map((x) => ({ icon: '', dot: x.v, text: t('改成{type}', { type: x.label }), onClick: () => setTrig(e, a, x.v) })) : []),
     { icon: 'fa-clone', text: t('复制'), onClick: a.onDuplicate },
-    { icon: 'fa-folder-open', text: t('移动到'), next: true, onClick: pickBook },
+    { icon: 'fa-folder-open', text: t('移动到'), next: true, onClick: () => setMoving(!moving) },
     { icon: 'fa-trash-can', text: t('删除'), danger: true, onClick: a.onDelete },
-  ]} />;
+  ];
+  const move = (button: ComponentChildren) => <MoveTo book={a.book} open={moving} onClose={() => setMoving(false)} onPick={a.onMove}>{button}</MoveTo>;
+  return foot ? <ActionRow items={items} wrapNext={move} nextOpen={moving} /> : move(<MoreMenu title={titleOf(e)} items={items} onOpen={() => setMoving(false)} />);
 }
 
-/** 就地展开的箭头：每一行最左边，收起朝右、展开朝下 */
+/** 就地展开的箭头：每一行最右边，收起朝下、展开朝上 */
 export function Chev({ open, onClick, disabled }: { open: boolean; onClick?: () => void; disabled?: boolean }) {
   const text = open ? t('收起') : t('展开');
-  return <button type="button" class="rbt-wi-chev" aria-label={text} title={text} aria-expanded={open} disabled={disabled} onClick={onClick}><i class={`fa-solid ${open ? 'fa-chevron-down' : 'fa-chevron-right'}`} aria-hidden="true" /></button>;
+  return <button type="button" class="rbt-wi-chev" aria-label={text} title={text} aria-expanded={open} disabled={disabled} onClick={onClick}><i class={`fa-solid ${foldIcon(open)}`} aria-hidden="true" /></button>;
 }
 
-function EntryRow({ e, onOpen, ...a }: RowActs & { e: WiEntry; onOpen: () => void }) {
+function EntryRow({ e, onOpen, narrow, ...a }: RowActs & { e: WiEntry; onOpen: () => void; /** 停靠的工具箱很窄，没有「触发方式」那一列 */ narrow: boolean }) {
   const p = chance(e);
-  const [moving, setMoving] = useState(false);
   return (
     <div class={'rbt-wi-row' + (e.disable ? ' off' : '')} role="listitem">
-      <Chev open={false} onClick={onOpen} />
       <Toggle checked={!e.disable} title={e.disable ? t('已关闭') : t('已开启')} onChange={(v) => a.edit(e, { disable: !v }, true)} />
       <button type="button" class="rbt-wi-main" aria-expanded={false} onClick={onOpen}>
-        <span class="rbt-wi-title"><Dot e={e} /><span class="rbt-wi-name">{titleOf(e)}</span>{p < 100 && <span class="rbt-wi-prob">{p}%</span>}</span>
+        <span class="rbt-wi-title"><span class="rbt-wi-name">{titleOf(e)}</span>{p < 100 && <span class="rbt-wi-prob">{p}%</span>}</span>
         <PhoneMeta e={e} />
       </button>
       <RowMeta e={e} a={a} />
-      <span class="rbt-wi-rowmore">
-        <MoveTo book={a.book} open={moving} onClose={() => setMoving(false)} onPick={a.onMove}>{rowMenu(e, a, () => setMoving(true), isPhone())}</MoveTo>
-      </span>
+      <EntryActions e={e} a={a} trig={narrow || isPhone()} />
+      <Chev open={false} onClick={onOpen} />
     </div>
   );
 }
@@ -791,10 +806,9 @@ function PickRowItem({ e, picked, onPick }: { e: WiEntry; picked: boolean; onPic
   const p = chance(e);
   return (
     <button type="button" role="listitem" aria-pressed={picked} class={'rbt-wi-row pick' + (e.disable ? ' off' : '') + (picked ? ' picked' : '')} onClick={onPick}>
-      <span />
       <span class={`rbt-mbar-check ${picked ? 'all' : 'none'}`} aria-hidden="true">{picked && <i class="fa-solid fa-check" />}</span>
       <span class="rbt-wi-main">
-        <span class="rbt-wi-title"><Dot e={e} /><span class="rbt-wi-name">{titleOf(e)}</span>{p < 100 && <span class="rbt-wi-prob">{p}%</span>}</span>
+        <span class="rbt-wi-title"><span class="rbt-wi-name">{titleOf(e)}</span>{p < 100 && <span class="rbt-wi-prob">{p}%</span>}</span>
         <PhoneMeta e={e} />
       </span>
       <RowMeta e={e} />
@@ -811,7 +825,6 @@ const TRIGGERS: { v: Trigger; label: string }[] = [
 
 /** 展开的条目：一张卡片，标题就地改。 */
 function EntryCard({ e, onClose, ...a }: RowActs & { e: WiEntry; onClose: () => void }) {
-  const [moving, setMoving] = useState(false);
   const [more, setMore] = useState(false);
   const tokens = useTokenCount(String(e.content ?? ''));
   const tr = triggerOf(e);
@@ -826,11 +839,11 @@ function EntryCard({ e, onClose, ...a }: RowActs & { e: WiEntry; onClose: () => 
   return (
     <div class={'rbt-wi-card' + (e.disable ? ' off' : '')} role="listitem">
       <div class="rbt-wi-cardhead">
-        <Chev open onClick={onClose} />
         <Toggle checked={!e.disable} title={e.disable ? t('已关闭') : t('已开启')} onChange={(v) => a.edit(e, { disable: !v }, true)} />
-        <span class="rbt-wi-cardname"><Dot e={e} /><TextInput class="rbt-wi-titlein" value={String(e.comment ?? '')} placeholder={titleOf(e)} aria-label={t('标题')}
+        <span class="rbt-wi-cardname"><TextInput class="rbt-wi-titlein" value={String(e.comment ?? '')} placeholder={titleOf(e)} aria-label={t('标题')}
           onInput={(ev) => a.edit(e, { comment: (ev.currentTarget as HTMLInputElement).value })} /></span>
-        <MoveTo book={a.book} open={moving} onClose={() => setMoving(false)} onPick={a.onMove}>{rowMenu(e, a, () => setMoving(true))}</MoveTo>
+        <EntryActions e={e} a={a} />
+        <Chev open onClick={onClose} />
       </div>
       <div class="rbt-wi-cardbody">
         <div class="rbt-wi-label">{t('触发方式')}</div>
@@ -869,11 +882,9 @@ function EntryCard({ e, onClose, ...a }: RowActs & { e: WiEntry; onClose: () => 
           <div class="rbt-wi-f"><span class="rbt-wi-label">{t('触发概率')}</span>
             <span class="rbt-wi-numunit"><NumBox label={t('触发概率')} value={chance(e)} min={0} max={100} onChange={(n) => a.edit(e, { probability: n, useProbability: true }, true)} /><span class="rbt-wi-unit">%</span></span></div>
         </div>
-        <button type="button" class="rbt-wi-moretoggle" aria-expanded={more} onClick={() => setMore(!more)}>
-          {t('更多设置')}{!more && <span class="rbt-wi-moresum">{moreSummary(e)}</span>}
-          <i class={`fa-solid ${more ? 'fa-chevron-up' : 'fa-chevron-down'}`} aria-hidden="true" />
-        </button>
+        <FoldHead class="rbt-wi-moretoggle" title={t('更多设置')} value={more ? undefined : moreSummary(e)} tone="dim" open={more} onToggle={() => setMore(!more)} />
         {more && <MoreSettings e={e} a={a} />}
+        <EntryActions e={e} a={a} foot />
       </div>
     </div>
   );
@@ -1056,7 +1067,7 @@ function MoreSettings({ e, a }: { e: WiEntry; a: RowActs }) {
       <div class="rbt-wi-grow-row filter">
         <span class="rbt-wi-gl">{t('角色过滤')}</span>
         <span class="rbt-wi-ctl rbt-wi-filtersum">{filter || t('不过滤，所有角色都生效')}</span>
-        <button type="button" class="rbt-linkbtn rbt-wi-filterlink" onClick={() => { openWorldInST(a.book); setWiMode('st', String(e.comment ?? '').trim() || (e.key ?? [])[0] || String(e.content ?? '').trim().slice(0, 30)); }}>{t('在原版界面里改')} <i class="fa-solid fa-arrow-right" aria-hidden="true" /></button>
+        <LinkBtn class="rbt-wi-filterlink" onClick={() => { openWorldInST(a.book); setWiMode('st', String(e.comment ?? '').trim() || (e.key ?? [])[0] || String(e.content ?? '').trim().slice(0, 30)); }}>{t('在原版界面里改')} <i class="fa-solid fa-arrow-right" aria-hidden="true" /></LinkBtn>
       </div>
     </>,
     other: () => <>
@@ -1069,11 +1080,7 @@ function MoreSettings({ e, a }: { e: WiEntry; a: RowActs }) {
       <div class="rbt-wi-grp">
         {MORE.map(([k, name, none]) => (
           <div key={k} class="rbt-wi-sec">
-            <button type="button" class="rbt-wi-sechead" aria-expanded={open.has(k)} onClick={() => flip(k)}>
-              <span class="rbt-wi-gl">{name}</span>
-              <span class={`rbt-wi-secval ${values[k] ? 'set' : ''}`} title={values[k] || undefined}>{values[k] || none}</span>
-              <i class={`fa-solid ${open.has(k) ? 'fa-chevron-up' : 'fa-chevron-down'}`} aria-hidden="true" />
-            </button>
+            <FoldHead level="row" title={name} value={values[k] || none} tone={values[k] ? 'set' : 'dim'} open={open.has(k)} onToggle={() => flip(k)} />
             {open.has(k) && <div class="rbt-wi-secbody">{body[k]()}</div>}
           </div>
         ))}

@@ -47,44 +47,41 @@ h2.rbt-pe-name { margin: 4px 0 0; font-size: 36px; line-height: 1.15; font-weigh
 .rbt-pe-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .rbt-pe-pic { position: relative; flex: none; height: 300px; max-width: 46%; border-radius: 14px; overflow: hidden; box-shadow: var(--rbd-shadow-menu); }
 .rbt-pe-pic > img { display: block; height: 100%; width: auto; max-width: 100%; object-fit: contain; }
-button.rbt-pe-cam { all: unset; box-sizing: border-box; position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; border-radius: 17px; background: color-mix(in srgb, var(--rbd-img-ink) 55%, transparent); backdrop-filter: blur(8px); border: 1px solid color-mix(in srgb, var(--rbd-img-text) 16%, transparent); color: var(--rbd-on-accent); font-size: 13px; cursor: pointer; white-space: nowrap; }
+button.rbt-pe-cam { all: unset; box-sizing: border-box; position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; border-radius: 17px; background: color-mix(in srgb, var(--rbd-img-ink) 55%, transparent); backdrop-filter: blur(8px); border: 1px solid color-mix(in srgb, var(--rbd-img-text) 16%, transparent); color: var(--rbd-on-photo); font-size: 13px; cursor: pointer; white-space: nowrap; }
 button.rbt-pe-cam:hover { background: color-mix(in srgb, var(--rbd-img-ink) 70%, transparent); }
 button.rbt-pe-cam:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* 下面：工具箱普通的卡片 */
 .rbt-pe-body { display: flex; flex-direction: column; gap: 14px; padding: 16px 0 24px; }
 .rbt-pe-card { border-radius: 14px; background: var(--g2); padding: 16px; }
-:is(#rbt-pe-root, .rbt-pe-embed) .rbt-pe-card > h4 { margin: 0 0 2px; font-size: 14px; font-weight: 700; color: var(--t1); }
+:is(#rbt-pe-root, .rbt-pe-embed) .rbt-pe-card > h4 { margin: 0 0 2px; font-size: 15px; font-weight: 700; color: var(--t1); }
 .rbt-pe-hint { font-size: 12px; color: var(--t3); }
 .rbt-pe-card .rbt-field { margin-top: 20px; }
 .rbt-pe-card > h4 + .rbt-field { margin-top: 12px; }
 
 .rbt-pe-wr { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--hair); }
+.rbt-pe-wr:last-child { padding-bottom: 0; }
 .rbt-pe-hint + .rbt-pe-wr { border-top: 0; margin-top: 4px; }
 .rbt-pe-wr.chk { padding: 2px 0; }
 .rbt-pe-wr.chk > .rbt-check-row { flex: 1; margin: 0; padding: 10px 0; }
 .rbt-pe-wic { flex: none; width: 22px; display: grid; place-items: center; color: var(--t2); font-size: 15px; margin-top: 1px; }
 .rbt-pe-wt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.rbt-pe-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
-.rbt-pe-chip { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 4px 0 4px; border-radius: 16px; background: var(--g3); color: var(--t1); font-size: 13px; max-width: 100%; }
-.rbt-pe-chip > img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex: none; }
-.rbt-pe-chip > button { all: unset; cursor: pointer; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 12px; color: var(--t3); font-size: 11px; }
-.rbt-pe-chip > button:hover { color: var(--t1); background: var(--g2h); }
-button.rbt-pe-chip.add { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; border: 1px dashed color-mix(in srgb, var(--accent) 50%, transparent); color: var(--accent-ink); font-size: 13px; cursor: pointer; }
-button.rbt-pe-chip.add:has(> img) { padding-left: 4px; }
-button.rbt-pe-chip.add > img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
-button.rbt-pe-chip.add > i { font-size: 11px; }
-button.rbt-pe-chip.add:hover { background: var(--accent-soft); }
-button.rbt-pe-chip.add:focus-visible, .rbt-pe-chip > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rbt-pe-chips { display: flex; max-width: 100%; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+/* 一张绑定的卡：头像、名字、✕。点头像和名字打开角色档案 */
+.rbt-pe-chip { display: inline-flex; align-items: center; height: 32px; max-width: 100%; border-radius: 999px; background: var(--g3); color: var(--t1); font-size: 13px; line-height: 20px; }
+.rbt-pe-chip > button { all: unset; box-sizing: border-box; align-self: stretch; cursor: pointer; border-radius: 999px; }
+.rbt-pe-chip > button:focus-visible { outline: 2px solid var(--accent); }
+.rbt-pe-chip > .rbt-pe-chip-t { display: flex; align-items: center; gap: 8px; min-width: 0; padding-left: 4px; }
+.rbt-pe-chip-t > img { flex: none; width: 24px; height: 24px; border-radius: 50%; object-fit: cover; object-position: 50% 20%; }
+.rbt-pe-chip-t > i { flex: none; width: 24px; text-align: center; font-size: 12px; color: var(--t2); }
+.rbt-pe-chip-t > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.rbt-pe-chip-t:hover > span { text-decoration: underline; text-underline-offset: 3px; }
+.rbt-pe-chip > button.rbt-pe-chip-x { flex: none; width: 32px; display: grid; place-items: center; font-size: 12px; color: var(--t3); }
+.rbt-pe-chip > button.rbt-pe-chip-x:hover { color: var(--t1); }
+@media (max-width: 1000px) { .rbt-pe-chip { height: 36px; } .rbt-pe-chip-t > img { width: 28px; height: 28px; } .rbt-pe-chip > button.rbt-pe-chip-x { width: 36px; } }
 .rbt-pe-foot2 { padding: 12px 0 0; border-top: 1px solid var(--hair); font-size: 12.5px; color: var(--t3); }
 
 /* 更多设置 */
-button.rbt-pe-morehead { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 24px; cursor: pointer; }
-button.rbt-pe-morehead > b { font-size: 14px; font-weight: 700; color: var(--t1); flex: none; }
-button.rbt-pe-morehead > small { flex: 1; min-width: 0; color: var(--t3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-button.rbt-pe-morehead > i { margin-left: auto; color: var(--t2); font-size: 12px; }
-button.rbt-pe-morehead:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
-.rbt-pe-morebody { margin-top: 10px; }
 .rbt-pe-mrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-height: 48px; padding: 6px 0; border-top: 1px solid var(--hair); }
 .rbt-pe-ml { width: 150px; flex: none; font-size: 13px; color: var(--t1); }
 .rbt-pe-mrow .rbt-select { flex: 0 1 260px; min-width: 0; }
@@ -93,7 +90,7 @@ button.rbt-pe-morehead:focus-visible { outline: 2px solid var(--accent); outline
 
 /* 人设通用设置 */
 .rbt-pe-gs { display: flex; flex-direction: column; gap: 10px; }
-.rbt-scope .rbt-pe-gs > h4, .rbt-pe-gs > h4 { margin: 8px 0 0; font-size: 13px; color: var(--t2); }
+.rbt-scope .rbt-pe-gs > h4, .rbt-pe-gs > h4 { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--t2); }
 .rbt-pe-gsbtns { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* 手机：先列表，点进去是详情 */
@@ -109,7 +106,6 @@ button.rbt-pe-back > i { font-size: 14px; }
   .rbt-pe-acts > .rbt-btn { flex: 1; }
   .rbt-pe-ml { width: 100%; }
   .rbt-pe-mrow .rbt-select { flex: 1 1 100%; }
-  button.rbt-pe-chip.add, .rbt-pe-chip { height: 36px; }
 }
 
 
@@ -134,13 +130,12 @@ button.rbt-pe-back > i { font-size: 14px; }
 .rbt-pe-wt > b { font-size: 14px; font-weight: 600; color: var(--t1); overflow-wrap: anywhere; }
 .rbt-pe small { opacity: 1; }
 .rbt-pe-wt > small { font-size: 13px; line-height: 1.5; color: var(--t2); margin-top: 2px; overflow-wrap: anywhere; }
-:is(#rbt-pe-root, .rbt-pe-embed) button.rbt-pe-act { margin-top: 10px; }
+:is(#rbt-pe-root, .rbt-pe-embed) button.rbt-pe-act { margin-top: 8px; }
+/* 间距加在选择框外层：加在里面的按钮上，电脑上会算不出来 */
+.rbt-pick.rbt-pe-addpick { margin-top: 8px; }
+:is(#rbt-pe-root, .rbt-pe-embed) button.rbt-pe-addcard { margin-top: 0; }
 @media (max-width: 1000px) {
   .rbt-pe-acts > .rbt-btn-primary { flex: 1 0 100%; }
-  /* 说明放在标题下面，箭头留在右上角 */
-  button.rbt-pe-morehead { flex-wrap: wrap; row-gap: 4px; }
-  button.rbt-pe-morehead > b { flex: 1; }
-  button.rbt-pe-morehead > small { order: 1; flex: 0 0 100%; white-space: normal; color: var(--t2); line-height: 1.5; }
 }
 
 /* 当前人设：和「全局人设」这些标签排在一起；看别的人设时，按钮上面写当前是谁 */
@@ -161,8 +156,6 @@ button.rbt-pe-back > i { font-size: 14px; }
   .rbt-pe-list > * { flex: none; }
 }
 /* 群组没有头像，用图标；✕ 在手机上放大到好点的大小 */
-.rbt-pe-chip > i { width: 24px; text-align: center; font-size: 12px; color: var(--t2); }
-@media (max-width: 1000px) { .rbt-pe-chip > button { width: 36px; height: 36px; } }
 
 /* 放在全局工具箱里：没有左边的列表，顶部的图不贴边 */
 .rbt-page.rbt-card-page.rbt-pe-embed { display: block; max-width: none; }
@@ -182,8 +175,5 @@ button.rbt-pe-back > i { font-size: 14px; }
 /* 原版界面的面板两边留白比三栏界面窄：头像铺满时按它来 */
 .rbt-panel .rbt-pe-embed { --rbt-pe-side: var(--rbd-s-3); }
 /* 工具箱里：点专用角色卡的名字打开它的角色档案 */
-.rbt-pe-chip > button.rbt-pe-chip-card { display: inline-flex; align-items: center; gap: 7px; width: auto; min-width: 0; height: 100%; color: inherit; font-size: inherit; overflow-wrap: anywhere; }
-.rbt-pe-chip-card > img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex: none; }
-.rbt-pe-chip-card > i { font-size: 10px; color: var(--t3); }
 /* 「添加角色卡」的选择框：按钮在左边，选择框也从左边对齐，不伸出面板 */
 .rbt-pick.rbt-pe-addpick .rbt-menu { left: 0; right: auto; width: 300px; }

@@ -52,6 +52,7 @@ import { quoteNames, t } from '../../i18n/i18n';
 import { currentStTheme, lookOn, stThemes, themeHasCss, themesLoading, useStTheme } from '../../look/look';
 import { GlobalLook, RedbirdLooks, Swatches, useThemes } from './Looks';
 import { LongField } from '../LongField';
+import { foldIcon } from '../Fold';
 import { Btn, btnClass } from '../Btn';
 import { TextInput } from '../Field';
 
@@ -178,10 +179,10 @@ function Folder({ kind, name, count, managing, children }: { kind: SourceKind & 
     <div class={`rbt-folder ${collapsed ? 'collapsed' : ''}`}>
       <div class="rbt-folder-head">
         <button type="button" class="rbt-folder-toggle" aria-expanded={!collapsed} onClick={toggle}>
-          <i class={`fa-solid ${collapsed ? 'fa-chevron-right' : 'fa-chevron-down'} fa-fw rbt-folder-caret`} />
           <i class={`fa-solid ${collapsed ? 'fa-folder' : 'fa-folder-open'} fa-fw rbt-folder-icon`} />
           <span class="rbt-folder-name">{name}</span>
           <span class="rbt-folder-count">{count}</span>
+          <i class={`fa-solid ${foldIcon(!collapsed)} rbt-folder-caret`} aria-hidden="true" />
         </button>
         {!managing && <MoreMenu title={name} items={[
           { icon: 'fa-pen', text: t('重命名'), onClick: () => { void rename(); } },
@@ -405,7 +406,7 @@ function BoundCards({ title, hint, cards, back, empty, onAdd, onRemove, removeTe
           })}
         </div>
       )}
-      {!cards.length && <small class="rbt-muted">{empty}</small>}
+      {!cards.length && <Empty>{empty}</Empty>}
     </Section>
   );
 }
@@ -525,9 +526,9 @@ function ModelsPage() {
               {filters.map(([id, label, n]) => <button key={id} type="button" role="tab" aria-selected={f === id} class={f === id ? 'active' : ''} onClick={() => { modelFilter.value = id; }}>{label} {n}</button>)}
             </div>
             {rows}
-            {!rows.length && f === 'all' && <small class="rbt-muted">{t('还没有绑定的模型。在预设详情、角色档案或「角色」标签里可以设。')}</small>}
-            {!rows.length && f === 'cards' && <small class="rbt-muted">{t('还没有角色卡绑定模型。在角色档案或「角色」标签里可以设。')}</small>}
-            {!rows.length && f === 'presets' && presetBindsConnection() && <small class="rbt-muted">{t('还没有预设绑定模型。在预设详情里可以设。')}</small>}
+            {!rows.length && f === 'all' && <Empty>{t('还没有绑定的模型。在预设详情、角色档案或「角色」标签里可以设。')}</Empty>}
+            {!rows.length && f === 'cards' && <Empty>{t('还没有角色卡绑定模型。在角色档案或「角色」标签里可以设。')}</Empty>}
+            {!rows.length && f === 'presets' && presetBindsConnection() && <Empty>{t('还没有预设绑定模型。在预设详情里可以设。')}</Empty>}
             {f !== 'cards' && !presetBindsConnection() && <small class="rbt-muted">{t('酒馆关着「将预设与 API 配置绑定」，换预设时不换模型。')}</small>}
           </Section>
         </div>
@@ -557,7 +558,7 @@ function PersonaLibrary() {
   return (
     <div class="rbt-page" ref={pageRef}>
       <PersonaList ids={all} nav keep={at} stay={stayMark} onPick={(id) => openDetail({ kind: 'persona', id }, GLOBAL_TAB_LABELS.personas, undefined, { ...at, top: box()?.scrollTop ?? 0 })} />
-      {!all.length && <small class="rbt-muted">{t('还没有人设。')}</small>}
+      {!all.length && <Empty>{t('还没有人设。')}</Empty>}
     </div>
   );
 }
@@ -836,15 +837,13 @@ function BackupPage() {
     <div class="rbt-page">
       <div class="rbt-page-cols">
         <div class="rbt-page-group">
-          <Section title={t('导出和导入')}>
-            <small class="rbt-muted">{t('导出工具箱设置，用于备份或换电脑。文件包含角色卡的来源、说明和绑定的设置，以及预设、世界书和扩展的备注。')}</small>
+          <Section title={t('导出和导入')} hint={t('把角色档案，以及预设、世界书和扩展的备注存成文件，用于备份或换电脑。合并时保留较新的记录。')}>
             <div class="rbt-row">
               <Btn kind="primary" onClick={() => exportArchive()}>{t('导出')}</Btn>
               <Btn onClick={() => pickFile('merge')}>{t('导入并合并')}</Btn>
               <Btn onClick={() => pickFile('overwrite')}>{t('导入并覆盖')}</Btn>
               <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={onFile} />
             </div>
-            <small class="rbt-muted">{t('合并：同一条记录保留较新的版本。覆盖：全部换成文件里的内容。')}</small>
           </Section>
           {ov.orphans.length > 0 && (
             <Section title={t('未匹配角色卡的档案')} hint={t('角色卡可能已删除，或重新导入后文件名变了。')}>
@@ -861,11 +860,11 @@ function BackupPage() {
         <div class="rbt-page-group">
           <Section title={t('角色卡备份')} hint={t('更新角色卡前自动备份原卡，每张卡保留最近 3 份')}>
             {cardList.map((b) => <CardBackupRow key={b.file} b={b} />)}
-            {!cardList.length && <small class="rbt-muted">{t('还没有备份。')}</small>}
+            {!cardList.length && <Empty>{t('还没有备份。')}</Empty>}
           </Section>
           <Section title={t('世界书备份')} hint={t('替换世界书或更新角色卡前，都会自动备份原版本')}>
             {backups.map((b) => <BackupRow key={b.file} b={b} />)}
-            {!backups.length && <small class="rbt-muted">{t('还没有备份。')}</small>}
+            {!backups.length && <Empty>{t('还没有备份。')}</Empty>}
           </Section>
         </div>
       </div>
@@ -949,7 +948,7 @@ function LooksPage() {
             {!org && (
               <RedbirdLooks />
             )}
-            {themesLoading.value && !list.length ? <Section sub title={t('其他美化')}><small class="rbt-muted">{t('读取中…')}</small></Section> : (
+            {themesLoading.value && !list.length ? <Section sub title={t('其他美化')}><Empty busy>{t('读取中…')}</Empty></Section> : (
             <FolderList
               embed
               kind="theme"
@@ -1060,12 +1059,15 @@ function ThemeDetail({ name }: { name: string }) {
 
 // -------------------------------------------------------------- host ---
 
+/** 从列表点进来的，返回写「所有××」，和正则、扩展一样；从另一样东西点进来的，写那样东西的名字 */
+const backText = (back: string): string => (back === GLOBAL_TAB_LABELS.presets ? t('所有预设') : back === GLOBAL_TAB_LABELS.worlds ? t('所有世界书') : back === GLOBAL_TAB_LABELS.looks ? t('所有美化') : back);
+
 function DetailBody() {
   const e = currentDetail()!;
   // data-rbt-detail：从别处点进来要滚到的那一块，只在这里面找（见 useFocusSection）
   return (
     <div class="rbt-detail-body" data-rbt-detail>
-      <button type="button" class="rbt-back" onClick={goBack}><i class="fa-solid fa-chevron-left" /> {e.back}</button>
+      <button type="button" class="rbt-back" onClick={goBack}><i class="fa-solid fa-chevron-left" /> {backText(e.back)}</button>
       {e.d.kind === 'card' && <CardPage avatar={e.d.avatar} embedded />}
       {e.d.kind === 'preset' && <PresetDetail name={e.d.name} />}
       {e.d.kind === 'world' && <WorldDetail name={e.d.name} />}

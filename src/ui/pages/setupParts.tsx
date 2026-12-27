@@ -24,7 +24,8 @@ import { GLOBAL_TAB_LABELS, openDetail, openGlobal, useFocusSection, type Detail
 import { GlobalTag, Toggle, useBatch } from '../common';
 import { ListRow, OwnerIcon } from '../ListRow';
 import { t } from '../../i18n/i18n';
-import { Btn } from '../Btn';
+import { Btn, IconBtn } from '../Btn';
+import { FoldHead } from '../Fold';
 import { SearchBox, TextInput } from '../Field';
 
 // --------------------------------------------------------------- bits ---
@@ -122,6 +123,14 @@ export function Popup({ title, placeholder, open, onClose, top, head, options, b
     document.addEventListener('keydown', esc, true);
     return () => { document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', esc, true); window.removeEventListener('scroll', scroll, true); };
   }, [open]);
+  // 手机上选择框盖住整页：键盘焦点也移进去，不然按 Tab 会走到后面看不见的按钮上。关掉时还回来
+  useLayoutEffect(() => {
+    if (!open || !isPhone()) return;
+    const from = document.activeElement as HTMLElement | null;
+    const sheet = sheetRef.current;
+    sheet?.focus({ preventScroll: true });
+    return () => { if (!document.activeElement || document.activeElement === document.body || sheet?.contains(document.activeElement)) from?.focus({ preventScroll: true }); };
+  }, [open]);
   // fixed：贴着按钮左下角；下面放不下就放到按钮上面。全局工具箱的窗口带 transform，fixed 是相对窗口算的：先放上去，量一下差多少再挪
   useLayoutEffect(() => {
     // 没打开时不量：量位置会逼浏览器马上排一遍整页，打开酒馆时每个选择框都白排一次
@@ -159,7 +168,7 @@ export function Popup({ title, placeholder, open, onClose, top, head, options, b
       {children}
       {open && sheet(<>
         <div class="rbt-menu-scrim" onClick={onClose} />
-        <div class="rbt-menu" role="listbox" aria-label={title} ref={sheetRef}>
+        <div class="rbt-menu" role="listbox" aria-label={title} tabIndex={-1} ref={sheetRef}>
           <div class="rbt-menu-title">{title}<button type="button" class="rbt-titlebar-x" aria-label={t('关闭')} onClick={onClose}><i class="fa-solid fa-xmark" /></button></div>
           {!noSearch && (search || (options?.length ?? 0) > 8) && <SearchBox class="rbt-menu-search" placeholder={placeholder ?? t('搜{title}名字', { title })} value={q} onInput={setQ} />}
           {tools?.(list.length)}
@@ -257,13 +266,7 @@ export function FoldSection({ title, summary, tone, action, defaultOpen = false,
   const can = !!children;
   return (
     <section ref={ref} class="rbt-card-section rbt-setup rbt-fold">
-      <div class={`rbt-fold-head ${can ? 'can' : ''}`} role={can ? 'button' : undefined} tabIndex={can ? 0 : undefined} aria-expanded={can ? open : undefined}
-        onClick={() => can && setOpen(!open)} onKeyDown={(e) => { if (can && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setOpen(!open); } }}>
-        <h3 class="rbt-card-section-title">{title}</h3>
-        <span class={`rbt-fold-sum ${tone ?? ''}`}>{open && can ? '' : summary}</span>
-        {action && <span class="rbt-setup-acts">{action}</span>}
-        {can && <i class={`fa-solid ${open ? 'fa-chevron-up' : 'fa-chevron-down'} rbt-pick-ar`} aria-hidden="true" />}
-      </div>
+      <FoldHead level="card" title={title} value={open && can ? undefined : summary} tone={tone} action={action} fixed={!can} open={open} onToggle={() => setOpen(!open)} />
       {open && can && <div class="rbt-fold-body">{children}</div>}
     </section>
   );
@@ -287,7 +290,7 @@ export function UseRow({ name, on, sub, lead, action, onToggle, onEdit }: {
     <ListRow lead={lead} name={name} sub={sub} off={!on}>
       {action && <Btn small onClick={action.onClick}>{action.label}</Btn>}
       {onToggle && <Toggle checked={on} onChange={onToggle} label={name} title={on ? t('停用「{name}」', { name }) : t('启用「{name}」', { name })} />}
-      {onEdit && <button type="button" class="rbt-iconbtn" title={t('编辑「{name}」', { name })} aria-label={t('编辑「{name}」', { name })} onClick={onEdit}><i class="fa-solid fa-pen" /></button>}
+      {onEdit && <IconBtn fill small icon="fa-pen" label={t('编辑「{name}」', { name })} onClick={onEdit} />}
     </ListRow>
   );
 }
@@ -501,7 +504,7 @@ export function PersonaSetupSection({ info }: { info: CardInfo }) {
         options={all.map((id) => ({
           key: id, title: personaName(id), sub: personaTitle(id) || undefined, lead: personaThumb(id), selected: !isGlobal && id === cur,
           onPick: () => { void apply(kind === 'global' ? 'card' : kind, id); },
-          side: <button type="button" class="rbt-iconbtn" title={t('编辑「{name}」', { name: personaLabel(id) })} aria-label={t('编辑「{name}」', { name: personaLabel(id) })} onClick={() => goto({ kind: 'persona', id })}><i class="fa-solid fa-pen" /></button>,
+          side: <IconBtn icon="fa-pen" label={t('编辑「{name}」', { name: personaLabel(id) })} onClick={() => goto({ kind: 'persona', id })} />,
         }))} />
       {kind === 'chat' && cardLevel && <div class="rbt-pick-hint">{t('这张卡的其他聊天用「{name}」。', { name: personaLabel(cardLevel) })}</div>}
     </FoldSection>

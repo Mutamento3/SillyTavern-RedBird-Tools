@@ -94,8 +94,18 @@ body.rbt-resizing #sheld { transition: none !important; }
 .rbt-body { flex: 1; overflow-y: auto; padding: var(--rbd-s-3) var(--rbd-s-4) var(--rbd-s-5); }
 
 /* 空列表、搜不到、读取中（common.tsx 的 Empty）：全工具箱一个样子，在它那块地方居中 */
-.rbt-empty { padding: 24px 12px; text-align: center; font-size: 13px; line-height: 1.6; color: var(--rbd-text3); text-wrap: balance; }
+.rbt-empty { padding: 16px 12px; text-align: center; font-size: 13px; line-height: 1.6; color: var(--rbd-text3); text-wrap: balance; }
+.rbt-bird { flex: none; height: auto; overflow: visible; }
+.rbt-bird-box { display: contents; }
+/* 透明度给整只鸟，不给颜色：身子和腿重叠的地方才不会更深 */
+.rbt-empty-bird { display: block; width: 52px; margin: 0 auto 8px; color: var(--rbd-text1); opacity: 0.28; }
 .rbt-empty.note { padding: 8px 0; text-align: left; text-wrap: wrap; }
+/*
+ * 说明文字一个样子：12px、三级灰。<small> 不写的话，浏览器按上一级的字号缩小，酒馆还给它加 0.7 的透明，
+ * 同一张卡片里就有大有小、有深有浅。:where 不加权重（只和酒馆那条一样重，靠排在后面生效），单独写了的照旧。
+ * 别的插件的设置借到扩展面板里显示时（.rbt-ext-host），保持它自己的样子
+ */
+:where(.rbt-scope, .rbt-panel) small:where(:not(.rbt-ext-host *)) { font-size: 12px; color: var(--rbd-text3); opacity: 1; }
 .rbt-muted { color: var(--rbt-muted); }
 .rbt-danger { color: var(--rbd-bad); }
 .rbt-ok { color: var(--rbd-ok); }
@@ -116,14 +126,7 @@ body.rbt-resizing #sheld { transition: none !important; }
 
 
 
-.rbt-warn, .rbt-hint {
-  margin-top: 8px;
-  padding: 6px 8px;
-  border-radius: var(--rbd-r-s);
-  font-size: 12px;
-}
-.rbt-warn { background: var(--rbd-bad-soft); border: 1px solid color-mix(in srgb, var(--rbd-bad) 40%, transparent); }
-.rbt-hint { background: var(--rbd-ok-soft); border: 1px solid color-mix(in srgb, var(--rbd-ok) 30%, transparent); }
+.rbt-warn, .rbt-hint { margin-top: 8px; font-size: 12px; }
 
 
 /* ---- prompt stack ---- */
@@ -270,7 +273,6 @@ body.rbt-resizing #sheld { transition: none !important; }
 .rbt-w-filter { flex: 0 0 32%; }
 .rbt-textarea { width: 100%; min-height: 160px; resize: vertical; margin: 0 !important; font-size: 13px; }
 .rbt-row-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
-.rbt-inline-details > summary { cursor: pointer; }
 .rbt-diff-list { margin: 4px 0; padding-left: 18px; max-height: 220px; overflow-y: auto; }
 .rbt-card-row { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--rbt-border); border-radius: var(--rbd-r-s); cursor: pointer; }
 .rbt-card-row:hover { background: var(--rbt-soft); }
@@ -472,6 +474,7 @@ body.rbt-resizing #sheld { transition: none !important; }
   color: var(--t2);
   padding: var(--rbd-s-3) var(--rbd-s-4);
 }
+.rbt-var-changes .rbt-empty-bird { display: none; }
 .rbt-var-changes .rbt-empty { padding: 4px 0; text-align: left; }
 
 /* ---- 信息流：来源用小色点，不用左侧色条 ---- */
@@ -529,7 +532,7 @@ body.rbt-resizing #sheld { transition: none !important; }
 .rbt-vhead-line { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .rbt-vhead-count { font-size: 15px; color: var(--t1); }
 .rbt-vhead-count b { font-size: 17px; }
-.rbt-vhead-sub { color: var(--t2); font-size: 12.5px; }
+.rbt-vhead-sub { color: var(--t2); font-size: 12px; }
 .rbt-accent { color: var(--accent); }
 .rbt-panel .rbt-vfloor, .rbt-scope .rbt-vfloor { width: auto !important; margin-left: auto !important; max-width: 200px; }
 
@@ -537,7 +540,7 @@ body.rbt-resizing #sheld { transition: none !important; }
 .rbt-vtools > .rbt-search { flex: 1; min-width: 0; }
 
 .rbt-vgroup { margin-bottom: var(--rbd-s-4); }
-.rbt-vgroup-title { display: flex; align-items: center; gap: var(--rbd-s-2); margin: 0 0 var(--rbd-s-2) var(--rbd-s-1); font-size: 12px; font-weight: 600; color: var(--t2); font-family: var(--rbd-mono); }
+.rbt-vgroup-title { display: flex; align-items: center; gap: var(--rbd-s-2); margin: 0 0 var(--rbd-s-2) var(--rbd-s-1); font-size: 13px; font-weight: 600; color: var(--t2); font-family: var(--rbd-mono); }
 .rbt-vgroup-badge { padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-family: var(--mainFontFamily, inherit); font-size: 11px; font-weight: 600; }
 .rbt-vgroup-body { border-radius: var(--rbd-r-m); background: var(--g2); padding: 0 var(--rbd-card); }
 
@@ -554,16 +557,15 @@ body.rbt-resizing #sheld { transition: none !important; }
 .rbt-vrow-value { color: var(--t1); font-size: 13px; word-break: break-word; }
 .rbt-vrow.changed .rbt-vrow-value { font-weight: 600; }
 .rbt-vrow.removed .rbt-vrow-value { color: var(--t3); font-weight: 400; font-style: italic; }
-.rbt-vrow-was { margin: -4px 0 8px calc(8px + 8px + 38%); font-size: 11.5px; color: var(--t3); word-break: break-word; }
+.rbt-vrow-was { margin: -4px 0 8px calc(8px + 8px + 38%); font-size: 12px; color: var(--t3); word-break: break-word; }
 .rbt-vrow-main:hover .rbt-vrow-name { color: var(--t1); }
 .rbt-vrow-detail { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px 16px; padding: 8px 10px; border-radius: var(--rbd-r-s); background: var(--g3); font-size: 12px; }
 .rbt-vrow-desc { color: var(--t1); line-height: 1.5; }
 .rbt-vrow-path { color: var(--t3); font-family: var(--rbd-mono); font-size: 11px; word-break: break-all; }
 .rbt-vrow-refs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-.rbt-vrow-ref { padding: 1px 8px; border-radius: 999px; background: var(--g2); color: var(--t2); font-size: 11.5px; }
+.rbt-vrow-ref { padding: 1px 8px; border-radius: 999px; background: var(--g2); color: var(--t2); font-size: 12px; }
 
 .rbt-vlocal { margin-top: 4px; }
-.rbt-vlocal > summary { margin: 0 0 6px 4px; font-size: 12px; font-weight: 600; color: var(--t2); cursor: pointer; }
 
 /* ===== 可点的一行：整行可点、悬停整行变亮，结尾 › 或 ↗ ===== */
 .rbt-navrow {
@@ -585,7 +587,7 @@ body.rbt-resizing #sheld { transition: none !important; }
 .rbt-navrow-ic { display: grid; place-items: center; background: var(--g3); color: var(--t2); font-size: 12px; }
 .rbt-navrow-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .rbt-navrow-title { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rbt-navrow-sub { font-size: 11.5px; color: var(--t3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rbt-navrow-sub { font-size: 12px; color: var(--t3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rbt-navrow-trail { flex: none; display: flex; gap: 6px; align-items: center; }
 .rbt-navrow-icon { flex: none; width: 12px; font-size: 11px; color: var(--t3); text-align: center; }
 .rbt-navrow:hover .rbt-navrow-icon { color: var(--t2); }
@@ -613,7 +615,7 @@ body.rbt-resizing #sheld { transition: none !important; }
 .rbt-navrow-title > .rbt-tag { margin-left: 8px; vertical-align: 1px; }
 .rbt-sub-ic { margin-right: 4px; font-size: 0.82em; opacity: .75; }
 .rbt-menu-two { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; text-align: left; }
-.rbt-menu-two > small { color: var(--t3); font-size: 11.5px; font-weight: 400; opacity: 1; white-space: normal; }
+.rbt-menu-two > small { color: var(--t3); font-size: 12px; font-weight: 400; opacity: 1; white-space: normal; }
 /* 全局预设那一栏：比库里的行显眼（有底色、名字大一号），点进去是这个预设的页面 */
 .rbt-navrow.rbt-gbar, div.rbt-gbar { padding: 12px 14px; border-radius: var(--rbd-r-m); background: color-mix(in srgb, var(--t1) 7%, transparent); border: 0; }
 .rbt-navrow.rbt-gbar:hover { background: color-mix(in srgb, var(--t1) 11%, transparent); }
@@ -627,9 +629,9 @@ body.rbt-resizing #sheld { transition: none !important; }
 /* 详情页：顶部「‹ 返回」+ 标题 */
 .rbt-back {
   display: inline-flex; align-items: center; gap: 6px; margin: 0 0 var(--rbd-s-3) calc(-1 * var(--rbd-s-2)); padding: var(--rbd-s-1) var(--rbd-s-2);
-  min-height: 36px; border: 0; border-radius: var(--rbd-r-s); background: none; color: var(--accent); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer;
+  min-height: 36px; border: 0; border-radius: var(--rbd-r-s); background: none; color: var(--t1); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer;
 }
-.rbt-back:hover { background: var(--accent-soft); }
+.rbt-back:hover { background: var(--g3); }
 .rbt-back i { font-size: 13px; }
 .rbt-detail-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: var(--rbd-s-3); }
 .rbt-detail-head h2 { margin: 0; font-size: 22px; line-height: 1.3; font-weight: 700; color: var(--t1); word-break: break-word; }
@@ -716,9 +718,9 @@ body.rbt-resizing #sheld { transition: none !important; }
 }
 .rbt-drop-hint i { font-size: 28px; color: var(--rbd-accent); }
 .rbt-drop-hint b { font-size: 16px; }
-.rbt-drop-hint span { font-size: 12.5px; color: var(--rbd-text2); }
+.rbt-drop-hint span { font-size: 12px; color: var(--rbd-text2); }
 
-.rbt-warn-text { color: var(--rbd-warn); font-size: 11.5px; }
+.rbt-warn-text { color: var(--rbd-warn); font-size: 12px; }
 
 /* ===== 导入窗口（电脑和手机都用，自己定位，不依赖三栏外壳） ===== */
 .rbt-imp-backdrop { position: fixed; top: 0; left: 0; width: 100dvw; height: 100dvh; z-index: 9998; background: var(--rbd-scrim); }
@@ -771,8 +773,8 @@ html.rbt-en .rbt-gtool-row .rbt-gtool { flex: 1 1 auto; width: auto; }
 .rbt-imp-drop-ico { font-size: 30px; color: var(--t3); margin-bottom: 2px; }
 .rbt-imp-drop.over .rbt-imp-drop-ico { color: var(--accent); }
 .rbt-imp-drop b { font-size: 16px; font-weight: 600; color: var(--t1); }
-.rbt-imp-drop small { font-size: 12.5px; color: var(--t2); }
-.rbt-imp-kinds { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; color: var(--t3); }
+.rbt-imp-drop small { font-size: 12px; color: var(--t2); }
+.rbt-imp-kinds { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: var(--t3); }
 .rbt-imp-kind { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; background: color-mix(in srgb, var(--rbd-text1) 6%, transparent); color: var(--t2); }
 .rbt-imp-kind i { font-size: 11px; }
 .rbt-imp-pick .rbt-imp-foot { justify-content: center; }
@@ -826,8 +828,8 @@ input.rbt-cb.rbt-cb[type='checkbox']:focus-visible { outline: 2px solid var(--rb
 .rbt-imp-id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .rbt-imp-title { font-size: 15px; font-weight: 600; color: var(--t1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rbt-imp-item.nested .rbt-imp-title { font-size: 14px; }
-.rbt-imp-facts { font-size: 12.5px; color: var(--t2); }
-.rbt-imp-file { font-size: 11.5px; color: var(--t3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rbt-imp-facts { font-size: 12px; color: var(--t2); }
+.rbt-imp-file { font-size: 12px; color: var(--t3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rbt-imp-item.off > .rbt-imp-top .rbt-imp-title { color: var(--t2); }
 .rbt-imp-item.off > .rbt-imp-top .rbt-imp-thumb, .rbt-imp-item.off > .rbt-imp-top .rbt-imp-ico { opacity: 0.5; }
 
@@ -851,11 +853,11 @@ label.rbt-imp-top { cursor: pointer; }
 .rbt-imp-pickrow, .rbt-imp-target { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 0; border-top: 1px solid var(--rbd-hairline); font-size: 14px; color: var(--t1); }
 .rbt-imp-pickrow { width: 100%; border-width: 1px 0 0; border-radius: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; }
 :is(.rbt-imp-pickrow, .rbt-imp-target, .rbt-imp-choice) > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-:is(.rbt-imp-pickrow, .rbt-imp-target, .rbt-imp-choice) small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 400; line-height: 1.5; color: var(--t2); }
+:is(.rbt-imp-pickrow, .rbt-imp-target, .rbt-imp-choice) small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; line-height: 1.5; color: var(--t2); }
 .rbt-imp-pickrow > i, .rbt-imp-pickbtn > i { flex: none; font-size: 12px; color: var(--t3); }
 .rbt-imp-target > .rbt-imp-thumb, .rbt-imp-choice > .rbt-imp-thumb { width: 33px; height: 44px; }
 .rbt-imp .rbt-btn-small { flex: none; }
-.rbt-imp-clear { flex: none; width: 36px; height: 36px; margin-right: -10px; padding: 0; border: 0; background: none; color: var(--t2); font-size: 14px; cursor: pointer; }
+.rbt-imp-clear.rbt-ib.rbt-ib { margin-right: -6px; }
 .rbt-imp-pickbtn { flex: none; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 2px; border: 0; background: none; color: var(--t1); font: inherit; font-size: 14px; cursor: pointer; }
 .rbt-imp-sub { flex: none; margin: 0 0 -4px; font-size: 13px; font-weight: 400; color: var(--t3); }
 .rbt-imp-say { margin: 0; font-size: 13px; line-height: 1.6; color: var(--t2); }
@@ -881,7 +883,7 @@ label.rbt-imp-top { cursor: pointer; }
 
 /* 一起发布的文件：挂在卡下面 */
 .rbt-imp-group { padding-top: 10px; border-top: 1px solid var(--rbd-hairline); }
-.rbt-imp-group-title { font-size: 11.5px; font-weight: 600; color: var(--t3); }
+.rbt-imp-group-title { font-size: 13px; font-weight: 600; color: var(--t2); }
 
 /* 来源：整批一次，默认收起 */
 .rbt-imp-more { flex: none; align-self: flex-start; padding: 2px 0; font-size: 12.5px; }
@@ -920,10 +922,7 @@ label.rbt-imp-top { cursor: pointer; }
 .rbt-look-dots { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .rbt-look-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 12px; border-top: 1px solid var(--hair); font-size: 14px; color: var(--t1); cursor: pointer; }
 /* 「自定义」：点开才看到下面的设置，右边写着能调什么 */
-button.rbt-look-fold { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; margin: -4px 0; font-size: 14px; color: var(--t1); cursor: pointer; }
-button.rbt-look-fold > i { width: 16px; text-align: center; font-size: 12px; color: var(--t3); }
-button.rbt-look-fold > small { margin-left: auto; font-size: 12px; color: var(--t3); }
-button.rbt-look-fold:focus-visible, button.rbt-look-bg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.rbt-look-bg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* 背景图：一整行，左边是图 */
 button.rbt-look-bg { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 14px 6px 6px; border-radius: var(--rbd-r-m); background: color-mix(in srgb, var(--t1) 7%, transparent); cursor: pointer; }
 button.rbt-look-bg:hover { background: color-mix(in srgb, var(--t1) 11%, transparent); }
@@ -965,9 +964,9 @@ button.rbt-look-more:focus-visible { outline: 2px solid var(--accent); outline-o
 .rbt-quote-none { --c: var(--t3); background: transparent; box-shadow: inset 0 0 0 1.5px var(--t3); position: relative; }
 .rbt-quote-none::after { content: ""; position: absolute; left: 50%; top: 3px; bottom: 3px; width: 1.5px; background: var(--t3); transform: rotate(45deg); }
 .rbt-quote-none.on { box-shadow: inset 0 0 0 1.5px var(--t3), 0 0 0 2px var(--rbd-bg1), 0 0 0 4px var(--t3); }
-/* 别的颜色：没选时是彩虹圆，选了是那个颜色 */
-.rbt-dot-any { position: relative; overflow: hidden; background: conic-gradient(#ff5f57, #febc2e, #28c840, #0a84ff, #bf5af2, #ff5f57); }
-.rbt-dot-any.on { overflow: visible; background: var(--c); }
+/* 自定义颜色：没选时是彩虹圆；选了中间是那个颜色，外圈还是彩虹，看得出能再点开换 */
+.rbt-dot-any { position: relative; overflow: hidden; background: var(--rbd-wheel); }
+.rbt-dot-any.on { overflow: visible; background: radial-gradient(var(--c) 58%, transparent 61%), var(--rbd-wheel); }
 .rbt-dot-any input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 .rbt-dot-any:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .rbt-look-mask .rbt-accent-dot.on { box-shadow: 0 0 0 2px var(--rbd-bg1), 0 0 0 4px var(--accent); }
@@ -1017,13 +1016,6 @@ button.rbt-look-more:focus-visible { outline: 2px solid var(--accent); outline-o
 
 
 /* 行内的 ✎：打开对应的编辑界面（单条正则 → 酒馆的正则编辑窗口；一组 → 正则面板；脚本 → 酒馆助手） */
-.rbt-row-edit {
-  flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0;
-  border: 0; border-radius: var(--rbd-r-s); background: transparent; color: var(--t3); font-size: 11px; cursor: pointer;
-}
-.rbt-row-edit:hover { background: var(--g2h); color: var(--t1); }
-/* 手机上 ✎ 要好点：36px */
-@media (max-width: 1000px) { .rbt-row-edit { width: 36px; height: 36px; font-size: 13px; } }
 .rbt-env-item .rbt-row-edit { margin-left: auto; }
 .rbt-env-item .rbt-row-edit + .rbt-env-toggle { margin-left: 4px; }
 /* 右边的更新、设置、⋯ 之间只用这一行自己的间距（6px） */
@@ -1125,6 +1117,7 @@ button.rbt-look-more:focus-visible { outline: 2px solid var(--accent); outline-o
 :is(.rbt-page, .rbt-pe-list) .rbt-card-section-top { min-height: 22px; }
 :is(.rbt-page, .rbt-pe-list) .rbt-card-section-hint { margin-top: 2px; }
 .rbt-page .rbt-page-cols { row-gap: 12px; }
+.rbt-page .rbt-page-group { gap: 12px; }
 .rbt-card-section-hint { margin: 6px 0 0; font-size: 12px; line-height: 1.45; color: var(--t3); }
 /* 卡片里的一组（美化库里的「红鸟适配美化」「其他美化」）：没有自己的底色，组和组之间一条细线 */
 .rbt-card-section.rbt-subsec { padding: 0; border-radius: 0; background: none; }
@@ -1143,7 +1136,7 @@ button.rbt-look-more:focus-visible { outline: 2px solid var(--accent); outline-o
 .rbt-detail-body { display: contents; }
 /* 美化详情的预览图 */
 .rbt-look-preview { display: block; max-width: 100%; max-height: 360px; border-radius: var(--rbd-r-m); border: 1px solid var(--hair); object-fit: contain; align-self: flex-start; }
-.rbt-scope .rbt-subsec h3.rbt-card-section-title, .rbt-panel .rbt-subsec h3.rbt-card-section-title { font-size: 14px; }
+.rbt-scope .rbt-subsec h3.rbt-card-section-title, .rbt-panel .rbt-subsec h3.rbt-card-section-title { font-size: 14px; font-weight: 600; }
 .rbt-subsec + .rbt-subsec { padding-top: var(--rbd-s-4); border-top: 1px solid var(--hair); }
 .rbt-card-sub > small.rbt-muted:first-child, .rbt-card-sub > .rbt-row-between > small.rbt-muted:first-child { font-size: 12px; color: var(--t3); }
 
@@ -1174,7 +1167,6 @@ button.rbt-look-more:focus-visible { outline: 2px solid var(--accent); outline-o
 /* ============================================== 手机上的点击区域（DESIGN.md「按钮」） ===
    能点的东西至少 32px 高，主要按钮 36px。放在文件最后，盖过上面电脑尺寸的设定。 */
 @media (max-width: 1000px) {
-  .rbt-panel .rbt-linkbtn, .rbt-scope .rbt-linkbtn, .rbt-imp .rbt-linkbtn { min-height: 32px; display: inline-flex; align-items: center; }
   .rbt-panel input:not([type=checkbox], [type=radio], [type=range]), .rbt-scope input:not([type=checkbox], [type=radio], [type=range]) { min-height: 36px; }
 }
 
@@ -1218,17 +1210,7 @@ button.rbt-look-more:focus-visible { outline: 2px solid var(--accent); outline-o
    和推荐的不一样 = 琥珀色一行加按钮。表单一行：左边短标签、中间值、右边状态和图标按钮。 */
 .rbt-frow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
 .rbt-frow-k { min-width: 2.6em; font-size: 12.5px; color: var(--t3); white-space: nowrap; }
-.rbt-panel .rbt-iconbtn, .rbt-scope .rbt-iconbtn {
-  flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0;
-  border: 0; border-radius: var(--rbd-r-s); cursor: pointer;
-  background: var(--rbd-fill);
-  color: var(--t2); font-size: 12px;
-}
-.rbt-panel .rbt-iconbtn:hover, .rbt-scope .rbt-iconbtn:hover { color: var(--t1); background: var(--rbd-fill-hover); }
 .rbt-link-row .rbt-frow-k { min-width: 5.5em; }
-@media (max-width: 1000px) {
-  .rbt-panel .rbt-iconbtn, .rbt-scope .rbt-iconbtn { width: 36px; height: 36px; font-size: 13px; }
-}
 
 /* 分区标题行：标题在左，打开编辑面板的按钮在右（和卡面的「编辑角色」一致） */
 .rbt-card-section-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; }
@@ -1317,8 +1299,8 @@ html.rbt-en #rbt_settings .rbt-set-text > small { white-space: normal; }
   list-style: none; cursor: pointer; user-select: none;
 }
 :is(.mes_text, .TH-streaming) .custom-rbt-think > summary::-webkit-details-marker { display: none; }
-:is(.mes_text, .TH-streaming) .custom-rbt-think > summary::after { content: '›'; display: inline-block; transition: transform 0.15s; }
-:is(.mes_text, .TH-streaming) .custom-rbt-think[open] > summary::after { transform: rotate(90deg); }
+:is(.mes_text, .TH-streaming) .custom-rbt-think > summary::after { content: '›'; display: inline-block; transform: rotate(90deg); transition: transform 0.15s; }
+:is(.mes_text, .TH-streaming) .custom-rbt-think[open] > summary::after { transform: rotate(-90deg); }
 /* 思考中：前面一个小圈在转，后面浅色的字数在涨。
    圈只转（transform），浏览器不用每一帧重算样式。以前试过让光扫过字（动 background-position），
    每一帧都要重算整页样式，消息长的卡在生成时会更卡 */
@@ -1383,12 +1365,12 @@ html.rbt-en #rbt_settings .rbt-set-text > small { white-space: normal; }
    「X 库」卡片里：上面是文件夹（图标 + 名字 + 数量，点一下收起 / 展开，右边 ⋯），下面是没放进文件夹的。
    文件夹里的行往里缩，和文件夹名字对齐。 */
 .rbt-folder-list { display: flex; flex-direction: column; }
-.rbt-folder-head { display: flex; align-items: center; gap: var(--rbd-s-2); }
+.rbt-folder-head { position: relative; display: flex; align-items: center; gap: var(--rbd-s-2); padding-right: 24px; }
 .rbt-folder-toggle {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--rbd-s-2); min-height: 44px; padding: 0;
   border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
-.rbt-folder-caret { flex: none; font-size: 10px; color: var(--rbd-text3); }
+.rbt-folder-caret { position: absolute; top: 0; bottom: 0; right: 0; width: 24px; display: grid; align-items: center; justify-items: end; font-size: 11px; color: var(--rbd-text3); }
 .rbt-folder-icon { flex: none; font-size: 15px; color: var(--rbd-accent); }
 .rbt-folder-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .rbt-folder-count { flex: none; font-size: 12px; color: var(--rbd-text3); }
@@ -1403,10 +1385,9 @@ html.rbt-en #rbt_settings .rbt-set-text > small { white-space: normal; }
 .rbt-tip-icon { flex: none; line-height: 1.55; color: var(--rbd-warn); }
 .rbt-tip-text { flex: 1; min-width: 0; margin: 0; line-height: 1.55; }
 .rbt-tip .rbt-linkbtn { padding: 0; text-decoration: underline; text-underline-offset: 3px; }
-.rbt-tip-x { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--t3); cursor: pointer; }
-.rbt-tip-x:hover { background: color-mix(in srgb, var(--t1) 8%, transparent); color: var(--t1); }
+.rbt-tip-x.rbt-ib.rbt-ib { position: absolute; top: 8px; right: 8px; }
 /* 手机：✕ 36px；链接和文字一样高（不然一行被撑高，✕ 就对不齐第一行），点击区域用看不见的 ::after 往四周扩，够手指点 */
-@media (max-width: 1000px) { .rbt-tip { padding-right: 52px; } .rbt-tip-x { top: 4px; right: 4px; width: 36px; height: 36px; } .rbt-tip .rbt-linkbtn { position: relative; display: inline; min-height: 0; } .rbt-tip .rbt-linkbtn::after { content: ''; position: absolute; inset: -8px -10px; } }
+@media (max-width: 1000px) { .rbt-tip { padding-right: 52px; } .rbt-tip .rbt-linkbtn { position: relative; display: inline; min-height: 0; } .rbt-tip .rbt-linkbtn::after { content: ''; position: absolute; inset: -8px -10px; } }
 /* 提示条在卡片里：上下间距交给卡片自己的间距 */
 .rbt-hint.rbt-tip { margin: 0; }
 .rbt-series-suggest { display: flex; flex-direction: column; gap: var(--rbd-s-2); }
@@ -1480,7 +1461,7 @@ html.rbt-en #rbt_settings .rbt-set-text > small { white-space: normal; }
 .rbt-ct-scroll.more-left :is(td, th):first-child::after { left: 100%; background: linear-gradient(to right, var(--rbd-bg1), transparent); }
 .rbt-ct-scroll.more-right :is(td, th):last-child::before { right: 100%; background: linear-gradient(to left, var(--rbd-bg1), transparent); }
 /* 表头下面一行小字：全局用的是什么 */
-.rbt-ct-th-g { display: block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; font-weight: 400; color: var(--rbd-text3); }
+.rbt-ct-th-g { display: block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 400; color: var(--rbd-text3); }
 .rbt-ct-add { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px dashed var(--rbd-hairline); border-radius: var(--rbd-r-xs); background: none; color: var(--rbd-text3); font: inherit; font-size: 12px; font-weight: 400; white-space: nowrap; cursor: pointer; min-height: 26px; }
 /* 空格子的按钮要比选好的值（实底小块）安静：虚线框、浅灰字，鼠标移上去才亮一点 */
 .rbt-ct-add:hover, .rbt-ct-add[aria-expanded='true'] { color: var(--rbd-text2); border-color: color-mix(in srgb, var(--rbd-text1) 30%, transparent); }
@@ -1521,7 +1502,6 @@ html.rbt-en #rbt_settings .rbt-set-text > small { white-space: normal; }
 .rbt-ct-more { padding: 2px 6px; border: 0; background: none; color: var(--rbd-text2); font: inherit; font-size: 12px; cursor: pointer; }
 .rbt-ct-more:hover { color: var(--rbd-text1); }
 .rbt-more { position: relative; display: inline-block; flex: none; }
-.rbt-more-btn { border: 0; background: transparent; }
 .rbt-more-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 180px; display: flex; flex-direction: column; padding: 4px; border-radius: var(--rbd-r-m); background: var(--rbd-bg1); border: 1px solid var(--rbd-line); box-shadow: var(--rbd-shadow-menu); text-align: left; }
 .rbt-more-menu > button { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 0; border-radius: var(--rbd-r-s); background: none; color: var(--rbd-text1); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
 .rbt-more-menu > button:hover { background: var(--rbd-bg2); }
@@ -1593,7 +1573,7 @@ html.rbt-en :is(.rbt-env-name, .rbt-card-title, .rbt-pre-line) { word-break: nor
 /* 正在换：不变淡，框里已经是刚选的值，箭头换成转圈 */
 .rbt-pick-box[aria-busy="true"] { opacity: 1; }
 .rbt-pick-v { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.rbt-pick-v small { display: block; font-size: 11.5px; color: var(--t3); }
+.rbt-pick-v small { display: block; font-size: 12px; color: var(--t3); }
 .rbt-pick-lead { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; flex: none; }
 /* 背景菜单：缩略图是长方形（背景是横图）；背景那一行下面的「用卡图」「上传图片…」和选择框左边对齐 */
 .rbt-pick-lead.wide { width: 40px; height: 24px; border-radius: var(--rbd-r-xs); }
@@ -1605,7 +1585,7 @@ html.rbt-en :is(.rbt-env-name, .rbt-card-title, .rbt-pre-line) { word-break: nor
 .rbt-pick-box.sm { min-height: var(--rbt-in-h); padding: 5px 10px; font-size: 13px; }
 .rbt-pick.rbt-select .rbt-menu { left: 0; right: auto; min-width: 100%; width: max-content; max-width: min(360px, 90vw); }
 .rbt-pick.rbt-select.end .rbt-menu { left: auto; right: 0; }
-.rbt-pick-hint { margin: 2px 0 0 var(--rbt-pick-indent); font-size: 12.5px; line-height: 1.5; color: var(--t3); }
+.rbt-pick-hint { margin: 2px 0 0 var(--rbt-pick-indent); font-size: 12px; line-height: 1.5; color: var(--t3); }
 .rbt-pick-hint.warn { color: var(--rbd-warn); }
 .rbt-pick-hint .rbt-btn { margin-top: 4px; }
 
@@ -1616,13 +1596,13 @@ html.rbt-en :is(.rbt-env-name, .rbt-card-title, .rbt-pre-line) { word-break: nor
 .rbt-menu-opt:disabled:hover { background: none; }
 .rbt-menu-tick { width: 16px; flex: none; text-align: center; font-size: 12px; color: var(--accent); }
 .rbt-menu-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.rbt-menu-t small { display: block; font-size: 11.5px; color: var(--t3); }
+.rbt-menu-t small { display: block; font-size: 12px; color: var(--t3); }
 .rbt-menu-head { padding: 6px 12px 2px 32px; font-size: 12px; color: var(--t3); }
 .rbt-menu-line { height: 1px; margin: 4px 0; background: var(--hair); }
 /* 选项右边另一个按钮（人设的「编辑」）：和选项并排，不放在选项按钮里面 */
 .rbt-menu-row { display: flex; align-items: center; }
 .rbt-menu-row > .rbt-menu-opt { flex: 1; min-width: 0; width: auto; }
-.rbt-menu-row > .rbt-iconbtn { flex: none; margin-right: 8px; }
+.rbt-menu-row > .rbt-ib.rbt-ib { margin-right: 8px; }
 .rbt-menu-all .rbt-menu-tick { color: var(--t2); }
 .rbt-menu-foot { padding: 6px 8px 4px; }
 .rbt-menu-foot .rbt-btn { width: 100%; justify-content: center; }
@@ -1638,18 +1618,8 @@ html.rbt-en :is(.rbt-env-name, .rbt-card-title, .rbt-pre-line) { word-break: nor
 .rbt-menu-form .rbt-input { flex: 1 1 160px; }
 
 .rbt-fold { gap: 0; }
-.rbt-fold-head { display: flex; align-items: center; gap: 10px; min-height: 36px; }
-.rbt-fold-head.can { cursor: pointer; }
-/* 收起箭头：和下面选择框里的箭头对齐成一列（离右边 10px），和左边的按钮隔开一点，按箭头不容易点到按钮。标题行里的几个按钮之间 8px，手机上两个按钮也放得下一行 */
-.rbt-fold-head > .rbt-pick-ar { flex: none; width: 28px; padding-right: 10px; box-sizing: border-box; align-self: stretch; display: flex; align-items: center; justify-content: flex-end; }
-.rbt-fold-head .rbt-card-section-title { flex: none; max-width: 50%; }
-.rbt-fold-head .rbt-setup-acts { gap: 8px; }
-.rbt-fold-sum { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--t2); text-align: right; }
-.rbt-fold-sum.ok { color: var(--rbd-ok); }
-.rbt-fold-sum.warn { color: var(--rbd-warn); }
-.rbt-fold-sum.dim { color: var(--t3); }
 /* 标题下面的线通到卡片两边（分的是整块），里面小节之间的线留边距，一眼能分出两级 */
-.rbt-fold-body { display: flex; flex-direction: column; gap: 2px; margin: 4px calc(-1 * var(--rbd-card)) 0; padding: var(--rbd-s-2) var(--rbd-card) 0; border-top: 1px solid var(--hair); }
+.rbt-fold-body { display: flex; flex-direction: column; gap: 2px; margin: 0 calc(-1 * var(--rbd-card)) 0; padding: var(--rbd-s-2) var(--rbd-card) 0; border-top: 1px solid var(--hair); }
 .rbt-fold-list { display: flex; flex-direction: column; gap: var(--rbd-s-2); }
 
 /* 角色档案里的一组：组和组之间一条细线。行是 ui/ListRow */
@@ -1682,18 +1652,14 @@ html.rbt-en :is(.rbt-env-name, .rbt-card-title, .rbt-pre-line) { word-break: nor
 .rbt-del-popup .popup-inputs { display: flex; flex-direction: column; align-items: flex-start; width: fit-content; max-width: 100%; margin-inline: auto; }
 .rbt-del-popup .popup-inputs label { justify-content: flex-start; text-align: left; }
 
-.rbt-about-row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; margin-top: var(--rbd-s-3); padding-top: var(--rbd-s-2); border-top: 1px solid var(--hair); font-size: 14px; color: var(--t1); cursor: pointer; }
-.rbt-about-row > i:first-child { color: var(--t3); }
-.rbt-about-t { flex: 1; }
-.rbt-about-t small { margin-left: 6px; font-size: 12px; color: var(--t3); }
+.rbt-about-row { margin-top: var(--rbd-s-3); padding-top: var(--rbd-s-1); border-top: 1px solid var(--hair); }
 .rbt-about-body { display: flex; flex-direction: column; gap: var(--rbd-s-3); padding-top: var(--rbd-s-2); }
-.rbt-other-note { margin: 0 2px; font-size: 12.5px; }
+.rbt-other-note { margin: 0 2px; font-size: 12px; }
 .rbt-revert { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: var(--rbd-s-3) var(--rbd-s-4); border-radius: var(--rbd-r-s); background: var(--g2); font-size: 13px; color: var(--t2); }
 @media (max-width: 1000px) {
   .rbt-pick-box { min-height: 44px; }
   .rbt-pick-box.sm { min-height: var(--rbt-in-h); font-size: 14px; }
   .rbt-menu-opt { min-height: 44px; }
-  .rbt-fold-head { min-height: 44px; }
   /* 全局正则：一行放不下名字、说明、「移到…」、✎ 和开关，说明换到第二行 */
   .rbt-owner-row .rbt-env-item { flex-wrap: wrap; }
   .rbt-owner-row .rbt-env-item > small { order: 9; flex-basis: 100%; }
@@ -1728,17 +1694,9 @@ html.rbt-en :is(.rbt-env-name, .rbt-card-title, .rbt-pre-line) { word-break: nor
   border-radius: 16px 16px 0 0; border: 0; padding-bottom: calc(8px + env(safe-area-inset-bottom));
 }
 .rbt-menu-portal .rbt-menu-title { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 6px 16px; font-size: 15px; font-weight: 600; color: var(--t1); }
-/* 小按钮和只有图标的按钮（铅笔、⋯）：聊天工具箱、全局工具箱一样，都是 26px 高（字上下 4px）。
-   手机上看起来一样矮，能点的范围用一层透明的 ::after 往外撑 5px，还是 36px 高，好点 */
-:is(.rbt-panel, .rbt-scope) .rbt-iconbtn { width: 26px; height: 26px; }
-@media (max-width: 1000px) {
-  :is(.rbt-panel, .rbt-scope) .rbt-iconbtn { width: 26px; height: 26px; position: relative; }
-  :is(.rbt-panel, .rbt-scope) .rbt-iconbtn::after { content: ''; position: absolute; inset: -5px; }
-}
 .rbt-group-head { display: flex; align-items: baseline; gap: 8px; margin-top: var(--rbd-s-3); padding: 4px 0 2px; font-size: 13px; font-weight: 600; color: var(--t2); }
 .rbt-group-head:first-child { margin-top: 0; }
 .rbt-group-head small { font-weight: 400; color: var(--t3); font-size: 12px; }
-.rbt-help-row { margin-top: 0; padding-top: 0; border-top: 0; }
 .rbt-help-list { margin: 0 0 var(--rbd-s-3); padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 1.5; color: var(--t2); }
 .rbt-help-list li { display: flex; align-items: flex-start; gap: 10px; }
 .rbt-help-list .rbt-tag { margin-top: 2px; min-width: 7.4em; justify-content: center; }
@@ -1793,7 +1751,7 @@ html.rbt-look body.rbt-usage #chat .mes .tokenCounterDisplay { display: none !im
 #sheld > .rbt-gen { flex: none; margin: 0; }
 /* 和聊天区同一个底色（酒馆的 #chat 就是这么铺的），不然直接压在背景图上 */
 #sheld > .rbt-gen { background-color: var(--SmartThemeChatTintColor); backdrop-filter: blur(var(--SmartThemeBlurStrength)); -webkit-backdrop-filter: blur(var(--SmartThemeBlurStrength)); }
-.rbt-gen-bird { display: inline-block; flex: none; color: var(--rbd-brand); font-size: 15px; }
+.rbt-gen-bird { display: inline-block; flex: none; width: 20px; color: var(--rbd-brand); }
 /* 小鸟不动；字上有一道浅色的光从左扫到右（像 Claude 的「思考中」）。只是这一小行在重画，不影响正文 */
 .rbt-gen > span {
   background: linear-gradient(90deg, currentColor 0%, currentColor 38%, var(--rbd-text1) 50%, currentColor 62%, currentColor 100%) 0 0 / 250% 100%;
@@ -1805,7 +1763,6 @@ html.rbt-look body.rbt-usage #chat .mes .tokenCounterDisplay { display: none !im
 .rbt-gen[data-s="stall"] > span, .rbt-gen[data-s="done"] > span, .rbt-gen[data-s="stopped"] > span { animation: none; -webkit-text-fill-color: currentColor; background: none; }
 /* 写完以后留在最新一楼底下：不再扫光，长了就换行 */
 .rbt-gen[data-s="done"], .rbt-gen[data-s="stopped"] { align-items: flex-start; }
-.rbt-gen[data-s="done"] .rbt-gen-bird, .rbt-gen[data-s="stopped"] .rbt-gen-bird { line-height: inherit; }
 @keyframes rbt-gen-shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
 /* 系统开了「减少动态效果」：字也不扫光。酒馆自己的「减少动态效果」只管酒馆的动画，这里不跟 */
 @media (prefers-reduced-motion: reduce) {
@@ -1825,16 +1782,7 @@ html.rbt-look body.rbt-usage #chat .mes .tokenCounterDisplay { display: none !im
 .rbt-sec-h .rbt-linkbtn { font-size: 13px; }
 .rbt-sec-note { margin: 0; font-size: 12px; line-height: 1.55; color: var(--t2); }
 /* 在聊天里显示：最上面一行，平时收起；点开是一条假消息预览 + 按位置分组的开关 */
-/* 收起时里面的内容还占着一个空位，会多出一道间距 */
-.rbt-show:not([open]) { gap: 0; }
 .rbt-show-body { display: flex; flex-direction: column; gap: var(--rbd-s-4); }
-.rbt-show > summary { list-style: none; cursor: pointer; justify-content: flex-start; min-height: 32px; }
-.rbt-show > summary::-webkit-details-marker { display: none; }
-.rbt-show > summary > b { flex: none; }
-.rbt-show-sum { flex: 1; min-width: 0; font-size: 12px; color: var(--t2); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rbt-show-ar { flex: none; font-size: 11px; color: var(--t3); transition: transform 0.15s; }
-.rbt-show[open] .rbt-show-ar { transform: rotate(180deg); }
-.rbt-show[open] .rbt-show-sum { visibility: hidden; }
 /* 一组：标题前一个小示意图标出在消息的哪个位置；下面的行用细线隔开，右边是它在聊天里的样子 */
 .rbt-show-group { display: flex; align-items: center; gap: var(--rbd-s-2); font-size: 13px; font-weight: 600; color: var(--t2); }
 .rbt-show-place { flex: none; width: 34px; height: 24px; color: var(--t1); }
@@ -1845,7 +1793,7 @@ html.rbt-look body.rbt-usage #chat .mes .tokenCounterDisplay { display: none !im
 .rbt-show-row > span { flex: none; }
 .rbt-show-row > small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--t3); font-variant-numeric: tabular-nums; }
 .rbt-show-note { margin: var(--rbd-s-1) 0 0; font-size: 12px; color: var(--t3); }
-.rbt-show-crow { margin-right: 4px; color: var(--rbd-brand); }
+.rbt-show-crow { width: 18px; margin-right: 4px; vertical-align: middle; color: var(--rbd-brand); }
 .rbt-sub-h { font-size: 13px; font-weight: 600; color: var(--t1); margin-top: 2px; }
 .rbt-big { display: flex; flex-direction: column; gap: 2px; }
 .rbt-big b { font-size: 28px; line-height: 1.15; font-weight: 600; letter-spacing: -0.4px; color: var(--t1); font-variant-numeric: tabular-nums; }
@@ -1901,12 +1849,10 @@ html.rbt-look body.rbt-usage #chat .mes .tokenCounterDisplay { display: none !im
 /* 空的楼层、工具调用：留个浅底，不进图例 */
 .rbt-fstrip i.skip { background: color-mix(in srgb, var(--t1) 7%, transparent); }
 .rbt-fstrip i.missing, .rbt-swatch.fs-missing { background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t1) 45%, transparent); }
-.rbt-fstrip-k { display: flex; justify-content: space-between; margin-top: -8px; font-size: 11.5px; color: var(--t2); font-variant-numeric: tabular-nums; }
+.rbt-fstrip-k { display: flex; justify-content: space-between; margin-top: -8px; font-size: 12px; color: var(--t2); font-variant-numeric: tabular-nums; }
 .rbt-ctr.sub > span:nth-child(3) { font-weight: 400; color: var(--t2); }
 /* 花费怎么估算：收成一行，点开看单价 */
 .rbt-basis { font-size: 12px; color: var(--t2); }
-.rbt-basis summary { cursor: pointer; min-height: 28px; display: flex; align-items: center; color: var(--accent); }
-.rbt-basis[open] { display: flex; flex-direction: column; gap: var(--rbd-s-1); padding: 0 0 var(--rbd-s-2); }
 .rbt-basis p { margin: 0; font-size: 12px; line-height: 1.55; color: var(--t2); overflow-wrap: anywhere; }
 /* 上下文：按发送顺序的条，括线是缓存，橙线是开始不一样的地方 */
 .rbt-cbar { position: relative; display: flex; height: 14px; }
@@ -1918,24 +1864,23 @@ html.rbt-look body.rbt-usage #chat .mes .tokenCounterDisplay { display: none !im
 .rbt-cbar > i:first-child { border-top-left-radius: 3px; border-bottom-left-radius: 3px; }
 .rbt-cbar > i:last-of-type { border-top-right-radius: 3px; border-bottom-right-radius: 3px; }
 .rbt-bracket { position: absolute; left: 0; bottom: -10px; height: 6px; border: 1.5px solid var(--rbd-accent); border-top: 0; border-radius: 0 0 3px 3px; box-sizing: border-box; }
-.rbt-bracket span { position: absolute; left: 0; top: calc(100% + 2px); line-height: 1.2; font-size: 11.5px; font-weight: 600; white-space: nowrap; color: var(--rbd-accent); }
+.rbt-bracket span { position: absolute; left: 0; top: calc(100% + 2px); line-height: 1.2; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--rbd-accent); }
 /* 结论横幅：只在不正常时出现 */
 .rbt-banner { display: flex; gap: var(--rbd-s-2); margin: 0 0 var(--rbd-s-3); padding: var(--rbd-s-3) var(--rbd-s-4); border-radius: var(--rbd-r-m); background: var(--g2); }
 .rbt-banner > i { margin-top: 3px; color: var(--rbd-warn); }
 .rbt-banner > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--rbd-s-1); }
 .rbt-banner p { margin: 0; font-size: 15px; font-weight: 600; color: var(--t1); line-height: 1.4; }
-.rbt-banner small { font-size: 12.5px; line-height: 1.55; color: var(--t2); }
+.rbt-banner small { font-size: 12px; line-height: 1.55; color: var(--t2); }
 .rbt-banner .rbt-linkbtn { align-self: flex-start; }
 /* ✕：这段聊天里不再提醒这一种。右上角，手机上点得到 */
 .rbt-banner { position: relative; }
 .rbt-banner > div > p { padding-right: 32px; }
-.rbt-banner-x { position: absolute; top: var(--rbd-s-1); right: var(--rbd-s-1); width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--t3); cursor: pointer; }
-.rbt-banner-x:hover { background: color-mix(in srgb, var(--t1) 8%, transparent); color: var(--t1); }
+.rbt-banner-x.rbt-ib.rbt-ib { position: absolute; top: var(--rbd-s-2); right: var(--rbd-s-2); }
 /* 页面分两组：「整段聊天」「这一轮」（DESIGN.md 的分组标题） */
 .rbt-flow-g { display: flex; flex-direction: column; gap: var(--rbd-s-3); margin-top: var(--rbd-s-4); }
 .rbt-flow-g > * { margin-top: 0; margin-bottom: 0; }
 .rbt-flow-group { margin: 0 2px; font-size: 13px; font-weight: 600; color: var(--t2); }
-.rbt-banner-steps { margin: 2px 0 0; padding-left: 20px; font-size: 12.5px; line-height: 1.6; color: var(--t1); }
+.rbt-banner-steps { margin: 2px 0 0; padding-left: 20px; font-size: 12px; line-height: 1.6; color: var(--t1); }
 /* 「缓存是什么？」：最下面，和上面隔一道细线，点开才显示解释 */
 .rbt-banner-help { display: flex; flex-direction: column; align-items: flex-start; gap: var(--rbd-s-1); margin-top: var(--rbd-s-1); padding-top: var(--rbd-s-2); border-top: 1px solid var(--rbd-hairline); }
 
@@ -1964,7 +1909,6 @@ html.rbt-look body.rbt-usage #chat .mes .tokenCounterDisplay { display: none !im
 .rbt-chart-detail b { font-size: 13px; color: var(--t1); font-variant-numeric: tabular-nums; }
 .rbt-chart-detail small { font-size: 12px; color: var(--t2); overflow-wrap: anywhere; }
 .rbt-chart-detail .rbt-linkbtn { align-self: flex-start; }
-.rbt-top > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--t1); padding: var(--rbd-s-1) 0; }
 .rbt-top-row { display: flex; align-items: center; justify-content: space-between; gap: var(--rbd-s-3); width: 100%; min-height: 40px; padding: 0; border: 0; border-top: 1px solid var(--rbd-hairline); background: transparent; color: var(--t1); font-size: 13px; text-align: left; cursor: pointer; }
 .rbt-top-row > span { display: flex; flex-direction: column; }
 .rbt-top-row small { font-size: 12px; color: var(--t2); }
@@ -1982,24 +1926,21 @@ html.rbt-look body.rbt-usage #chat .mes .tokenCounterDisplay { display: none !im
 
 /* ===================================================== 花费明细 › 发给 AI 的内容（ui/FlowSent.tsx） === */
 .rbt-sent-list { display: flex; flex-direction: column; }
-.rbt-sent-row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 0; border-top: 1px solid var(--hair); font-size: 13px; color: var(--t1); cursor: pointer; }
-.rbt-sent-list > div:first-child > .rbt-sent-group > .rbt-sent-row { border-top: 0; }
-.rbt-sent-row:hover { background: var(--g2); }
-.rbt-sent-row.sub { min-height: 34px; padding-left: 18px; border-top: 0; font-size: 12.5px; color: var(--t2); }
-.rbt-sent-row > i { font-size: 10px; color: var(--t3); }
-.rbt-sent-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.rbt-sent-name small { display: block; font-size: 11.5px; color: var(--t3); }
-.rbt-sent-tok { flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--t2); }
+.rbt-sent-row { border-top: 1px solid var(--hair); }
+.rbt-sent-list > div:first-child > .rbt-sent-group > .rbt-sent-row, .rbt-sent-row.sub { border-top: 0; }
+.rbt-sent-row .rbt-swatch { margin-top: 6px; }
+.rbt-sent-row .rbt-fh-v { flex: none; font-size: 13px; font-variant-numeric: tabular-nums; }
+/* 组里的每一条往里缩一格，和组名左对齐 */
+.rbt-sent-row.sub { padding-left: 20px; color: var(--t2); }
 .rbt-sent-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px; font-size: 11px; line-height: 18px; background: var(--g2); color: var(--t2); white-space: nowrap; vertical-align: 1px; }
 .rbt-sent-tag.new { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
 .rbt-sent-items { padding-bottom: 4px; }
 .rbt-sent-cut { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 12px; color: var(--rbd-warn); }
 .rbt-sent-cut::before, .rbt-sent-cut::after { content: ''; flex: 1; border-top: 1px dashed currentColor; opacity: .6; }
-/* 18px = 圆点 8 + 间隔 10：组里的每一条和展开的全文，都和组名左对齐 */
-.rbt-sent-item { padding: 0 0 var(--rbd-s-3) 18px; }
+/* 展开的全文和名字左对齐 */
+.rbt-sent-item { padding: 0 0 var(--rbd-s-3) 20px; }
 .rbt-sent-item .rbt-content { max-height: 60vh; overflow: auto; margin-top: var(--rbd-s-3); }
 .rbt-sent-actions { margin-top: var(--rbd-s-3); justify-content: flex-end; }
-@media (max-width: 1000px) { .rbt-sent-row { min-height: 44px; } .rbt-sent-row.sub { min-height: 40px; } }
 /* 「输入」卡片和「发给 AI 的内容」顶上：总数在左，和上一轮比在右，同一行 */
 .rbt-in-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .rbt-in-cmp { padding-bottom: 6px; font-size: 12px; color: var(--t2); white-space: nowrap; }
@@ -2010,7 +1951,7 @@ html.rbt-look body.rbt-usage #chat .mes .tokenCounterDisplay { display: none !im
 .rbt-export-btn { width: 100%; }
 .rbt-flow-export .rbt-sec-note { text-align: center; }
 /* 输入明细标题下面：本轮、预设，左边名称右边值 */
-.rbt-sent-meta { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; margin: 0; font-size: 12.5px; }
+.rbt-sent-meta { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; margin: 0; font-size: 12px; }
 .rbt-sent-meta > span:nth-child(odd) { color: var(--t3); }
 .rbt-sent-meta > span:nth-child(even) { color: var(--t2); overflow-wrap: anywhere; }
 /* 输入明细：「按来源」「按发送顺序」两个小标题，左边名称右边单位 */
@@ -2027,7 +1968,7 @@ html.rbt-look body.rbt-usage #chat .mes .tokenCounterDisplay { display: none !im
 .rbt-zoom svg { display: block; width: 100%; height: 100%; }
 /* 比上下文长度条的底色更淡，看得出是「放大」而不是又一条条 */
 .rbt-zoom polygon { fill: var(--t1); opacity: 0.05; }
-.rbt-sent-tok small { margin-left: 2px; font-size: 11px; color: var(--t3); }
+.rbt-sent-row .rbt-fh-v small { margin-left: 2px; font-size: 11px; color: var(--t3); }
 /* 「输入内容」标题下面那句说明：紧跟标题，和列表之间不再空一大段 */
 .rbt-sent-order { margin-top: calc(-1 * var(--rbd-s-2)); }
 /* 输入明细：两条条的图例放在一起，一组一行 */
@@ -2094,12 +2035,6 @@ button.rbt-mbar-btn.primary:hover:not(:disabled) { background: var(--rbd-accent-
 .rbt-vseg.rbt-mbar-seg > button > span { position: relative; top: 1px; line-height: 1.2; display: inline-flex; align-items: center; gap: 6px; }
 .rbt-vseg.rbt-mbar-seg > button > span > .rbt-wi-dot { position: relative; top: -1px; }
 .rbt-vseg.rbt-mbar-seg > button:disabled { opacity: 0.45; cursor: default; }
-/* ✕ 退出管理：和顶上的「退出管理」一样 */
-button.rbt-mbar-exit {
-  display: grid; place-items: center; line-height: 1; flex: none; width: 32px; height: 32px; border-radius: 50%;
-  background: transparent; color: var(--rbd-text2); font-size: 15px;
-}
-button.rbt-mbar-exit:hover { background: var(--rbd-fill); color: var(--rbd-text1); }
 /* 从这条弹出的菜单往上开，不被屏幕底边截掉 */
 .rbt-mbar .rbt-pick .rbt-menu { top: auto; bottom: calc(100% + 10px); }
 .rbt-mbar .rbt-pick.rbt-move .rbt-menu { left: 0; right: auto; }
@@ -2117,7 +2052,6 @@ button.rbt-mbar-exit:hover { background: var(--rbd-fill); color: var(--rbd-text1
   .rbt-mbar { flex-wrap: wrap; row-gap: 6px; }
   .rbt-mbar > .rbt-mbar-all { order: 1; flex: 1 1 auto; justify-content: flex-start; min-height: 40px; }
   .rbt-mbar > :is(.rbt-mbar-exit, .rbt-mbar-end) { order: 2; }
-  .rbt-mbar > .rbt-mbar-exit { width: 40px; height: 40px; }
   .rbt-mbar > .rbt-mbar-acts { order: 3; flex: 1 1 100%; margin-left: 0 !important; flex-wrap: wrap; }
   .rbt-mbar > :is(.rbt-mbar-acts, .rbt-mbar-exit, .rbt-mbar-end)::before { display: none; }
   .rbt-mbar-acts button.rbt-mbar-btn { min-height: 40px; padding: 0 8px; gap: 5px; }
@@ -2142,7 +2076,8 @@ button.rbt-mbar-exit:hover { background: var(--rbd-fill); color: var(--rbd-text1
 .rbt-side-tools.rbt-side-rows.rbt-grows .rbt-side-row:hover { background: color-mix(in srgb, var(--t1) 11%, transparent); }
 .rbt-grows .rbt-gadd-row { padding-left: 14px; }
 /* 全局世界书的一行：右边「编辑」「拿掉」两个图标按钮挨着 */
-.rbt-grows .rbt-side-row > .rbt-row-edit { flex: none; width: 38px; height: 40px; margin: 0; font-size: 16px; color: var(--t2); }
+.rbt-grows .rbt-side-row > .rbt-ib.rbt-ib { margin-left: 4px; }
+.rbt-grows .rbt-side-row > .rbt-ib + .rbt-ib { margin-left: 8px; }
 /* 全局模型、全局人设：一条整行的选择框，和「全局预设」那条一样高 */
 .rbt-gpickrow .rbt-pick-row { display: block; }
 .rbt-gpickrow .rbt-pick-k { display: none; }
@@ -2151,6 +2086,7 @@ button.rbt-mbar-exit:hover { background: var(--rbd-fill); color: var(--rbd-text1
 .rbt-gpickrow .rbt-pick-v small { font-weight: 400; }
 /* 全局世界书列表最下面的「添加全局世界书」：一整行，和上面的书左边对齐，蓝字 */
 .rbt-gadd { display: block; }
+.rbt-gadd.empty { width: fit-content; margin: -4px auto 16px; }
 .rbt-pick.rbt-gadd .rbt-menu { left: 0; right: auto; width: 340px; }
 .rbt-gadd-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 4px; border: 0; background: none; color: var(--rbd-accent); font: inherit; font-size: 14px; text-align: start; cursor: pointer; border-radius: var(--rbd-r-s); }
 .rbt-gadd-row:hover { background: var(--g2); }

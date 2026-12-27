@@ -7,6 +7,7 @@ import { createContext, type ComponentChildren, type Ref } from 'preact';
 import { createPortal } from 'preact/compat';
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n/i18n';
+import { Btn, iconBtnClass } from './Btn';
 
 /** 弹出的面板放在哪。酒馆的 body 自成一层，里面的东西盖不过和 body 并列的：悬浮球面板要放到 html 里 */
 export const OverlayHost = createContext<Element>(document.body);
@@ -43,10 +44,26 @@ export interface MoreItem { icon: string; text: string; sub?: string; danger?: b
  * 按钮常在会横向滚动、会裁切的容器里（表格、列表），所以电脑上用 fixed 坐标贴着按钮，下面放不下就往上弹。
  * 传了 children 就用它当按钮（比如表格里点角色的头像和名字打开），鼠标移上去显示 title 全文。
  */
+/**
+ * 展开的一条最底部：把标题行「⋯」里的操作直接列成带文字的按钮，看完、改完不用滑回去。
+ * 有下一步的那个（移动到）自己会弹出选择框，用 wrapNext 包住，弹框才贴着它。
+ */
+export function ActionRow({ items, wrapNext, nextOpen }: { items: MoreItem[]; /** 选择框开着没有 */ nextOpen: boolean; wrapNext: (button: ComponentChildren) => ComponentChildren }) {
+  if (!items.length) return null;
+  return (
+    <div class="rbt-acts">
+      {items.map((x) => {
+        const button = <Btn key={x.text} small kind={x.danger ? 'danger' : undefined} aria-haspopup={x.next ? 'listbox' : undefined} aria-expanded={x.next ? nextOpen : undefined} onClick={x.onClick}><i class={`fa-solid ${x.icon}`} aria-hidden="true" />{x.text}</Btn>;
+        return x.next ? wrapNext(button) : button;
+      })}
+    </div>
+  );
+}
+
 /** 用别的内容当按钮、按钮又在屏幕左半边：菜单和按钮左边对齐往右弹。其余的右边对齐往左弹，不然会伸出窗口被切掉 */
 const fromLeft = (children: ComponentChildren, b: DOMRect): boolean => !!children && b.left < window.innerWidth / 2;
 
-export function MoreMenu({ title, img, items, disabled, children }: { title: string; disabled?: boolean; img?: string; items: MoreItem[]; children?: ComponentChildren }) {
+export function MoreMenu({ title, img, items, disabled, fill, onOpen, children }: { /** 打开菜单时：同一个按钮上弹出的选择框要先关掉 */ onOpen?: () => void; title: string; /** 挨着大标题、文字按钮时有灰底 */ fill?: boolean; disabled?: boolean; img?: string; items: MoreItem[]; children?: ComponentChildren }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<Record<string, string | number> | undefined>();
   const ref = useRef<HTMLDivElement>(null);
@@ -58,6 +75,7 @@ export function MoreMenu({ title, img, items, disabled, children }: { title: str
       const x: Record<string, string> = fromLeft(children, b) ? { left: `${b.left}px`, right: 'auto' } : { right: `${window.innerWidth - b.right}px` };
       setPos({ position: 'fixed', ...x, ...(up ? { top: 'auto', bottom: `${window.innerHeight - b.top + 4}px` } : { top: `${b.bottom + 4}px` }) });
     }
+    if (!open) onOpen?.();
     setOpen(!open);
   };
   // 全局工具箱的窗口带 transform，fixed 是相对窗口算的：量一下实际位置，差多少挪多少
@@ -84,7 +102,7 @@ export function MoreMenu({ title, img, items, disabled, children }: { title: str
   }, [open]);
   return (
     <div class="rbt-more" ref={ref}>
-      <button type="button" disabled={disabled} class={children ? 'rbt-more-trigger' : 'rbt-iconbtn rbt-more-btn'} aria-haspopup="menu" aria-expanded={open} title={children ? title : t('「{name}」的更多操作', { name: title })} aria-label={t('「{name}」的更多操作', { name: title })} onClick={(e) => { e.stopPropagation(); toggle(); }}>
+      <button type="button" disabled={disabled} class={children ? 'rbt-more-trigger' : iconBtnClass({ fill, class: 'rbt-more-btn' })} aria-haspopup="menu" aria-expanded={open} title={children ? title : t('「{name}」的更多操作', { name: title })} aria-label={t('「{name}」的更多操作', { name: title })} onClick={(e) => { e.stopPropagation(); toggle(); }}>
         {children ?? <i class="fa-solid fa-ellipsis" />}
       </button>
       {open && (

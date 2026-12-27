@@ -11,7 +11,7 @@ import { bookOwners, globalValue, heldByCard, keepForOwner, setGlobal, trueGloba
 import { currentBookScopes } from '../../tools/flow/capture';
 import { openDrawer } from '../../shell/drawers';
 import { refreshEnv, type EnvItem, type EnvSubItem } from '../../tools/env/env';
-import { CheckMark, Tag, Toggle } from '../common';
+import { CheckMark, Empty, Tag, Toggle } from '../common';
 import { ListRow } from '../ListRow';
 import { Popup, Select, type Opt } from './setupParts';
 import { extensionItems } from '../../ext/blocks';
@@ -20,6 +20,7 @@ import { extMode, ownPanel, rxSheet, showExtension, showRegexPanel } from '../..
 import type { ComponentChildren } from 'preact';
 import { t } from '../../i18n/i18n';
 import { SearchBox } from '../Field';
+import { Btn, IconBtn } from '../Btn';
 
 const KIND_LABEL: Record<EnvItem['kind'], string> = {
   worldbook: t('世界书'), regex: t('正则'), script: t('脚本@@类型'), extension: t('扩展@@类型'), preset: t('预设'),
@@ -95,7 +96,7 @@ function SubItemRow({ sub, scope }: { sub: EnvSubItem; scope: RxScope }) {
   return (
     <ListRow name={sub.name} sub={sub.detail} off={!sub.enabled}>
       <Toggle checked={sub.enabled} onChange={onToggle} label={sub.name} title={t('点击开 / 关这一条')} />
-      <button type="button" class="rbt-iconbtn" title={t('编辑这条正则')} aria-label={t('编辑这条正则')} onClick={() => editRegex(scope, sub.id)}><i class="fa-solid fa-pen" /></button>
+      <IconBtn fill small icon="fa-pen" label={t('编辑这条正则')} onClick={() => editRegex(scope, sub.id)} />
     </ListRow>
   );
 }
@@ -114,7 +115,7 @@ export function SubItemList({ items, groupOff, scope }: { items: EnvSubItem[]; g
         </div>
       )}
       {shown.map((s) => <SubItemRow key={s.id} sub={s} scope={scope} />)}
-      {!shown.length && <small class="rbt-muted">{t('没有符合的正则')}</small>}
+      {!shown.length && <Empty>{t('没有符合的正则')}</Empty>}
     </div>
   );
 }
@@ -163,9 +164,7 @@ export function openScriptManager(): void {
 /** A small ✎ button for a row: opens the right editor. */
 export function EditButton({ title, onClick }: { title: string; onClick: () => void }) {
   return (
-    <button type="button" class="rbt-row-edit" title={title} aria-label={title} onClick={(e) => { e.preventDefault(); e.stopPropagation(); onClick(); }}>
-      <i class="fa-solid fa-pen" />
-    </button>
+    <IconBtn class="rbt-row-edit" icon="fa-pen" label={title} onClick={(e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); onClick(); }} />
   );
 }
 
@@ -187,18 +186,18 @@ export function GlobalWorldList({ onOpen }: { /** 点书名：打开这本书 */
   });
   return (
     <div class={`rbt-side-tools rbt-side-rows rbt-grows ${isPhone() ? 'phone' : ''}`}>
-      {!books.length && <small class="rbt-muted">{t('暂无全局世界书。')}</small>}
+      {!books.length && <Empty>{t('暂无全局世界书。')}</Empty>}
       {books.map((w) => {
         const owner = owners.get(w);
         return (
           <SideRow key={w} id={w} name={w} sub={owner && t('角色卡「{owner}」的书', { owner })} onClick={() => onOpen(w)}
             end={<>
               <EditButton title={t('编辑')} onClick={() => onOpen(w)} />
-              <button type="button" class="rbt-row-edit" disabled={busy} title={t('从全局里拿掉（书不会删）')} aria-label={t('从全局里拿掉（书不会删）')} onClick={() => { void remove(w, owner); }}><i class="fa-solid fa-xmark" aria-hidden="true" /></button>
+              <IconBtn class="rbt-row-edit" icon="fa-xmark" disabled={busy} label={t('从全局里拿掉（书不会删）')} onClick={() => { void remove(w, owner); }} />
             </>} />
         );
       })}
-      <AddGlobalWorld />
+      <AddGlobalWorld empty={!books.length} />
     </div>
   );
 }
@@ -206,8 +205,9 @@ export function GlobalWorldList({ onOpen }: { /** 点书名：打开这本书 */
 /**
  * 全局世界书列表最下面的一行「添加全局世界书」：点开是能搜的列表，列着所有的书，已经是全局的打着勾。
  * 点一本就加上或拿掉，列表不关，可以接着点。
+ * empty：一本都没有时是一个按钮，居中放在小鸟和「暂无」下面，合成一组。
  */
-function AddGlobalWorld() {
+function AddGlobalWorld({ empty }: { empty: boolean }) {
   void archiveVersion.value;
   const global = new Set(trueGlobalWorlds());
   const scopes = currentBookScopes();
@@ -223,8 +223,10 @@ function AddGlobalWorld() {
   };
   const options: Opt[] = open ? names.map((w) => ({ key: w, title: w, selected: global.has(w), sub: scopes.character.has(w) ? t('已绑定当前角色卡') : undefined, onPick: () => { void flip(w); } })) : [];
   return (
-    <Popup title={t('全局世界书')} placeholder={t('搜世界书')} open={open} onClose={() => setOpen(false)} options={options} cls="rbt-gadd">
-      <button type="button" class="rbt-gadd-row" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}><i class="fa-solid fa-plus" aria-hidden="true" /> {t('添加全局世界书')}</button>
+    <Popup title={t('全局世界书')} placeholder={t('搜世界书')} open={open} onClose={() => setOpen(false)} options={options} cls={`rbt-gadd${empty ? ' empty' : ''}`}>
+      {empty
+        ? <Btn aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}><i class="fa-solid fa-plus" aria-hidden="true" /> {t('添加全局世界书')}</Btn>
+        : <button type="button" class="rbt-gadd-row" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}><i class="fa-solid fa-plus" aria-hidden="true" /> {t('添加全局世界书')}</button>}
     </Popup>
   );
 }

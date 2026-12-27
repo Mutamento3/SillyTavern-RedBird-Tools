@@ -7,7 +7,7 @@ import { t } from '../i18n/i18n';
 import { signal } from '@preact/signals';
 import { confirmText, ctx, saveSettings, settings, toast, escHtml } from '../st/st';
 import { LOOK_COPY, LOOK_NAME } from '../ui/copy';
-import { quoteChoice, quoteColor, QUOTE_NONE, type LookKind } from '../core/quote';
+import { contrast as wcag, isCustomColor, quoteChoice, quoteColor, QUOTE_NONE, readableOn, type LookKind } from '../core/quote';
 import type { BgMask } from '../core/bgMask';
 import { maskPreview, refreshShade } from './bgShade';
 
@@ -45,7 +45,11 @@ export const accentId = signal('blue');
 /** 对白颜色（core/quote.ts 的 id），null = 不上色。 */
 export const quoteId = signal<string | null>(null);
 
-export function accentColor(id = accentId.value): string {
+/** look：自选的颜色在这套美化的面板上至少 3:1（按钮、链接看得见）；预设的六种不用调。
+ *  null = 现在是别的美化，不知道面板多深：深浅面板上都要看得见 */
+export function accentColor(id = accentId.value, look: string | null = lookId.value): string {
+  if (isCustomColor(id) && !look) return readableOn(readableOn(id, LOOKS[1].preview.panel, 3), LOOKS[0].preview.panel, 3);
+  if (isCustomColor(id)) return readableOn(id, (LOOKS.find((l) => l.id === look) ?? LOOKS[0]).preview.panel, 3);
   return (ACCENTS.find((a) => a.id === id) ?? ACCENTS[0]).color;
 }
 
@@ -61,16 +65,19 @@ export function applyLook(): void {
   const shown = lookShown();
   root.classList.toggle('rbt-look', shown);
   for (const l of LOOKS) root.classList.toggle(`rbt-look-${l.id}`, shown && eff === l.id && l.id !== 'dark');
-  root.style.setProperty('--rbd-accent', accentColor());
+  const accent = accentColor(accentId.value, shown ? eff : null);
+  root.style.setProperty('--rbd-accent', accent);
+  // 自选的颜色很浅时，按钮上的字换成深色
+  if (isCustomColor(accentId.value) && wcag('#ffffff', accent) < 3) root.style.setProperty('--rbd-on-accent', '#1d1d1f'); else root.style.removeProperty('--rbd-on-accent');
   // 对白颜色：同一种颜色在三套美化上各用调好的那个值（写在 <html> 上，盖过 look.css 里的默认）
   quoteId.value = quoteChoice(s.quoteColor);
   const qc = shown ? quoteColor(quoteId.value, eff as LookKind) : null;
   if (qc) root.style.setProperty('--rbd-quote', qc); else root.style.removeProperty('--rbd-quote');
   // 有背景图时聊天区用深色那套的字，对白也用深色那套调好的值（look.css「有背景图」）
-  const qd = quoteColor(quoteId.value, 'dark');
+  const qd = quoteColor(quoteId.value, 'dark', true);
   if (qd) root.style.setProperty('--rbd-quote-onbg', qd); else root.style.removeProperty('--rbd-quote-onbg');
   // 遮罩盖完是浅的：用浅色那套的值
-  const ql = quoteColor(quoteId.value, 'light');
+  const ql = quoteColor(quoteId.value, 'light', true);
   if (ql) root.style.setProperty('--rbd-quote-onlight', ql); else root.style.removeProperty('--rbd-quote-onlight');
   bgMask.value = s.bgMask;
   refreshShade();
