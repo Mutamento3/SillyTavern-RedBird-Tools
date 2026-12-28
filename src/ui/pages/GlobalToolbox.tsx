@@ -51,7 +51,9 @@ import { MenuHead, MenuOpt, ModelForm, PickRow, Popup, type Opt } from './setupP
 import { isPhone, type MoreItem as MenuItem, MoreMenu } from '../Menu';
 import { quoteNames, t } from '../../i18n/i18n';
 import { currentStTheme, lookOn, stThemes, themeHasCss, themesLoading, useStTheme } from '../../look/look';
-import { GlobalLook, RedbirdLooks, Swatches, useThemes } from './Looks';
+import { GlobalLook, RedbirdLooks, ThemeArt, useThemes } from './Looks';
+import { filesOf, THUMB_W } from '../../core/lookThumb';
+import { shrinkImage } from '../shrinkImage';
 import { LongField } from '../LongField';
 import { foldIcon } from '../Fold';
 import { Btn, btnClass } from '../Btn';
@@ -203,7 +205,7 @@ export function Folder({ kind, label, name, count, total, mark, managing, onTogg
  * 新建文件夹：起好名字后直接进管理，选好放进去的（文件夹存在每一项身上，空文件夹存不下来）。
  * 正在用的（`locked` 返回原因）可以选、可以移，只是不能删。
  */
-function FolderList({ kind, names: allNames, title, search, hint, back, sub, trail, mark, first, filters, defaultFilter = 0, locked, deleteNote, embed, news }: {
+function FolderList({ kind, names: allNames, title, search, hint, back, sub, art, trail, mark, first, filters, defaultFilter = 0, locked, deleteNote, embed, news }: {
   kind: SourceKind & TrashKind;
   names: string[];
   title: string;
@@ -224,6 +226,8 @@ function FolderList({ kind, names: allNames, title, search, hint, back, sub, tra
   mark?: (n: string) => preact.ComponentChildren;
   /** 排在最前面的那一个（正在用的）；在文件夹里的不动 */
   first?: string;
+  /** 名字左边的缩略图（美化） */
+  art?: (n: string) => ComponentChildren;
   /** 给了就用ListBar（搜索、管理、新建一行，筛选一行），「新建」点开是这几项加「新建文件夹」 */
   news?: MenuItem[];
   /** 不能删的（比如正在用的），返回原因。 */
@@ -287,7 +291,7 @@ function FolderList({ kind, names: allNames, title, search, hint, back, sub, tra
     const link = sourceFor(kind, n).links.length > 0 || /https?:\/\//.test(sourceFor(kind, n).notes);
     // 管理时只是前面多一个勾选框：标签和小字都还在，删之前看得清是哪个
     return (
-      <NavRow key={n} sub={sub(n, managing) || undefined} trailing={trail?.(n)} onClick={() => openItem(kind, n, back)}
+      <NavRow key={n} sub={sub(n, managing) || undefined} art={art?.(n)} trailing={trail?.(n)} onClick={() => openItem(kind, n, back)}
         title={<>{n}{link && <i class="fa-solid fa-link rbt-navrow-link" role="img" aria-label={t('有链接')} />}</>} tags={mark?.(n)}
         pick={managing ? { on: picked.includes(n), toggle: () => toggle(n) } : undefined} />
     );
@@ -325,7 +329,7 @@ function FolderList({ kind, names: allNames, title, search, hint, back, sub, tra
           <Folder key={g.series} kind={kind} label={label} name={g.series} count={g.names.length} total={() => allNames.filter((n) => sourceFor(kind, n).series === g.series).length} managing={managing} onToggle={() => redraw((v) => v + 1)}>{g.names.map(row)}</Folder>
         ))}
         <SideRows list={searching ? names : loose} render={row} />
-        {!names.length && <Empty>{searching ? t('没有符合的{label}', { label }) : t('还没有{label}', { label })}</Empty>}
+        {!names.length && <Empty>{searching ? t('没有符合的{label}', { label }) : t('暂无{label}', { label })}</Empty>}
       </div>
       {managing && (
         <ManageBar label={t('对选中的{label}', { label })}
@@ -534,9 +538,9 @@ function ModelsPage() {
               {filters.map(([id, label, n]) => <button key={id} type="button" role="tab" aria-selected={f === id} class={f === id ? 'active' : ''} onClick={() => { modelFilter.value = id; }}>{label} {n}</button>)}
             </div>
             {rows}
-            {!rows.length && f === 'all' && <Empty>{t('还没有绑定的模型。在预设详情、角色档案或「角色」标签里可以设。')}</Empty>}
-            {!rows.length && f === 'cards' && <Empty>{t('还没有角色卡绑定模型。在角色档案或「角色」标签里可以设。')}</Empty>}
-            {!rows.length && f === 'presets' && presetBindsConnection() && <Empty>{t('还没有预设绑定模型。在预设详情里可以设。')}</Empty>}
+            {!rows.length && f === 'all' && <Empty>{t('暂无绑定的模型。可在预设详情、角色档案或「角色」标签中设置。')}</Empty>}
+            {!rows.length && f === 'cards' && <Empty>{t('暂无绑定模型的角色卡。可在角色档案或「角色」标签中设置。')}</Empty>}
+            {!rows.length && f === 'presets' && presetBindsConnection() && <Empty>{t('暂无绑定模型的预设。可在预设详情中设置。')}</Empty>}
             {f !== 'cards' && !presetBindsConnection() && <small class="rbt-muted">{t('酒馆关着「将预设与 API 配置绑定」，换预设时不换模型。')}</small>}
           </Section>
         </div>
@@ -566,7 +570,7 @@ function PersonaLibrary() {
   return (
     <div class="rbt-page" ref={pageRef}>
       <PersonaList ids={all} nav keep={at} stay={stayMark} onPick={(id) => openDetail({ kind: 'persona', id }, GLOBAL_TAB_LABELS.personas, undefined, { ...at, top: box()?.scrollTop ?? 0 })} />
-      {!all.length && <Empty>{t('还没有人设。')}</Empty>}
+      {!all.length && <Empty>{t('暂无人设。')}</Empty>}
     </div>
   );
 }
@@ -743,7 +747,7 @@ export function PresetSettings({ name, onProfile }: { name: string; onProfile?: 
   void archiveVersion.value;
   return <>
     <PresetModelSection name={name} />
-    <BoundCards title={t('绑定角色卡')} hint={t('与以下角色聊天时，自动切换至此预设。')} cards={presetCards(name)} back={name} empty={t('还没有绑定的角色卡。')} onProfile={onProfile}
+    <BoundCards title={t('绑定角色卡')} hint={t('与以下角色聊天时，自动切换至此预设。')} cards={presetCards(name)} back={name} empty={t('暂无绑定的角色卡。')} onProfile={onProfile}
       onAdd={async (c) => { await setCardPreset(c.avatar, c.name, name); archiveVersion.value++; refreshEnv(); }} onRemove={async (c) => { await setCardPreset(c.avatar, c.name, null); archiveVersion.value++; refreshEnv(); }} />
   </>;
 }
@@ -760,7 +764,7 @@ export function WorldAbout({ name, onProfile, onDone }: { name: string; onProfil
   return (
     <>
       <NotesSection kind="world" id={name} startEditing={!!onDone} onDone={onDone} />
-      <BoundCards title={t('绑定角色卡')} hint={t('与以下角色聊天时，自动加载此世界书。')} cards={cards} back={name} empty={t('还没有绑定的角色卡。')} removeText={t('解除绑定')} note={t('手动绑定')} onProfile={onProfile}
+      <BoundCards title={t('绑定角色卡')} hint={t('与以下角色聊天时，自动加载此世界书。')} cards={cards} back={name} empty={t('暂无绑定的角色卡。')} removeText={t('解除绑定')} note={t('手动绑定')} onProfile={onProfile}
         fixed={(avatar) => (cards.find((c) => c.avatar === avatar)?.world.name === name ? t('角色卡绑定 · 在角色档案中管理') : null)}
         onAdd={(c) => attachBook(c.avatar, name)} onRemove={(c) => detachBook(c.avatar, name)} />
     </>
@@ -868,11 +872,11 @@ function BackupPage() {
         <div class="rbt-page-group">
           <Section title={t('角色卡备份')} hint={t('更新角色卡前自动备份原卡，每张卡保留最近 3 份')}>
             {cardList.map((b) => <CardBackupRow key={b.file} b={b} />)}
-            {!cardList.length && <Empty>{t('还没有备份。')}</Empty>}
+            {!cardList.length && <Empty>{t('暂无备份。')}</Empty>}
           </Section>
           <Section title={t('世界书备份')} hint={t('替换世界书或更新角色卡前，都会自动备份原版本')}>
             {backups.map((b) => <BackupRow key={b.file} b={b} />)}
-            {!backups.length && <Empty>{t('还没有备份。')}</Empty>}
+            {!backups.length && <Empty>{t('暂无备份。')}</Empty>}
           </Section>
         </div>
       </div>
@@ -970,10 +974,8 @@ function LooksPage() {
                 // 开着红鸟美化时这一套不标「当前」，管理时要写明它为什么删不了
                 return [managing && builtIn && n === cur && t('当前美化'), v.author && t('作者 {name}', { name: v.author }), v.version && t('版本 {v}', { v: v.version }), used && t('绑定 {n} 张卡', { n: used })].filter(Boolean).join(' · ');
               }}
-              trail={(n) => {
-                const th = list.find((x) => x.name === n);
-                return <>{!builtIn && n === cur && <NowTag />}{th && <Swatches t={th} />}</>;
-              }}
+              art={(n) => <ThemeArt name={n} th={list.find((x) => x.name === n)} size="row" />}
+              trail={(n) => (!builtIn && n === cur ? <NowTag /> : undefined)}
               locked={(n) => (n === cur ? t('当前美化') : null)}
             />
             )}
@@ -992,7 +994,13 @@ function PreviewSection({ name }: { name: string }) {
   void sourcesTick.value;
   const cur = sourceFor('theme', name).preview;
   const [busy, setBusy] = useState(false);
-  const drop = (path: string) => fetch('/api/files/delete', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ path }) }).catch(() => undefined);
+  const drop = (path: string) => Promise.all(filesOf(path).map((x) => fetch('/api/files/delete', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ path: x }) }).catch(() => undefined)));
+  const save = async (name: string, blob: Blob): Promise<string> => {
+    const data = await new Promise<string>((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(',')[1] ?? ''); r.onerror = () => reject(r.error); r.readAsDataURL(blob); });
+    const res = await fetch('/api/files/upload', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ name, data }) });
+    if (!res.ok) throw new Error(`${res.status}`);
+    return String((await res.json()).path);
+  };
   const upload = async () => {
     const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif' });
     const file = await new Promise<File | null>((resolve) => {
@@ -1003,13 +1011,13 @@ function PreviewSection({ name }: { name: string }) {
     if (!file) return;
     setBusy(true);
     try {
-      const data = await new Promise<string>((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(',')[1] ?? ''); r.onerror = () => reject(r.error); r.readAsDataURL(file); });
       const ext = (file.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
-      const res = await fetch('/api/files/upload', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ name: `rbt-look-preview-${Date.now().toString(36)}.${ext}`, data }) });
-      if (!res.ok) throw new Error(`${res.status}`);
-      const { path } = await res.json();
+      const id = `rbt-look-preview-${Date.now().toString(36)}`;
+      // 列表用的小图先存：存好了原图的名字才写成「有小图」的；缩不了就只存原图
+      const small = await shrinkImage(file, THUMB_W, 'image/jpeg').then((b) => (b ? save(`${id}-s.jpg`, b) : '')).catch(() => '');
+      const path = await save(`${id}${small ? '-t' : ''}.${ext}`, file).catch((e) => { if (small) void drop(small); throw e; });
+      updateSource('theme', name, { preview: path });
       if (cur) void drop(cur);
-      updateSource('theme', name, { preview: String(path) });
     } catch (e) {
       toast('error', t('没能上传「{name}」的预览图。请换一张图片再试。（{error}）', { name, error: (e as Error).message }));
     } finally {
@@ -1059,7 +1067,7 @@ function ThemeDetail({ name }: { name: string }) {
         </Section>
       )}
       <PreviewSection name={name} />
-      <BoundCards title={t('绑定角色卡')} hint={t('与以下角色聊天时，自动切换至此美化。')} cards={users} back={name} empty={t('还没有绑定的角色卡。')}
+      <BoundCards title={t('绑定角色卡')} hint={t('与以下角色聊天时，自动切换至此美化。')} cards={users} back={name} empty={t('暂无绑定的角色卡。')}
         onAdd={(c) => setCardTheme(c.avatar, c.name, name)} onRemove={(c) => setCardTheme(c.avatar, c.name, null)} />
       {th && <DeleteOne kind="theme" name={name} locked={name === cur ? t('当前美化') : null} note={users.length ? t('有 {n} 张卡用这个美化，删除后和它们聊天时会用全局美化。', { n: users.length }) : undefined} />}
     </div>

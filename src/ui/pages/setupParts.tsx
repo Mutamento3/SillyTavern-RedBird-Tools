@@ -43,7 +43,7 @@ export function Pill({ kind, img }: { kind: PillKind; img?: string }) {
 }
 
 
-export interface Opt { key: string; title: string; sub?: string; /** 选项右边另一个按钮（比如人设的「编辑」）：和选项并排，不在选项按钮里面 */ side?: ComponentChildren; /** 选项右边的小东西（比如美化的色块） */ trail?: ComponentChildren; /** 分组：和上一个不同时，前面加一个小标题 */ group?: string; lead?: string; /** 小字行前面的小头像（比如世界书属于哪张卡）：名字是主角，头像放在小字里 */ subLead?: string; subLeads?: string[]; /** lead 是横图（背景）：长方形，不是圆头像 */ wideLead?: boolean; selected?: boolean; disabled?: boolean; onPick: () => void }
+export interface Opt { key: string; title: string; sub?: string; /** 选项右边另一个按钮（比如人设的「编辑」）：和选项并排，不在选项按钮里面 */ side?: ComponentChildren; /** 选项左边的缩略图（美化）：有它时，选中的勾在右边 */ art?: ComponentChildren; /** 选项右边的小东西 */ trail?: ComponentChildren; /** 分组：和上一个不同时，前面加一个小标题 */ group?: string; lead?: string; /** 小字行前面的小头像（比如世界书属于哪张卡）：名字是主角，头像放在小字里 */ subLead?: string; subLeads?: string[]; /** lead 是横图（背景）：长方形，不是圆头像 */ wideLead?: boolean; selected?: boolean; disabled?: boolean; onPick: () => void }
 
 /**
  * 一行：左边小字名字，右边整行是框（全名换行、标签在右、箭头图标）。点框弹出选择框：
@@ -80,7 +80,7 @@ function MenuOpts({ list, scroller, lineFirst, groupLines }: { list: Opt[]; scro
   const [n, , end] = useBatch(scroller, list.length, 60);
   const sel = list.findIndex((o) => o.selected);
   return <>
-    {list.slice(0, Math.max(n, sel + 1)).map((o, i) => [o.group && o.group !== list[i - 1]?.group && groupLines && (i > 0 || lineFirst) && <MenuLine key={`l:${o.group}`} />, o.group && o.group !== list[i - 1]?.group && <MenuHead key={`g:${o.group}`}>{o.group}</MenuHead>, <MenuOpt key={o.key} title={o.title} sub={o.sub} subLeads={o.subLeads ?? (o.subLead ? [o.subLead] : undefined)} lead={o.lead} wideLead={o.wideLead} trail={o.trail} side={o.side} selected={o.selected} disabled={o.disabled} onPick={o.onPick} />])}
+    {list.slice(0, Math.max(n, sel + 1)).map((o, i) => [o.group && o.group !== list[i - 1]?.group && groupLines && (i > 0 || lineFirst) && <MenuLine key={`l:${o.group}`} />, o.group && o.group !== list[i - 1]?.group && <MenuHead key={`g:${o.group}`}>{o.group}</MenuHead>, <MenuOpt key={o.key} title={o.title} sub={o.sub} subLeads={o.subLeads ?? (o.subLead ? [o.subLead] : undefined)} lead={o.lead} wideLead={o.wideLead} art={o.art} trail={o.trail} side={o.side} selected={o.selected} disabled={o.disabled} onPick={o.onPick} />])}
     {end}
   </>;
 }
@@ -215,13 +215,15 @@ export function Select<T extends string | number>({ title, value, options, onCha
   );
 }
 
-export function MenuOpt({ title, sub, subLeads, lead, wideLead, trail, side, selected, disabled, onPick }: { title: ComponentChildren; sub?: string; subLeads?: string[]; lead?: string; wideLead?: boolean; trail?: ComponentChildren; side?: ComponentChildren; selected?: boolean; disabled?: boolean; onPick: () => void }) {
+export function MenuOpt({ title, sub, subLeads, lead, wideLead, art, trail, side, selected, disabled, onPick }: { title: ComponentChildren; art?: ComponentChildren; sub?: string; subLeads?: string[]; lead?: string; wideLead?: boolean; trail?: ComponentChildren; side?: ComponentChildren; selected?: boolean; disabled?: boolean; onPick: () => void }) {
+  const tick = <span class="rbt-menu-tick">{selected && <i class="fa-solid fa-check" aria-hidden="true" />}</span>;
   const opt = (
     <button type="button" role="option" aria-selected={!!selected} aria-disabled={disabled || undefined} disabled={disabled} class={`rbt-menu-opt ${selected ? 'cur' : ''}`} onClick={onPick}>
-      <span class="rbt-menu-tick">{selected && <i class="fa-solid fa-check" aria-hidden="true" />}</span>
+      {art ?? tick}
       {lead && <img class={`rbt-pick-lead ${wideLead ? 'wide' : ''}`} src={lead} alt="" />}
       <span class="rbt-menu-t">{title}{sub && <small class={subLeads?.length ? 'rbt-menu-subav' : undefined}>{subLeads?.length ? <span class="rbt-menu-avs" aria-hidden="true">{subLeads.slice(0, 3).map((u) => <img key={u} src={u} alt="" loading="lazy" />)}</span> : null}{sub}</small>}</span>
       {trail}
+      {art && tick}
     </button>
   );
   return side ? <div class="rbt-menu-row">{opt}{side}</div> : opt;
@@ -497,7 +499,7 @@ export function PersonaSetupSection({ info }: { info: CardInfo }) {
           <MenuLine />
           <MenuAct icon="fa-plus" title={t('新建人设')} onPick={() => goto({ kind: 'persona-new', ...(kind === 'chat' ? { forChat: String(c.getCurrentChatId?.() ?? ''), chatKey: chatId() } : { forCard: info.avatar }) })} />
           {/* 不单独设，跟着全局人设走（这张卡连的、这段聊天锁定的都解开） */}
-          <MenuOpt title={def ? t('使用全局人设：{name}', { name: personaLabel(def) }) : t('使用全局人设')} sub={def ? undefined : t('酒馆里还没设默认人设，会沿用上次用的')} lead={def ? personaThumb(def) : undefined}
+          <MenuOpt title={def ? t('使用全局人设：{name}', { name: personaLabel(def) }) : t('使用全局人设')} sub={def ? undefined : t('酒馆未设置默认人设，会沿用上次的人设')} lead={def ? personaThumb(def) : undefined}
             selected={isGlobal} onPick={() => { if (isGlobal) close(); else void apply('global', ''); }} />
         </>}
         // 点一个人设：换成它，设在哪一层不变；原来跟着全局的话算本卡专用（和预设、模型一样）
@@ -587,7 +589,7 @@ export function WorldSetupSection({ info, openWorld, cardBook }: { info: CardInf
       <Popup title={t('绑定世界书')} open={open} onClose={() => setOpen(false)} wide
         options={addOpts}
         bottom={<>
-          {addOpts.length ? <MenuLine /> : <div class="rbt-menu-empty">{t('还没有世界书。')}</div>}
+          {addOpts.length ? <MenuLine /> : <div class="rbt-menu-empty">{t('暂无世界书。')}</div>}
           <MenuAct icon="fa-plus" title={t('从文件导入并绑定')} onPick={() => { setOpen(false); fileRef.current?.click(); }} />
         </>}>
         <div class="rbt-use-add"><Btn small aria-expanded={open} onClick={() => setOpen(!open)}><i class="fa-solid fa-plus" aria-hidden="true" /> {t('绑定世界书')}</Btn></div>
