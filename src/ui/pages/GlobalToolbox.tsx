@@ -27,7 +27,7 @@ import { BookFaces, bookOwner, WiEditor, WorldSettingsButton } from '../../wi/Ed
 import { bookActions, wiTick } from '../../wi/bridge';
 import { attachBook, detachBook, globalValue, heldByCard, keptForCard, modelHolder, presetModel, setCardItem, setGlobalModel, setPresetModel, trueGlobalWorlds } from '../../tools/env/setup';
 import { currentModel, modelLabel, modelsApply, presetBindsConnection, presetConnection, sameModel, SOURCE_LABEL, pickedModel, stModelList, type ModelChoice } from '../../tools/model';
-import { stayMark, takeReturned, currentDetail, detailStack, GLOBAL_TAB_ICONS, GLOBAL_TAB_LABELS, GLOBAL_TABS, globalTab, goBack, openDetail, setGlobalTab, VIEW_LABELS, type GlobalTab, shellActive, replaceDetail } from '../views';
+import { stayMark, takeReturned, currentDetail, detailStack, GLOBAL_TAB_ICONS, GLOBAL_TAB_LABELS, GLOBAL_TABS, globalTab, goBack, openDetail, setGlobalTab, VIEW_LABELS, type GlobalTab, shellActive, replaceDetail, globalScroller } from '../views';
 import { isChatApi, presetActs, psTick, unsaved } from '../../preset/bridge';
 import { setCardPreset } from '../../preset/leave';
 import { PresetPage } from '../../preset/Panel';
@@ -50,7 +50,8 @@ import { ScriptsPage } from './ScriptsPage';
 import { MenuHead, MenuOpt, ModelForm, PickRow, Popup, type Opt } from './setupParts';
 import { isPhone, type MoreItem as MenuItem, MoreMenu } from '../Menu';
 import { quoteNames, t } from '../../i18n/i18n';
-import { currentStTheme, lookOn, stThemes, themeHasCss, themesLoading, useStTheme } from '../../look/look';
+import { currentStTheme, lookOn, stThemes, type StTheme, themeHasCss, themesLoading, useStTheme } from '../../look/look';
+import { ThemeCover } from '../ThemeCover';
 import { GlobalLook, RedbirdLooks, ThemeArt, useThemes } from './Looks';
 import { filesOf, THUMB_W } from '../../core/lookThumb';
 import { shrinkImage } from '../shrinkImage';
@@ -280,7 +281,7 @@ function FolderList({ kind, names: allNames, title, search, hint, back, sub, art
     const shown = deletable.length <= 6 ? quoteNames(deletable) : t('{names} 等 {n} 个@@列表', { names: quoteNames(deletable.slice(0, 6)), n: deletable.length, more: deletable.length - 6 });
     const kept = chosen.filter((n) => locked?.(n));
     const note = deleteNote?.(deletable);
-    const keptLine = kept.length ? `${t('{names}{why}，不会删除。', { names: quoteNames(kept), why: String(locked?.(kept[0])) })}\n\n` : '';
+    const keptLine = kept.length ? `${t('以下不会删除：{names}（{why}）。', { names: quoteNames(kept), why: String(locked?.(kept[0])) })}\n\n` : '';
     const ok = await confirmText(t('删除 {n} 个{label}？', { n: deletable.length, label }), `${shown}\n\n${keptLine}${note ? `${note}\n\n` : ''}${t('删除前自动备份。删除后 15 秒内可撤销。')}`, t('删除'));
     if (!ok) return;
     setBusy(true);
@@ -972,11 +973,11 @@ function LooksPage() {
                 const v = sourceFor('theme', n);
                 const used = ov.byTheme.get(n)?.length;
                 // 开着红鸟美化时这一套不标「当前」，管理时要写明它为什么删不了
-                return [managing && builtIn && n === cur && t('当前美化'), v.author && t('作者 {name}', { name: v.author }), v.version && t('版本 {v}', { v: v.version }), used && t('绑定 {n} 张卡', { n: used })].filter(Boolean).join(' · ');
+                return [managing && builtIn && n === cur && t('酒馆当前主题'), v.author && t('作者 {name}', { name: v.author }), v.version && t('版本 {v}', { v: v.version }), used && t('绑定 {n} 张卡', { n: used })].filter(Boolean).join(' · ');
               }}
               art={(n) => <ThemeArt name={n} th={list.find((x) => x.name === n)} size="row" />}
               trail={(n) => (!builtIn && n === cur ? <NowTag /> : undefined)}
-              locked={(n) => (n === cur ? t('当前美化') : null)}
+              locked={(n) => (n === cur ? (lookOn.value ? t('酒馆当前主题') : t('当前全局美化')) : null)}
             />
             )}
           </Section>
@@ -990,10 +991,13 @@ function LooksPage() {
  * 美化的预览图：玩家自己上传的一张截图，存在酒馆的 user/files 里，路径记在这个美化的备注里。
  * 换一张时删掉旧的那张文件，移除时也删。
  */
-function PreviewSection({ name }: { name: string }) {
+/** 上传过截图的显示截图，没有或读不到的显示自动封面 */
+function PreviewSection({ name, th }: { name: string; th?: StTheme }) {
   void sourcesTick.value;
   const cur = sourceFor('theme', name).preview;
   const [busy, setBusy] = useState(false);
+  const [bad, setBad] = useState('');
+  const shot = filesOf(cur).length && bad !== cur ? cur : '';
   const drop = (path: string) => Promise.all(filesOf(path).map((x) => fetch('/api/files/delete', { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ path: x }) }).catch(() => undefined)));
   const save = async (name: string, blob: Blob): Promise<string> => {
     const data = await new Promise<string>((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(',')[1] ?? ''); r.onerror = () => reject(r.error); r.readAsDataURL(blob); });
@@ -1026,11 +1030,11 @@ function PreviewSection({ name }: { name: string }) {
   };
   const remove = () => { void drop(cur); updateSource('theme', name, { preview: '' }); };
   return (
-    <Section title={t('预览图')} actions={<>
-      <Btn small disabled={busy} onClick={() => void upload()}>{busy ? t('正在上传…') : cur ? t('更换预览图') : t('上传预览图')}</Btn>
+    <Section title={t('预览图')} hint={!themeHasCss(th) ? undefined : shot ? t('含自定义 CSS，可能影响排版。') : t('这套美化含自定义 CSS，实际效果可能不同。')} actions={<>
+      <Btn small disabled={busy} onClick={() => void upload()}>{busy ? t('正在上传…') : cur ? t('更换截图') : t('上传截图')}</Btn>
       {cur && <Btn small disabled={busy} onClick={remove}>{t('移除')}</Btn>}
     </>}>
-      {cur ? <img class="rbt-look-preview" src={cur} alt={t('「{name}」的预览图', { name })} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} /> : <small class="rbt-muted">{t('暂无预览图。可上传这套美化的截图，方便记住它的样子。')}</small>}
+      {shot ? <img class="rbt-look-preview" src={shot} alt={t('「{name}」的预览图', { name })} onError={() => setBad(shot)} /> : th ? <ThemeCover th={th} big /> : !themesLoading.value && <small class="rbt-muted">{t('暂无预览图。')}</small>}
     </Section>
   );
 }
@@ -1043,7 +1047,6 @@ function ThemeDetail({ name }: { name: string }) {
   const cur = currentStTheme();
   const inUse = !lookOn.value && name === cur;
   const [busy, setBusy] = useState(false);
-  const css = th?.custom_css?.trim() ?? '';
   const colors: [string, string | undefined][] = th ? [
     [t('面板底色'), th.blur_tint_color], [t('聊天底色'), th.chat_tint_color], [t('正文'), th.main_text_color], [t('斜体（动作、旁白）'), th.italics_text_color], [t('对白'), th.quote_text_color],
   ] : [];
@@ -1053,23 +1056,23 @@ function ThemeDetail({ name }: { name: string }) {
         note={lookOn.value && th ? LOOK_COPY.willTurnOff : undefined}
         actions={th ? <>
           {!inUse && <Btn kind="primary" small disabled={busy} onClick={async () => { setBusy(true); try { await useStTheme(name); } finally { setBusy(false); } }}>{t('设为全局美化')}</Btn>}
-          <Btn small title={t('在酒馆的「用户设置」里改颜色和自定义样式')} onClick={() => openDrawer('settings')}>{t('编辑美化')} <i class="fa-solid fa-arrow-up-right-from-square" /></Btn>
+          <Btn small title={t('在酒馆「用户设置」中修改颜色和自定义 CSS')} onClick={() => openDrawer('settings')}>{t('编辑美化')} <i class="fa-solid fa-arrow-up-right-from-square" /></Btn>
         </> : undefined} />
-      {!th && !themesLoading.value && <div class="rbt-warn">{t('找不到这个美化，可能被删除了。')}</div>}
+      {!th && !themesLoading.value && <div class="rbt-warn">{t('找不到这套美化，可能已被删除。')}</div>}
+      <PreviewSection key={name} name={name} th={th} />
       <NotesSection kind="theme" id={name} />
       {th && (
-        <Section title={t('颜色')} hint={css ? t('含自定义样式，可能影响排版。') : t('仅配色，不影响排版。')}>
+        <Section title={t('颜色')}>
           <div class="rbt-theme-colors">
-            {colors.filter(([, c]) => !!c).map(([label, c]) => (
-              <div key={label} class="rbt-theme-color"><i style={{ background: c }} /><span>{label}</span></div>
+            {colors.filter(([, c]) => typeof c === 'string' && CSS.supports('color', c)).map(([label, c]) => (
+              <div key={label} class="rbt-theme-color"><i style={{ backgroundColor: c }} /><span>{label}</span></div>
             ))}
           </div>
         </Section>
       )}
-      <PreviewSection name={name} />
-      <BoundCards title={t('绑定角色卡')} hint={t('与以下角色聊天时，自动切换至此美化。')} cards={users} back={name} empty={t('暂无绑定的角色卡。')}
+      <BoundCards title={t('绑定角色卡')} hint={t('与以下角色聊天时，自动使用这套美化。')} cards={users} back={name} empty={t('暂无绑定的角色卡。')}
         onAdd={(c) => setCardTheme(c.avatar, c.name, name)} onRemove={(c) => setCardTheme(c.avatar, c.name, null)} />
-      {th && <DeleteOne kind="theme" name={name} locked={name === cur ? t('当前美化') : null} note={users.length ? t('有 {n} 张卡用这个美化，删除后和它们聊天时会用全局美化。', { n: users.length }) : undefined} />}
+      {th && <DeleteOne kind="theme" name={name} locked={name !== cur ? null : inUse ? t('当前全局美化') : t('酒馆当前主题，关闭{look}后会恢复使用', { look: LOOK_COPY.lookLabel })} note={users.length ? t('已绑定 {n} 张角色卡。删除后，这些角色卡将使用全局美化。', { n: users.length }) : undefined} />}
     </div>
   );
 }
@@ -1129,9 +1132,34 @@ export function GlobalTabs({ vertical }: { vertical?: boolean } = {}) {
   );
 }
 
+/** 点进详情从头看，返回时回到点进去之前的位置（记在 detailStack 里，中途关掉工具箱再打开也还在）；换标签从头看 */
+function useDetailScroll(): void {
+  const tab = globalTab.value;
+  const depth = detailStack.value.length;
+  const entry = currentDetail();
+  const was = useRef({ tab, depth, entry });
+  useLayoutEffect(() => {
+    const w = was.current;
+    was.current = { tab, depth, entry };
+    if (tab === w.tab && entry?.d === w.entry?.d) return undefined;
+    const b = globalScroller();
+    if (!b) return undefined;
+    const to = tab === w.tab && depth < w.depth ? w.entry?.top ?? 0 : 0;
+    // 长列表是一批批画出来的，第一批不够高：滚到底会接着画，跟着往下滚，直到回到原来的位置
+    let left = 60;
+    let raf = 0;
+    const go = () => { b.scrollTop = to; if (b.scrollTop < to - 2 && left-- > 0) raf = requestAnimationFrame(go); };
+    const stop = () => cancelAnimationFrame(raf);
+    go();
+    const evs = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+    for (const ev of evs) b.addEventListener(ev, stop, { once: true, passive: true });
+    return () => { stop(); for (const ev of evs) b.removeEventListener(ev, stop); };
+  }, [tab, entry?.d]);
+}
+
 /** The body of 全局工具箱 (tabs are drawn by the host: the overlay header, or the dock). */
 export function GlobalToolbox() {
-  void detailStack.value;
+  useDetailScroll();
   const tab: GlobalTab = globalTab.value;
   if (currentDetail()) return <DetailBody />;
   if (tab === 'cards') return <CardsTablePage />;
