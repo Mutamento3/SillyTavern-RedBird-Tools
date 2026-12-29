@@ -104,6 +104,8 @@ label.rbt-side-row:has(> .rbt-side-st) > input { margin-right: 16px !important; 
 .rbt-side-l > .rbt-mbar { bottom: 0; }
 .rbt-mbar .rbt-more-trigger { width: auto; margin: 0; padding: 0; }
 .rbt-side-bulk { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 8px; background: var(--rbd-fill); color: var(--t1); font-size: 13px; }
+.rbt-side-bulk { white-space: nowrap; }
+@media (min-width: 1001px) and (max-width: 1120px) { .rbt-side-l > .rbt-mbar :is(.rbt-mbar-btn, .rbt-side-bulk) { padding-inline: 8px; } }
 .rbt-side-bulk > i { font-size: 9px; }
 /* 检查更新：钉在列表最下面，左右铺满（--upd-x、--upd-b 是外面那层两边和下面的留白，sticky 从留白里面算起） */
 .rbt-side-upd {
@@ -146,7 +148,7 @@ button.rbt-side-navbtn:focus-visible { outline: 2px solid var(--accent); }
 /* 正则 */
 .rbt-rx-code { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .rbt-rx-code > span { flex: none; }
-.rbt-rx-code > code { min-width: 0; padding: 0; background: none; border: 0; color: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rbt-rx-code.rbt-rx-code.rbt-rx-code > code { min-width: 0; padding: 0; background: none; border: 0; color: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rbt-rx-code > i { flex: none; font-size: 9px; }
 .rbt-rx-f { margin: 0 0 20px; }
 .rbt-rx-f > span, .rbt-rx-f .rbt-long-label > span { font-size: 12.5px; color: var(--t2); }

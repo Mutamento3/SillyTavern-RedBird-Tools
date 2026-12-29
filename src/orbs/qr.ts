@@ -37,9 +37,13 @@ function make(open: () => void): HTMLElement {
   return group;
 }
 
+const isOff = (e: Element): boolean => getComputedStyle(e).display === 'none';
+/** 开着「合并」时放在酒馆的那一组里。别的扩展（QR 助手这类收纳）藏起整组，或者只藏里面的按钮，就不能待在里面 */
+const stuck = (): boolean => { const p = button?.parentElement; return !!p?.matches('[id="qr--bar"] > .qr--buttons, #qr--popout > .qr--body > .qr--buttons') && (isOff(p) || isOff(button!)); };
+
 /** 弹出窗口 › 酒馆（或酒馆助手）的那排 › 都没有时自己放一排 */
-function home(form: Element): Element {
-  const inner = (box: Element) => box.querySelector(':scope > .qr--buttons:not(.rbt-orb-qr)');
+function home(form: Element, outside: boolean): Element {
+  const inner = (box: Element) => { if (outside) return null; const e = box.querySelector(':scope > .qr--buttons:not(.rbt-orb-qr)'); return e && !isOff(e) ? e : null; };
   const combined = !!document.querySelector<HTMLInputElement>('#qr--isCombined')?.checked;
   const pop = document.querySelector('#qr--popout > .qr--body');
   if (pop) return (combined && inner(pop)) || pop;
@@ -53,10 +57,23 @@ function home(form: Element): Element {
 
 function place(): void {
   const form = document.getElementById('send_form');
-  if (!button || !form || (button.isConnected && button.parentElement !== ownRow)) return;
-  const to = home(form);
+  const out = stuck();
+  if (!button || !form || (button.isConnected && button.parentElement !== ownRow && !out)) return;
+  const to = home(form, out);
   if (button.parentElement !== to) to.append(button);
   if (ownRow && to !== ownRow) { ownRow.remove(); ownRow = null; }
+}
+
+/** 给「排查信息」用：按钮现在在哪、看不看得见。off = 设置里关着 */
+export function qrState(): 'off' | 'noInput' | 'gone' | 'hidden' | 'moved' | 'shown' {
+  if (!button) return 'off';
+  if (!document.getElementById('send_form')?.getClientRects().length) return 'noInput'; // 在首页：整个输入栏都没显示，看不出来
+  if (!button.isConnected) return 'gone';
+  const b = button.querySelector('.qr--button');
+  if (!b) return 'moved';
+  const r = b.getBoundingClientRect(), c = getComputedStyle(b);
+  if (!r.width || !r.height || c.visibility === 'hidden' || Number(c.opacity) < 0.05) return 'hidden';
+  return button.closest('#send_form, #qr--popout') ? 'shown' : 'moved';
 }
 
 export function setQrButton(on: boolean, open: () => void): void {
@@ -69,6 +86,6 @@ export function setQrButton(on: boolean, open: () => void): void {
   // 等这一轮改动做完再放，一轮只放一次
   let due: ReturnType<typeof setTimeout> | undefined;
   watch = new MutationObserver(() => { due ??= setTimeout(() => { due = undefined; place(); }, 0); });
-  watch.observe(form, { childList: true, subtree: true });
+  watch.observe(form, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] }); // class：别的扩展用它藏起整组
   watch.observe(document.body, { childList: true }); // 弹出窗口直接放在 body 里
 }

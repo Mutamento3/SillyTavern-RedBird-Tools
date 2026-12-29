@@ -2,7 +2,7 @@
  * 角色档案：每一项写现在用的是什么、谁在用（全局 / 本卡专用 / …），点框在原地改。
  * 规则见 dev/角色档案重做-spec.md；读写本卡专用走 tools/env/setup.ts。
  */
-import type { ComponentChildren, RefObject } from 'preact';
+import { Fragment, type ComponentChildren, type RefObject } from 'preact';
 import { signal } from '@preact/signals';
 import { matchSearch } from '../../core/text';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -12,7 +12,7 @@ import { APP_NAME, chatId, ctx, loaded, settings, toast, type Any } from '../../
 import { apiLabel, archiveVersion, bindCardWorld, currentPresetName, presetApi, presetNames, thumbnailUrl, worldNames, type CardInfo } from '../../tools/cards/cards';
 import { currentModel, modelLabel, modelsApply, pickedModel, sameModel, SOURCE_LABEL, stModelList, type ModelChoice } from '../../tools/model';
 import { setCardPreset } from '../../preset/leave';
-import { attachBook, attachedBooks, bookOwners, cardUses, detachBook, globalRegex, globalValue, makeGlobal, presetModel, profileOf, setCardItem, setCardUse, worldFacts } from '../../tools/env/setup';
+import { attachBook, attachedBooks, bookOwners, cardUses, detachBook, globalRegex, globalValue, makeGlobal, presetModel, profileOf, setCardItem, setCardRegex, setCardUse, worldFacts } from '../../tools/env/setup';
 import { buildEnvReport } from '../../tools/env/env';
 import { entriesText, rereadEntries } from '../../tools/worldCounts';
 import { openDrawer } from '../../shell/drawers';
@@ -22,10 +22,16 @@ import { lockChatPersona, personaIds, personaLabel, personaName, personaThumb, p
 import { editRegex } from './GlobalPage';
 import { GLOBAL_TAB_LABELS, openDetail, openGlobal, useFocusSection, type Detail } from '../views';
 import { GlobalTag, Toggle, useBatch } from '../common';
-import { ListRow, OwnerIcon } from '../ListRow';
+import { ListRow, OwnerIcon, RowIcon, RowMore } from '../ListRow';
+import { blocksOf, groupsOf, placeOf, setGroupOn } from '../../ext/regex';
+import { groupOn, type RxGroup } from '../../core/regexGroups';
+import { readRegex, type RegexPlace } from '../../st/regexStore';
 import { t } from '../../i18n/i18n';
 import { Btn, IconBtn } from '../Btn';
-import { FoldHead } from '../Fold';
+import { FoldHead, foldIcon } from '../Fold';
+import { readCollapsed, setCollapsed } from '../folderState';
+import { inFolders } from '../../core/folders';
+import { sourceFor, type SourceKind } from '../../tools/sources';
 import { SearchBox, TextInput } from '../Field';
 
 // --------------------------------------------------------------- bits ---
@@ -43,14 +49,15 @@ export function Pill({ kind, img }: { kind: PillKind; img?: string }) {
 }
 
 
-export interface Opt { key: string; title: string; sub?: string; /** 选项右边另一个按钮（比如人设的「编辑」）：和选项并排，不在选项按钮里面 */ side?: ComponentChildren; /** 选项左边的缩略图（美化）：有它时，选中的勾在右边 */ art?: ComponentChildren; /** 选项右边的小东西 */ trail?: ComponentChildren; /** 分组：和上一个不同时，前面加一个小标题 */ group?: string; lead?: string; /** 小字行前面的小头像（比如世界书属于哪张卡）：名字是主角，头像放在小字里 */ subLead?: string; subLeads?: string[]; /** lead 是横图（背景）：长方形，不是圆头像 */ wideLead?: boolean; selected?: boolean; disabled?: boolean; onPick: () => void }
+export interface Opt { key: string; title: string; sub?: string; /** 选项右边另一个按钮（比如人设的「编辑」）：和选项并排，不在选项按钮里面 */ side?: ComponentChildren; /** 选项左边的缩略图（美化）：有它时，选中的勾在右边 */ art?: ComponentChildren; /** 选项右边的小东西 */ trail?: ComponentChildren; /** 分组：和上一个不同时，前面加一个小标题 */ group?: string; lead?: string; /** 小字行前面的小头像（比如世界书属于哪张卡）：名字是主角，头像放在小字里 */ subLead?: string; subLeads?: string[]; /** lead 是横图（背景）：长方形，不是圆头像 */ wideLead?: boolean; selected?: boolean; disabled?: boolean; /** 这个聊天用到的：按文件夹排时，它和它的文件夹在最前面 */ first?: boolean; onPick: () => void }
 
 /**
  * 一行：左边小字名字，右边整行是框（全名换行、标签在右、箭头图标）。点框弹出选择框：
  * 电脑上盖在下面的内容上；手机上从底部弹出（点外面关掉）。选项多（超过 8 个）时上面有搜索框。
  * 选择框里：top（「全局」和「让所有卡都用」，都是关于全局的，放最上面不用往下翻）→ head（「卡名专用」小标题）+ options → bottom（去面板的按钮）。
  */
-export function PickRow({ k, title, placeholder, value, sub, lead, pill, thumb, disabled, busy, open, onToggle, onClose, top, head, options, bottom, cls }: {
+export function PickRow({ k, title, placeholder, value, sub, lead, pill, thumb, disabled, busy, open, onToggle, onClose, top, head, options, bottom, folders, cls }: {
+  /** 见 Popup */ folders?: SourceKind;
   k: string; title?: string; placeholder?: string; value: ComponentChildren; sub?: string; lead?: string; pill?: ComponentChildren; thumb?: string; disabled?: boolean;
   /** 正在换：箭头换成转圈，框不变淡（变淡 + 还是旧的值，看着像卡住了） */
   busy?: boolean;
@@ -59,7 +66,7 @@ export function PickRow({ k, title, placeholder, value, sub, lead, pill, thumb, 
   cls?: string;
 }) {
   return (
-    <Popup title={title ?? k} placeholder={placeholder} open={open} onClose={onClose} top={top} head={head} options={options} bottom={bottom} cls={cls}>
+    <Popup title={title ?? k} placeholder={placeholder} open={open} onClose={onClose} top={top} head={head} options={options} bottom={bottom} folders={folders} cls={cls}>
       <div class="rbt-pick-row">
         <span class="rbt-pick-k">{k}</span>
         <button type="button" class={`rbt-pick-box ${open ? 'open' : ''}`} disabled={disabled || busy} aria-busy={busy || undefined} aria-expanded={open} aria-haspopup="listbox" onClick={onToggle}>
@@ -75,18 +82,41 @@ export function PickRow({ k, title, placeholder, value, sub, lead, pill, thumb, 
   );
 }
 
+/** 按文件夹分开列（选项的 key 是名字）：和库里用的是同一批文件夹，收起、展开也一起记着。选中的那个在的文件夹总是开着 */
+function FolderOpts({ kind, list, scroller }: { kind: SourceKind; list: Opt[]; scroller: RefObject<HTMLElement> }) {
+  const [shut, setShut] = useState(() => {
+    const cur = new Set(list.filter((o) => o.selected).map((o) => sourceFor(kind, o.key).series));
+    return new Set((readCollapsed()[kind] ?? []).filter((f) => !cur.has(f)));
+  });
+  const flip = (f: string) => { const on = !shut.has(f); const x = new Set(shut); if (on) x.add(f); else x.delete(f); setShut(x); setCollapsed(kind, f, on); };
+  const lines = inFolders(list, (o) => sourceFor(kind, o.key).series, (o) => !!o.first).flatMap((b): { f?: string; n?: number; o?: Opt }[] => (b.folder === undefined ? b.items.map((o) => ({ o }))
+    : [{ f: b.folder, n: b.items.length }, ...(shut.has(b.folder) ? [] : b.items.map((o) => ({ f: b.folder, o })))]));
+  const sel = lines.findIndex((x) => x.o?.selected);
+  const [n, , end] = useBatch(scroller, lines.length, 60);
+  return <>
+    {lines.slice(0, Math.max(n, sel + 1)).map(({ f, n: count, o }) => (o ? <OptRow key={`o:${o.key}`} o={o} inner={f !== undefined} />
+      : <button key={`f:${f}`} type="button" class="rbt-menu-opt rbt-menu-folder" aria-expanded={!shut.has(f!)} onClick={() => flip(f!)}>
+        <i class={`fa-solid ${shut.has(f!) ? 'fa-folder' : 'fa-folder-open'} rbt-folder-icon`} aria-hidden="true" />
+        <span class="rbt-folder-name">{f}</span><span class="rbt-folder-count">{count}</span>
+        <i class={`fa-solid ${foldIcon(!shut.has(f!))} rbt-menu-foldar`} aria-hidden="true" />
+      </button>))}
+    {end}
+  </>;
+}
+const OptRow = ({ o, inner }: { o: Opt; inner?: boolean }) => <MenuOpt title={o.title} sub={o.sub} subLeads={o.subLeads ?? (o.subLead ? [o.subLead] : undefined)} lead={o.lead} wideLead={o.wideLead} art={o.art} trail={o.trail} side={o.side} selected={o.selected} disabled={o.disabled} inner={inner} onPick={o.onPick} />;
+
 /** 选择框里的选项。很多时（几百上千张卡、几百本世界书）先画 60 个，往下滚再接着加：一次全画，手机上要等好几秒。 */
 function MenuOpts({ list, scroller, lineFirst, groupLines }: { list: Opt[]; scroller: RefObject<HTMLElement>; lineFirst: boolean; groupLines?: boolean }) {
   const [n, , end] = useBatch(scroller, list.length, 60);
   const sel = list.findIndex((o) => o.selected);
   return <>
-    {list.slice(0, Math.max(n, sel + 1)).map((o, i) => [o.group && o.group !== list[i - 1]?.group && groupLines && (i > 0 || lineFirst) && <MenuLine key={`l:${o.group}`} />, o.group && o.group !== list[i - 1]?.group && <MenuHead key={`g:${o.group}`}>{o.group}</MenuHead>, <MenuOpt key={o.key} title={o.title} sub={o.sub} subLeads={o.subLeads ?? (o.subLead ? [o.subLead] : undefined)} lead={o.lead} wideLead={o.wideLead} art={o.art} trail={o.trail} side={o.side} selected={o.selected} disabled={o.disabled} onPick={o.onPick} />])}
+    {list.slice(0, Math.max(n, sel + 1)).map((o, i) => [o.group && o.group !== list[i - 1]?.group && groupLines && (i > 0 || lineFirst) && <MenuLine key={`l:${o.group}`} />, o.group && o.group !== list[i - 1]?.group && <MenuHead key={`g:${o.group}`}>{o.group}</MenuHead>, <OptRow key={o.key} o={o} />])}
     {end}
   </>;
 }
 
 /** 点一个按钮（children）弹出的选择框，PickRow、「＋ 附加世界书」、首页的排序和筛选共用。 */
-export function Popup({ title, placeholder, open, onClose, top, head, options, bottom, wide, cls, fixed, noSearch, search, tools, groupLines, children }: {
+export function Popup({ title, placeholder, open, onClose, top, head, options, bottom, wide, cls, fixed, noSearch, search, tools, groupLines, folders, children }: {
   title: string; placeholder?: string; open: boolean; onClose: () => void;
   top?: ComponentChildren; head?: string; options?: Opt[]; bottom?: ComponentChildren;
   /** 一直显示搜索框（选项被外面筛过、可能很少时用） */
@@ -101,6 +131,8 @@ export function Popup({ title, placeholder, open, onClose, top, head, options, b
   fixed?: boolean;
   /** 选项是固定的几个（比如插入位置），不用搜索框 */
   noSearch?: boolean;
+  /** 选项是预设、世界书、人设（key 是名字）：按库里的文件夹分开列 */
+  folders?: SourceKind;
   /** 分组之间加一条分隔线（和上面的 top 也隔开） */
   groupLines?: boolean;
   children: ComponentChildren;
@@ -159,6 +191,10 @@ export function Popup({ title, placeholder, open, onClose, top, head, options, b
     }
     if (r.left < left) Object.assign(m.style, { left: '0', right: 'auto', width: `${r.width}px` });
     else if (r.right > right) Object.assign(m.style, { left: 'auto', right: '0', width: `${r.width}px` });
+    else return;
+    // 按钮在中间、面板很窄时，换一边还是放不下：挪到刚好放得下的地方
+    const now = m.getBoundingClientRect(), dx = Math.max(left + 8 - now.left, Math.min(0, right - 8 - now.right));
+    if (now.left < left || now.right > right) Object.assign(m.style, { left: `${m.offsetLeft + dx}px`, right: 'auto' });
   }, [open]);
   // 手机上从底部弹出：放到页面最外层（工具箱面板里的 fixed 会被面板裁掉）
   const sheet = (node: ComponentChildren) => (isPhone() ? createPortal(<div class="rbt-scope rbt-menu-portal">{node}</div>, document.body) : node);
@@ -175,7 +211,8 @@ export function Popup({ title, placeholder, open, onClose, top, head, options, b
           <div class="rbt-menu-scroll" ref={scrollRef}>
             {!q.trim() && top}
             {head && <>{!q.trim() && top && <MenuLine />}<MenuHead>{head}</MenuHead></>}
-            <MenuOpts key={q} list={list} scroller={scrollRef} lineFirst={!q.trim() && !!top} groupLines={groupLines} />
+            {folders && !q.trim() ? <FolderOpts kind={folders} list={list} scroller={scrollRef} />
+              : <MenuOpts key={q} list={list} scroller={scrollRef} lineFirst={!q.trim() && !!top} groupLines={groupLines} />}
             {q.trim() && !list.length && <div class="rbt-menu-empty">{t('没有找到「{q}」', { q: q.trim() })}</div>}
             {!q.trim() && bottom}
           </div>
@@ -189,7 +226,8 @@ export function Popup({ title, placeholder, open, onClose, top, head, options, b
  * 代替酒馆原生的下拉框：框的样子和 PickRow 一样（右边有箭头），点开是同一种选择框（手机上从底部弹出）。
  * 用法和 <select> 一样：当前值、选项、选了以后回调。`end`：框靠右放时，选择框也靠右对齐。
  */
-export function Select<T extends string | number>({ title, value, options, onChange, disabled, placeholder, end, cls, button }: {
+export function Select<T extends string | number>({ title, value, options, onChange, disabled, placeholder, end, cls, button, folders }: {
+  /** 见 Popup */ folders?: SourceKind;
   title: string; value: T; options: { value: T; label: string; sub?: string; /** 名字前面的小头像（人设、角色卡） */ lead?: string }[]; onChange: (v: T) => void;
   disabled?: boolean; /** 还没选的时候框里写的字 */ placeholder?: string; end?: boolean; cls?: string;
   /** 给了就不显示选中的那一项，只是一个写着这几个字的小按钮（选中的那项已经写在别处时用，比如「切换」） */
@@ -198,7 +236,7 @@ export function Select<T extends string | number>({ title, value, options, onCha
   const [open, setOpen] = useState(false);
   const cur = options.find((o) => o.value === value);
   return (
-    <Popup title={title} open={open} onClose={() => setOpen(false)} cls={`rbt-select ${end ? 'end' : ''} ${cls ?? ''}`} noSearch={options.length <= 12}
+    <Popup title={title} open={open} onClose={() => setOpen(false)} cls={`rbt-select ${end ? 'end' : ''} ${cls ?? ''}`} folders={folders} noSearch={options.length <= 12}
       options={options.map((o) => ({ key: String(o.value), title: o.label, sub: o.sub, lead: o.lead, selected: o.value === value, onPick: () => { setOpen(false); if (o.value !== value) onChange(o.value); } }))}>
       {button ? (
         <Btn small class="rbt-pick-btn" disabled={disabled} aria-haspopup="listbox" aria-expanded={open} aria-label={title} onClick={() => setOpen(!open)}>
@@ -215,10 +253,10 @@ export function Select<T extends string | number>({ title, value, options, onCha
   );
 }
 
-export function MenuOpt({ title, sub, subLeads, lead, wideLead, art, trail, side, selected, disabled, onPick }: { title: ComponentChildren; art?: ComponentChildren; sub?: string; subLeads?: string[]; lead?: string; wideLead?: boolean; trail?: ComponentChildren; side?: ComponentChildren; selected?: boolean; disabled?: boolean; onPick: () => void }) {
+export function MenuOpt({ title, sub, subLeads, lead, wideLead, art, trail, side, selected, disabled, inner, onPick }: { /** 在文件夹里：往里缩 */ inner?: boolean; title: ComponentChildren; art?: ComponentChildren; sub?: string; subLeads?: string[]; lead?: string; wideLead?: boolean; trail?: ComponentChildren; side?: ComponentChildren; selected?: boolean; disabled?: boolean; onPick: () => void }) {
   const tick = <span class="rbt-menu-tick">{selected && <i class="fa-solid fa-check" aria-hidden="true" />}</span>;
   const opt = (
-    <button type="button" role="option" aria-selected={!!selected} aria-disabled={disabled || undefined} disabled={disabled} class={`rbt-menu-opt ${selected ? 'cur' : ''}`} onClick={onPick}>
+    <button type="button" role="option" aria-selected={!!selected} aria-disabled={disabled || undefined} disabled={disabled} class={`rbt-menu-opt ${selected ? 'cur' : ''} ${inner ? 'inner' : ''}`} onClick={onPick}>
       {art ?? tick}
       {lead && <img class={`rbt-pick-lead ${wideLead ? 'wide' : ''}`} src={lead} alt="" />}
       <span class="rbt-menu-t">{title}{sub && <small class={subLeads?.length ? 'rbt-menu-subav' : undefined}>{subLeads?.length ? <span class="rbt-menu-avs" aria-hidden="true">{subLeads.slice(0, 3).map((u) => <img key={u} src={u} alt="" loading="lazy" />)}</span> : null}{sub}</small>}</span>
@@ -279,17 +317,19 @@ export function FoldSection({ title, summary, tone, action, defaultOpen = false,
  * 能开关的用开关表示状态，和全局工具箱的列表一样。以前用「停用 / 启用」按钮，按钮上写的是点了会怎样，
  * 玩家会把它当成现在的状态看反。不能开关的（不在这里管的）停用时名字是灰的。
  */
-export function UseRow({ name, on, sub, lead, action, onToggle, onEdit }: {
+export function UseRow({ name, on, sub, lead, nested, action, onToggle, onEdit }: {
   name: string; on: boolean; sub?: string;
   /** 名字左边的来源图标 */
   lead?: ComponentChildren;
+  /** 在分组里 */
+  nested?: boolean;
   /** 普通按钮，比如「移除」 */
   action?: { label: string; onClick: () => void };
   onToggle?: (on: boolean) => void;
   onEdit?: () => void;
 }) {
   return (
-    <ListRow lead={lead} name={name} sub={sub} off={!on}>
+    <ListRow lead={lead} name={name} sub={sub} nested={nested} off={!on}>
       {action && <Btn small onClick={action.onClick}>{action.label}</Btn>}
       {onToggle && <Toggle checked={on} onChange={onToggle} label={name} title={on ? t('停用「{name}」', { name }) : t('启用「{name}」', { name })} />}
       {onEdit && <IconBtn fill small icon="fa-pen" label={t('编辑「{name}」', { name })} onClick={onEdit} />}
@@ -358,6 +398,7 @@ export function PresetModelSection({ info }: { info: CardInfo }) {
           {live && own && own === currentPresetName() && <MenuAll name={own} onPick={() => { close(); allCards(info, 'preset', own); }} />}
         </>}
         head={t('绑定到「{name}」', { name: info.name })}
+        folders="preset"
         options={names.map((n) => ({ key: n, title: n, selected: own === n, onPick: () => run({ k: 'preset', value: n }, () => setPreset(n)) }))}
         bottom={<>
           {preset && names.includes(preset) && <MenuFoot inside label={t('「{name}」的详情', { name: preset })} onClick={() => { close(); openGlobal('presets'); openDetail({ kind: 'preset', name: preset }, GLOBAL_TAB_LABELS.presets); }} />}
@@ -587,7 +628,7 @@ export function WorldSetupSection({ info, openWorld, cardBook }: { info: CardInf
       {chat.length > 0 && <div class="rbt-use-group"><GroupHead title={t('这个存档的')} />{chat.map((w) => <UseRow key={`c${w}`} name={w} on sub={entriesText(w)} onEdit={() => openWorld(w)} />)}</div>}
       {persona.length > 0 && <div class="rbt-use-group"><GroupHead title={t('人设「{name}」的', { name: personaName(String(loaded.personas?.user_avatar ?? '')) })} />{persona.map((w) => <UseRow key={`p${w}`} name={w} on sub={entriesText(w)} onEdit={() => openWorld(w)} />)}</div>}
       <Popup title={t('绑定世界书')} open={open} onClose={() => setOpen(false)} wide
-        options={addOpts}
+        options={addOpts} folders="world"
         bottom={<>
           {addOpts.length ? <MenuLine /> : <div class="rbt-menu-empty">{t('暂无世界书。')}</div>}
           <MenuAct icon="fa-plus" title={t('从文件导入并绑定')} onPick={() => { setOpen(false); fileRef.current?.click(); }} />
@@ -606,18 +647,69 @@ export function WorldSetupSection({ info, openWorld, cardBook }: { info: CardInf
 
 // ----------------------------------------------------------- 正则 ---
 
+/** 分组展开 / 收起。没点过的：里面超过 5 条就先收起来，和脚本的文件夹一样 */
+const rxOpen = signal<Record<string, boolean>>({});
+const RX_FOLD_OVER = 5;
+interface RxRow { key: string; name: string; on: boolean }
+
+/** 一个来源的正则，按运行的先后排，分了组的收在组里。空组不显示：这里只管开关，不管整理 */
+function RxRows<R extends RxRow>({ at, rows, q, onGroup, row }: {
+  at: RegexPlace | null; rows: R[]; q: string;
+  /** 整组开关；不能开关时不给 */ onGroup?: (g: RxGroup, on: boolean) => void;
+  row: (r: R, nested: boolean) => ComponentChildren;
+}) {
+  const by = new Map(rows.map((r) => [r.key, r]));
+  const groups = new Map(groupsOf(at).map((g) => [g.id, g]));
+  const blocks = blocksOf(at);
+  const placed = new Set(blocks.flatMap((b) => b.ids));
+  // 不在存着的列表里的（比如 KoboldAI 的 GUI 预设，没有文件）照样列出来
+  return <>{[...blocks, ...rows.filter((r) => !placed.has(r.key)).map((r): (typeof blocks)[number] => ({ ids: [r.key] }))].map((b) => {
+    const all = b.ids.flatMap((id) => by.get(id) ?? []);
+    const g = b.g === undefined ? undefined : groups.get(b.g);
+    // 搜到的是组名：组里的都显示
+    const shown = g && matchSearch(q, g.name) ? all : all.filter((r) => matchSearch(q, r.name));
+    if (!shown.length) return null;
+    if (!g) return row(shown[0], false);
+    const k = `${JSON.stringify(at)}:${g.id}`;
+    const searching = !!q.trim();
+    const open = searching || (rxOpen.value[k] ?? all.length <= RX_FOLD_OVER);
+    const on = all.filter((r) => r.on).length;
+    return <Fragment key={`g:${g.id}`}>
+      <ListRow lead={<RowIcon icon={open ? 'fa-folder-open' : 'fa-folder'} />} name={g.name} sub={t('分组 · {on}/{n} 条启用', { on, n: all.length })} off={!on}>
+        {onGroup && <Toggle checked={on > 0} onChange={(v) => onGroup(g, v)} label={g.name} title={t('启用或停用整组「{name}」', { name: g.name })} />}
+        {!searching && <RowMore open={open} label={open ? t('收起「{name}」', { name: g.name }) : t('展开「{name}」', { name: g.name })} onClick={() => { rxOpen.value = { ...rxOpen.value, [k]: !open }; }} />}
+      </ListRow>
+      {open && shown.map((r) => row(r, true))}
+    </Fragment>;
+  })}</>;
+}
+
+/** 在这张卡停用整组全局正则前开着哪几条：点错了再启用，还是那几条 */
+const cardWas = new Map<string, string[]>();
+function setCardGroup(avatar: string, cardName: string, g: RxGroup, ids: string[], on: boolean): void {
+  const k = `${avatar}:${g.id}`;
+  const live = ids.filter((id) => cardUses(avatar, `r:${id}`));
+  if (!on) { cardWas.set(k, live); void setCardRegex(avatar, cardName, live, false); return; }
+  // 没记着的：全局开着哪几条就开哪几条；全局也都停用的，按整组启用的规则
+  const pick = [ids.filter((id) => cardWas.get(k)?.includes(id)), ids.filter((id) => globalValue(`r:${id}`))].find((x) => x.length);
+  cardWas.delete(k);
+  void setCardRegex(avatar, cardName, pick ?? groupOn(g, ids), true);
+}
+
 export function RegexSetupSection({ info, openScoped }: { info: CardInfo; openScoped: () => void }) {
   void archiveVersion.value;
   const [q, setQ] = useState('');
   const avatar = info.avatar;
   const p = profileOf(avatar);
   const live = info.isCurrent;
+  const cardAt: RegexPlace = { kind: 'card', key: avatar }, presetAt = placeOf('preset');
+  // 先读一遍：没有编号、编号重复的正则在这里补上，下面几处用的编号才一样
+  const card: Any[] = readRegex(cardAt) ?? [];
+  if (presetAt) readRegex(presetAt);
   const report = live ? buildEnvReport() : null;
   const cardItem = report?.items.find((i) => i.id === 'rx:c');
   const presetItem = report?.items.find((i) => i.id === 'rx:p');
-  const card: Any[] = (live ? [] : (ctx().characters ?? []).find((c: Any) => c.avatar === avatar)?.data?.extensions?.regex_scripts) ?? [];
   const preset = currentPresetName();
-  const match = (n: string) => matchSearch(q, n);
   const allowed = live ? !!cardItem?.enabled : info.regex.allowed;
   const presetAllowed = !!presetItem?.enabled;
   const cardRows = live ? (cardItem?.subItems ?? []).map((s) => ({ key: s.id, name: s.name, on: s.enabled, toggle: s.toggle }))
@@ -628,7 +720,7 @@ export function RegexSetupSection({ info, openScoped }: { info: CardInfo; openSc
     const key = `r:${id}`;
     const on = !!cardUses(avatar, key);
     const sub = p?.regex && id in p.regex ? (on ? t('只在这张卡启用') : t('只在这张卡停用')) : !on ? t('所有卡都停用') : undefined;
-    return { id, key, name: r.scriptName || t('(未命名正则)'), on, sub };
+    return { key: id, name: r.scriptName || t('(未命名正则)'), on, sub };
   });
   const total = cardRows.filter((r) => r.on && allowed).length + globRows.filter((r) => r.on).length + presetRows.filter((r) => r.on && presetAllowed).length;
   const count = cardRows.length + globRows.length + presetRows.length;
@@ -641,23 +733,23 @@ export function RegexSetupSection({ info, openScoped }: { info: CardInfo; openSc
         {cardRows.length > 0 && <div class="rbt-use-group">
           <GroupHead title={t('角色卡里的')} count={t('{n} 条@@正则', { n: cardRows.length })} />
           {!allowed && <GroupIssue text={t('酒馆还没允许这张卡的正则运行')} button={live ? t('允许运行') : undefined} onClick={() => { void cardItem?.toggle?.(true); }} />}
-          {cardRows.filter((r) => match(r.name)).map((r) => (
-            <UseRow key={`c${r.key}`} lead={<OwnerIcon kind="card" avatar={avatar} />} name={r.name} on={r.on && allowed} onToggle={flip(r, allowed)} onEdit={live ? () => editRegex('card', r.key) : undefined} />
-          ))}
+          <RxRows at={cardAt} rows={cardRows.map((r) => ({ ...r, on: r.on && allowed }))} q={q} onGroup={live && allowed ? (g, v) => { void setGroupOn('card', g.id, v, cardAt); } : undefined} row={(r, nested) => (
+            <UseRow key={`c${r.key}`} nested={nested} lead={<OwnerIcon kind="card" avatar={avatar} />} name={r.name} on={r.on} onToggle={flip(r, allowed)} onEdit={live ? () => editRegex('card', r.key) : undefined} />
+          )} />
         </div>}
         {globRows.length > 0 && <div class="rbt-use-group">
           <GroupHead title={t('全局')} count={t('{n} 条@@正则', { n: globRows.length })} note={t('所有卡共用')} />
-          {globRows.filter((r) => match(r.name)).map((r) => (
-            <UseRow key={`g${r.id}`} lead={<OwnerIcon kind="global" />} name={r.name} on={r.on} sub={r.sub} onEdit={() => editRegex('global', r.id)}
-              onToggle={(v) => { void setCardUse(avatar, info.name, r.key, v); }} />
-          ))}
+          <RxRows at={{ kind: 'global' }} rows={globRows} q={q} onGroup={(g, v) => setCardGroup(avatar, info.name, g, globRows.filter((r) => g.items.includes(r.key)).map((r) => r.key), v)} row={(r, nested) => (
+            <UseRow key={`g${r.key}`} nested={nested} lead={<OwnerIcon kind="global" />} name={r.name} on={r.on} sub={r.sub} onEdit={() => editRegex('global', r.key)}
+              onToggle={(v) => { void setCardUse(avatar, info.name, `r:${r.key}`, v); }} />
+          )} />
         </div>}
         {presetRows.length > 0 && <div class="rbt-use-group">
           <GroupHead title={t('预设「{name}」里的', { name: preset })} count={t('{n} 条@@正则', { n: presetRows.length })} note={t('改了会存进预设')} />
           {!presetAllowed && <GroupIssue text={t('酒馆还没允许预设「{name}」的正则运行', { name: preset })} button={t('允许运行')} onClick={() => { void presetItem?.toggle?.(true); }} />}
-          {presetRows.filter((r) => match(r.name)).map((r) => (
-            <UseRow key={`p${r.key}`} lead={<OwnerIcon kind="preset" />} name={r.name} on={r.on && presetAllowed} onToggle={flip(r, presetAllowed)} onEdit={() => editRegex('preset', r.key)} />
-          ))}
+          <RxRows at={presetAt} rows={presetRows.map((r) => ({ ...r, on: r.on && presetAllowed }))} q={q} onGroup={presetAllowed ? (g, v) => { void setGroupOn('preset', g.id, v, presetAt); } : undefined} row={(r, nested) => (
+            <UseRow key={`p${r.key}`} nested={nested} lead={<OwnerIcon kind="preset" />} name={r.name} on={r.on} onToggle={flip(r, presetAllowed && !!presetAt)} onEdit={presetAt ? () => editRegex('preset', r.key) : undefined} />
+          )} />
         </div>}
       </>}
     </FoldSection>
