@@ -41,9 +41,16 @@ export function offByGroup(gs: Groups): Set<string> {
   return new Set(off.size ? Object.entries(gs.prompts).filter(([, m]) => off.has(m.groupId)).map(([id]) => id) : []);
 }
 
+/** 编号重复的（手改过的预设）用第一个，和酒馆一样 */
+function firstById(prompts: Prompt[]): Map<string, Prompt> {
+  const m = new Map<string, Prompt>();
+  for (const p of prompts) if (p && !m.has(p.identifier)) m.set(p.identifier, p);
+  return m;
+}
+
 /** 列表：按发送顺序，组放在它第一条的位置，组里的条目收在一起；不在顺序表里的排在最后；空组还没有位置，排在最上面（刚建好就看得到） */
 export function buildUnits(prompts: Prompt[], order: OrderEntry[], gs: Groups): Unit[] {
-  const byId = new Map(prompts.filter(Boolean).map((p) => [p.identifier, p]));
+  const byId = firstById(prompts);
   const units: Unit[] = [];
   const groups = new Map<string, GroupUnit>();
   const inOrder = new Set<string>();
@@ -59,7 +66,7 @@ export function buildUnits(prompts: Prompt[], order: OrderEntry[], gs: Groups): 
     u.items.push(item);
   }
   units.unshift(...gs.groups.filter((g) => !groups.has(g.id)).map((g): GroupUnit => ({ kind: 'group', g, items: [] })));
-  for (const p of prompts) if (p && !inOrder.has(p.identifier)) units.push({ kind: 'one', item: { p, on: false, loose: true } });
+  for (const p of byId.values()) if (!inOrder.has(p.identifier)) units.push({ kind: 'one', item: { p, on: false, loose: true } });
   return units;
 }
 
@@ -104,39 +111,55 @@ const samePrompt = (a: Prompt, b: Prompt) => Object.entries(PROMPT_DEFAULTS).eve
   return x === y || (typeof d === 'object' && JSON.stringify(x) === JSON.stringify(y));
 });
 
-/** 分组里算改动的部分：收起、展开不算 */
-const plainGroups = (raw: unknown) => { const g = readGroups(raw); return [g.groups.map((x) => [x.id, x.name, x.enabled]), Object.entries(g.prompts).map(([k, m]) => [k, m.groupId]).sort()]; };
+/** 和预设文件比，改了什么：ids 是改过的提示词，groups 是改过的分组，n 一共几处（每条提示词、每个分组、每项参数算一处，换先后算一处） */
+export interface Changes { ids: Set<string>; groups: Set<string>; n: number }
 
 /**
- * 现在用的设置和预设文件里存的一不一样。skip 里的（API、模型这些连接设置）不比。
+ * 现在用的设置和预设文件里存的差在哪。skip 里的（API、模型这些连接设置）不比。
  * 文件里没写的项和 base（刚换上这个预设时的样子）比；没有 base 就不比。
  * 数字和数字字符串算一样（酒馆两种都会存）。
  */
-export function presetChanged(now: Record<string, unknown>, saved: Record<string, unknown>, skip: ReadonlySet<string>, orderId: number, groupsOf: (x: unknown) => unknown, base: Record<string, unknown> | null = null): boolean {
-  const orderIn = (x: unknown) => (x as { character_id: number | string; order: OrderEntry[] }[] | null | undefined)?.find((o) => String(o.character_id) === String(orderId))?.order ?? [];
+export function presetChanges(now: Record<string, unknown>, saved: Record<string, unknown>, skip: ReadonlySet<string>, orderId: number, groupsOf: (x: unknown) => unknown, base: Record<string, unknown> | null = null): Changes {
+  const ids = new Set<string>(), gone = new Set<string>(), groups = new Set<string>();
+  let other = 0;
+  const orderIn = (x: unknown) => (x as { character_id: number | string; order: OrderEntry[] }[] | null | undefined)?.find((o) => String(o.character_id) === String(orderId))?.order;
+  const live = new Set(((now.prompts ?? []) as Prompt[]).filter(Boolean).map((p) => p.identifier));
+  /** 记到这一条上；已经删掉的只在 gone 里算一次 */
+  const note = (id: string) => { (live.has(id) ? ids : gone).add(id); };
   for (const k of Object.keys(now)) {
     const v = saved[k] ?? base?.[k];
     if (skip.has(k) || v === undefined || v === null || k === 'extensions') continue;
     const n = now[k];
     if (k === 'prompts') {
-      const a = new Map((n as Prompt[]).filter(Boolean).map((p) => [p.identifier, p]));
-      const b = (v as Prompt[]).filter(Boolean);
+      const a = firstById(n as Prompt[]), b = [...firstById(v as Prompt[]).values()];
       const changed = (p: Prompt) => { const x = a.get(p.identifier); return !x || !samePrompt(x, p); };
       // 酒馆会自己补上缺的内置条目（和 base 里的比）。别的看：存着的有没有变、没了；自己加的有没有多
-      if (b.some(changed)) return true;
       const own = new Set(b.map((p) => p.identifier));
-      if (((base?.prompts ?? []) as Prompt[]).some((p) => !own.has(p.identifier) && changed(p))) return true;
-      const ids = new Set(b.map((p) => p.identifier));
-      if ((n as Prompt[]).some((p) => p && !p.system_prompt && !p.marker && !ids.has(p.identifier))) return true;
+      for (const p of b) if (changed(p)) note(p.identifier);
+      for (const p of (base?.prompts ?? []) as Prompt[]) if (!own.has(p.identifier) && changed(p)) note(p.identifier);
+      for (const p of a.values()) if (!p.system_prompt && !p.marker && !own.has(p.identifier)) note(p.identifier);
     } else if (k === 'prompt_order') {
       // 顺序表里指向不存在的条目，酒馆载入时会去掉，不算改动
       const known = new Set([...((saved.prompts ?? []) as Prompt[]), ...((now.prompts ?? []) as Prompt[])].filter(Boolean).map((p) => p.identifier));
-      const pick = (x: OrderEntry[]) => JSON.stringify(x.filter((o) => known.has(o.identifier)).map((o) => [o.identifier, !!o.enabled]));
-      const was = orderIn(v).length ? orderIn(v) : orderIn(base?.[k]);
-      if (was.length && pick(was) !== pick(orderIn(n))) return true;
-    } else if (typeof v === 'object') {
-      if (JSON.stringify(v) !== JSON.stringify(n)) return true;
-    } else if (String(v) !== String(n ?? '')) return true;
+      const pick = (x: OrderEntry[]) => { const m = new Map<string, boolean>(); for (const o of x) if (known.has(o.identifier) && !m.has(o.identifier)) m.set(o.identifier, !!o.enabled); return m; };
+      const from = orderIn(v) ?? orderIn(base?.[k]), to = orderIn(n) ?? [];
+      if (!from) continue; // 没有顺序表可比。空的也要比：开启第一条就是改动
+      const was = pick(from), is = pick(to);
+      let seen = false;
+      for (const id of new Set([...was.keys(), ...is.keys()])) if (was.get(id) !== is.get(id)) { note(id); seen = true; }
+      const both = (x: Map<string, boolean>) => [...x.keys()].filter((id) => was.has(id) && is.has(id)).join('\n');
+      if (both(was) !== both(is)) { other++; seen = true; }
+      // 顺序表里有重复的（手改过的预设）：同一条只看第一个，和酒馆一样；上面都没看出来、原样比又不同，也算一处
+      const raw = (x: OrderEntry[]) => JSON.stringify(x.filter((o) => known.has(o.identifier)).map((o) => [o.identifier, !!o.enabled]));
+      if (!seen && raw(from) !== raw(to)) other++;
+    } else if (typeof v === 'object' ? JSON.stringify(v) !== JSON.stringify(n) : String(v) !== String(n ?? '')) other++;
   }
-  return JSON.stringify(plainGroups(groupsOf(now.extensions))) !== JSON.stringify(plainGroups(groupsOf(saved.extensions)));
+  // 分组：收起、展开不算改动
+  const a = readGroups(groupsOf(now.extensions)), b = readGroups(groupsOf(saved.extensions));
+  const def = (x: Groups) => new Map(x.groups.map((g) => [g.id, JSON.stringify([g.name, g.enabled])]));
+  const da = def(a), db = def(b);
+  for (const id of new Set([...da.keys(), ...db.keys()])) if (da.get(id) !== db.get(id)) groups.add(id);
+  for (const id of new Set([...Object.keys(a.prompts), ...Object.keys(b.prompts)])) if (a.prompts[id]?.groupId !== b.prompts[id]?.groupId) note(id);
+  if (!groups.size && JSON.stringify([...da.keys()]) !== JSON.stringify([...db.keys()])) other++;
+  return { ids, groups, n: ids.size + gone.size + groups.size + other };
 }
