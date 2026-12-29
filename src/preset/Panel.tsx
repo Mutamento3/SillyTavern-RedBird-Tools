@@ -22,6 +22,9 @@ import { NotesBio, NotesSection } from '../ui/pages/parts';
 import { PresetSettings, presetCards } from '../ui/pages/GlobalToolbox';
 import { presetScriptCount, PresetScriptsSection } from '../ui/pages/ScriptsPage';
 import { Sheet } from '../ui/Sheet';
+import { SentText } from '../ui/SentText';
+import { BUILTIN, nameOf } from './names';
+import { SourceBody, SourceIcon, sourceOf } from './Source';
 import { focusSection, openDetail, openGlobal } from '../ui/views';
 import { PresetRegex, presetRegexList } from '../ext/RegexPanel';
 import { BookFaces, Chev, NumBox } from '../wi/Editor';
@@ -45,18 +48,13 @@ const STEP = 60;
 /** 展开着的组和条目：关掉面板再打开还在，换预设就清掉 */
 const openGroups = signal<ReadonlySet<string>>(new Set());
 const openItems = signal<ReadonlySet<string>>(new Set());
+/** 从花费明细点进来：要展开哪一条提示词。展开后清空 */
+export const promptOpen = signal('');
 let openFor = '';
 const flip = (s: typeof openGroups, id: string) => { const x = new Set(s.value); if (!x.delete(id)) x.add(id); s.value = x; };
 
 const ROLES = [{ value: 'system', label: t('系统') }, { value: 'user', label: t('用户') }, { value: 'assistant', label: t('AI 助手') }];
 export const roleName = (r?: string) => ROLES.find((x) => x.value === (r || 'system'))?.label ?? String(r);
-/** 酒馆自带的几条，酒馆里显示的是英文名：没改过名字的写中文 */
-const BUILTIN: Record<string, [string, string]> = {
-  main: ['Main Prompt', t('主提示词')], nsfw: ['Auxiliary Prompt', t('辅助提示词')], jailbreak: ['Post-History Instructions', t('历史后指令')], enhanceDefinitions: ['Enhance Definitions', t('增强定义')],
-  worldInfoBefore: ['World Info (before)', t('世界书（角色之前）')], worldInfoAfter: ['World Info (after)', t('世界书（角色之后）')], personaDescription: ['Persona Description', t('用户人设')],
-  charDescription: ['Char Description', t('角色描述')], charPersonality: ['Char Personality', t('角色性格')], scenario: ['Scenario', t('场景')], dialogueExamples: ['Chat Examples', t('对话示例')], chatHistory: ['Chat History', t('聊天记录')],
-};
-export const nameOf = (p: Prompt): string => { const b = BUILTIN[p.identifier]; return b && (!p.name || p.name === b[0]) ? b[1] : p.name?.trim() || t('（没有名字）'); };
 /** 自动填内容的条目，内容从哪来 */
 export const SOURCE: Record<string, string> = {
   charDescription: t('内容来自角色卡，要改请到角色卡里改。'), charPersonality: t('内容来自角色卡，要改请到角色卡里改。'), scenario: t('内容来自角色卡，要改请到角色卡里改。'), dialogueExamples: t('内容来自角色卡，要改请到角色卡里改。'),
@@ -96,6 +94,7 @@ export function PresetPage({ name, phone, embedded, onMoved, onGone }: {
   const live = using && ready();
   // 花费明细里点「修改」：打开「参数」标签，滚到那一项（见 Params）
   useEffect(() => { if (paramsOpen.value && live && tab !== 'params') setTab('params'); }, [paramsOpen.value]);
+  useEffect(() => { if (promptOpen.value && live && tab !== 'prompts') setTab('prompts'); }, [promptOpen.value]);
   // 在这里改了名：跟到新名字
   useEffect(() => {
     if (!onMoved) return;
@@ -169,6 +168,7 @@ function PromptsTab({ name, phone, managing, setManaging }: { name: string; phon
   const scroller = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => { scroller.current = scrollBox(list.current); }, []);
   if (openFor !== name) { openFor = name; openGroups.value = new Set(); openItems.value = new Set(); }
+  const jumped = useRef(''); // 是跳过来的，不是新建的：不选中名字
   const adding = useRef(''); // 刚新建、还没滚到的那一条。新建时会清掉搜索和筛选，这时不能退回第一批，不然它画不出来
   useEffect(() => { setQ(''); setFilter('all'); setPicked(new Set()); adding.current = ''; }, [name]);
 
@@ -190,12 +190,29 @@ function PromptsTab({ name, phone, managing, setManaging }: { name: string; phon
     : [{ row: { kind: 'group', id: u.g.id } as Row, u }, ...(isOpen(u.g.id) ? u.items.map((item) => ({ row: { kind: 'item', id: item.p.identifier, group: u.g.id } as Row, u, item })) : [])]));
   const [n, setN, end] = useBatch(scroller, rows.length, STEP);
   useEffect(() => { if (!adding.current) setN(STEP); }, [q, filter, name]);
+  // 点进来要看的那一条：和新建一样，清掉搜索和筛选，连同所在的分组一起展开，再滚过去
   useEffect(() => {
+    const id = promptOpen.value;
+    if (!id || !ready()) return;
+    promptOpen.value = '';
+    const g = groupOf.get(id);
+    if (!all.some((i) => i.p.identifier === id)) return;
+    jumped.current = adding.current = id;
+    setQ(''); setFilter('all'); setManaging(false);
+    if (g) openGroups.value = new Set([...openGroups.value, g.id]);
+    openItems.value = new Set([...openItems.value, id]);
+    setN(9999);
+  }, [promptOpen.value]);
+  useEffect(() => {
+    // 搜索和筛选还没清完：这时的位置不对，等下一次画完再滚
+    if (q || filter !== 'all') return;
     const el = adding.current && list.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(adding.current)}"]`);
     if (!el) return;
     adding.current = '';
-    el.scrollIntoView({ block: 'center' });
-    el.querySelector<HTMLInputElement>('.rbt-wi-titlein')?.select();
+    const jump = jumped.current === el.dataset.id;
+    jumped.current = '';
+    el.scrollIntoView({ block: jump ? 'start' : 'center' });
+    if (!jump) el.querySelector<HTMLInputElement>('.rbt-wi-titlein')?.select();
   });
   if (!ready()) return null;
 
@@ -296,7 +313,7 @@ function PromptsTab({ name, phone, managing, setManaging }: { name: string; phon
         : <GroupRow key={`g:${row.id}`} u={u as GroupUnit} full={units.find((x) => x.kind === 'group' && x.g.id === g!.id) as GroupUnit} open={isOpen(g!.id)} onFold={searching ? undefined : () => flip(openGroups, g!.id)} />;
     }
     const p = item!.p;
-    if (managing) return <PickLine key={p.identifier} i={i} id={`item:${row.id}`} name={nameOf(p)} sub={special(p)} off={!sends(item!, g)} inner={!!g} state={picked.has(p.identifier) ? 'all' : 'none'} onPick={() => pick([p.identifier])} onDrop={searching || item!.loose ? undefined : drop} onNudge={nudge} total={rows.length} list={list} />;
+    if (managing) return <PickLine key={p.identifier} i={i} id={`item:${row.id}`} name={nameOf(p)} icon={<SourceIcon s={sourceOf(p)} />} sub={special(p)} off={!sends(item!, g)} inner={!!g} state={picked.has(p.identifier) ? 'all' : 'none'} onPick={() => pick([p.identifier])} onDrop={searching || item!.loose ? undefined : drop} onNudge={nudge} total={rows.length} list={list} />;
     return openItems.value.has(p.identifier)
       ? <ItemCard key={p.identifier} it={item!} g={g} acts={acts} />
       : <ItemRow key={p.identifier} it={item!} g={g} acts={acts} />;
@@ -400,7 +417,7 @@ function Head({ name, live, dirty, using, locked, embedded, onCards, onMoved, on
         <div class="rbt-wi-owner">
           {name === global && <GlobalTag />}
           {embedded && using && <NowTag />}
-          {total > 0 && <span class="rbt-wi-owner-n">{t('本轮约 {n} Token', { n: num(total) })} ·</span>}
+          {total > 0 && <span class="rbt-wi-owner-n">{t('本轮约 {n} tk', { n: num(total) })} ·</span>}
           <button type="button" class="rbt-wi-ownerbtn" onClick={onCards}>
             <BookFaces cards={cards} /><span class="rbt-wi-owner-t">{cards.length ? t('绑定 {n} 张卡', { n: cards.length }) : t('没有绑定角色卡')}</span><i class="fa-solid fa-chevron-right" aria-hidden="true" />
           </button>
@@ -558,13 +575,15 @@ function ItemRow({ it, g, acts }: { it: Item; g?: Group; acts: ItemActs }) {
   const p = it.p;
   const open = () => flip(openItems, p.identifier);
   const n = tokens(p.identifier);
+  const src = sourceOf(p);
   return (
     <div class={`rbt-ps-row ${sends(it, g) ? '' : 'off'} ${g ? 'inner' : ''}`} role="listitem" data-id={p.identifier}>
       <ItemToggle it={it} />
       <button type="button" class="rbt-wi-main rbt-ps-main" aria-expanded={false} onClick={open}>
-        <span class="rbt-ps-names"><span class="rbt-wi-name">{nameOf(p)}</span>{special(p) && <span class="rbt-ps-sub">{special(p)}</span>}</span>
+        <SourceIcon s={src} />
+        <span class="rbt-ps-names"><span class="rbt-ps-nm"><span class="rbt-wi-name">{nameOf(p)}</span>{src?.name && <span class="rbt-ps-sub">{src.name}</span>}</span>{special(p) && <span class="rbt-ps-sub">{special(p)}</span>}</span>
       </button>
-      <span class="rbt-ps-c end">{n ? `${num(n)} Token` : ''}</span>
+      <span class="rbt-ps-c end">{n ? `${num(n)} tk` : ''}</span>
       <ItemMenu it={it} g={g} acts={acts} />
       <Chev open={false} onClick={open} />
     </div>
@@ -579,7 +598,8 @@ function ItemCard({ it, g, acts }: { it: Item; g?: Group; acts: ItemActs }) {
   const [more, setMore] = useState(false);
   const [showSent, setShowSent] = useState(false);
   const count = useTokenCount(p.marker ? '' : String(p.content ?? ''));
-  const sent = sentText(p.identifier);
+  const src = sourceOf(p);
+  const sent = src ? null : sentText(p.identifier); // 来自别处的，原文直接显示在上面
   const def = defaultText(p.identifier);
   const trig = p.injection_trigger ?? [];
   const close = () => flip(openItems, p.identifier);
@@ -588,15 +608,15 @@ function ItemCard({ it, g, acts }: { it: Item; g?: Group; acts: ItemActs }) {
     <div class={`rbt-ps-card ${sends(it, g) ? '' : 'off'} ${g ? 'inner' : ''}`} role="listitem" data-id={p.identifier}>
       <div class="rbt-ps-cardhead">
         <ItemToggle it={it} />
-        <span class="rbt-wi-cardname"><TextInput class="rbt-wi-titlein" value={BUILTIN[p.identifier]?.[0] === p.name ? '' : p.name ?? ''} placeholder={nameOf(p)} aria-label={t('名字')}
+        <span class="rbt-wi-cardname"><SourceIcon s={src} /><TextInput class="rbt-wi-titlein" value={BUILTIN[p.identifier]?.[0] === p.name ? '' : p.name ?? ''} placeholder={nameOf(p)} aria-label={t('名字')}
           onInput={(e) => edit({ name: (e.currentTarget as HTMLInputElement).value }, true)} /></span>
         <ItemMenu it={it} g={g} acts={acts} />
         <Chev open onClick={close} />
       </div>
       <div class="rbt-ps-cardbody">
         {g?.enabled === false && it.on && <small class="rbt-muted">{t('所在的分组「{name}」关着，这一条不会发送。', { name: g.name })}</small>}
-        {p.marker ? <small class="rbt-muted">{SOURCE[p.identifier] ?? t('内容由酒馆自动填写。')}</small> : <>
-          <LongField title={nameOf(p)} sub={count !== null ? `${num(count)} Token` : undefined} head={<span class="rbt-wi-label">{t('内容')}{count !== null && <span class="rbt-wi-tok">{t('（{n} Token）', { n: count })}</span>}</span>}
+        {src ? <SourceBody p={p} s={src} /> : <>
+          <LongField title={nameOf(p)} sub={count !== null ? `${num(count)} tk` : undefined} head={<span class="rbt-wi-label">{t('内容')}{count !== null && <span class="rbt-wi-tok">{t('（{n} tk）', { n: count })}</span>}</span>}
             cls="rbt-input rbt-wi-content" rows={6} macros value={String(p.content ?? '')} onInput={(content) => edit({ content }, true)} />
         </>}
         {overridden(p.identifier) && <small class="rbt-muted">{t('这一轮用的是角色卡里写的内容，不是上面这段。')}</small>}
@@ -604,7 +624,7 @@ function ItemCard({ it, g, acts }: { it: Item; g?: Group; acts: ItemActs }) {
           {sent && <Btn small aria-expanded={showSent} onClick={() => setShowSent(!showSent)}>{showSent ? t('收起发送内容预览') : t('预览发送内容')} <i class={`fa-solid ${showSent ? 'fa-chevron-up' : 'fa-chevron-down'}`} aria-hidden="true" /></Btn>}
           {def !== undefined && def !== p.content && <Btn small onClick={() => { const was = p.content; const at = currentPresetName(); edit({ content: def }); toast('success', t('已恢复默认内容。点这里撤销。'), t('预设'), { timeOut: 10000, onclick: () => { if (currentPresetName() === at && promptOf(p.identifier)?.content === def) edit({ content: was }); } }); }}><i class="fa-solid fa-arrow-rotate-left" aria-hidden="true" /> {t('恢复默认内容')}</Btn>}
         </div>
-        {showSent && sent && <pre class="rbt-ps-sent">{sent}</pre>}
+        {showSent && sent && <SentText text={sent} />}
         {canPlace(p) && <div class="rbt-ps-fields">
           <div class="rbt-wi-f"><span class="rbt-wi-label">{t('以谁的身份发送')}</span><Select title={t('以谁的身份发送')} value={p.role || 'system'} options={ROLES} onChange={(role) => edit({ role })} /></div>
           <div class="rbt-wi-f"><span class="rbt-wi-label">{t('插入位置')}</span><Select title={t('插入位置')} value={inChat(p) ? 1 : 0} options={[{ value: 0, label: t('按顺序'), sub: t('排在列表里的位置') }, { value: 1, label: t('聊天记录里'), sub: t('插在倒数第几条消息前') }]}
@@ -628,8 +648,8 @@ function ItemCard({ it, g, acts }: { it: Item; g?: Group; acts: ItemActs }) {
 
 // —— 管理：选中、拖动排序 ——
 
-function PickLine({ i, id, name, sub, group, inner, off, open, state, onPick, onFold, onDrop, onNudge, total, list, menu }: {
-  i: number; id: string; name: string; sub: string; group?: boolean; inner?: boolean; off?: boolean; open?: boolean; state: 'none' | 'some' | 'all'; onPick: () => void; onFold?: () => void;
+function PickLine({ i, id, name, icon, sub, group, inner, off, open, state, onPick, onFold, onDrop, onNudge, total, list, menu }: {
+  i: number; id: string; name: string; icon?: ComponentChildren; sub: string; group?: boolean; inner?: boolean; off?: boolean; open?: boolean; state: 'none' | 'some' | 'all'; onPick: () => void; onFold?: () => void;
   onDrop?: (from: number, at: number, out?: boolean) => void; onNudge: (i: number, dir: 1 | -1) => void; total: number; list: { current: HTMLDivElement | null }; menu?: ComponentChildren;
 }) {
   const start = (e: PointerEvent) => { if (onDrop && list.current) dragRow(e, i, list.current, total, onDrop); };
@@ -637,7 +657,7 @@ function PickLine({ i, id, name, sub, group, inner, off, open, state, onPick, on
     <div class={`rbt-ps-pick ${group ? 'group' : ''} ${inner ? 'inner' : ''} ${off ? 'off' : ''} ${state === 'all' && !group ? 'picked' : ''}`} role="listitem" data-row={i} data-key={id}>
       <button type="button" class="rbt-ps-pickmain" aria-pressed={state === 'all' ? true : state === 'some' ? 'mixed' : false} onClick={onPick}>
         <span class={`rbt-mbar-check ${state}`} aria-hidden="true">{state !== 'none' && <i class={`fa-solid ${state === 'all' ? 'fa-check' : 'fa-minus'}`} />}</span>
-        <span class="rbt-wi-main"><span class="rbt-wi-title">{group && <GroupIcon open={!!open} />}<span class="rbt-wi-name">{name}</span>{group && <span class="rbt-ps-n">{sub}</span>}</span>{!group && sub && <span class="rbt-ps-sub">{sub}</span>}</span>
+        <span class="rbt-wi-main"><span class="rbt-wi-title">{group && <GroupIcon open={!!open} />}{icon}<span class="rbt-wi-name">{name}</span>{group && <span class="rbt-ps-n">{sub}</span>}</span>{!group && sub && <span class="rbt-ps-sub">{sub}</span>}</span>
       </button>
       {/* 开关换成了勾选框：开着还是关着写在右边 */}
       {(!group || off) && <span class="rbt-side-st">{off ? t('已关闭') : t('已开启')}</span>}

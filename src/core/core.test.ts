@@ -173,3 +173,49 @@ describe('vars', () => {
     expect(d).toContainEqual(expect.objectContaining({ path: '状态', kind: 'changed', before: ['流血', '力竭'], after: ['流血', '中毒'] }));
   });
 });
+
+describe('attribute: the same entry in two lorebooks', () => {
+  it('gives each copy to its own book', () => {
+    const text = '石桥从这头到那头共铺了十二块青石板。';
+    const entry = (book: string) => ({ key: book, book, title: '石桥', content: text, category: 'wi_global' as const });
+    const r = attribute(baseInput({ chat: [{ role: 'system', content: `${text}\n${text}` }], identifiers: ['worldInfoBefore'], wiEntries: [entry('甲'), entry('乙')] as AttributionInput['wiEntries'] }));
+    expect(r.messages[0].segments.filter((s) => s.refKey).map((s) => s.refKey)).toEqual(['甲', '乙']);
+  });
+
+  it('also when the copies are in two messages', () => {
+    const text = '石桥从这头到那头共铺了十二块青石板。';
+    const entry = (book: string) => ({ key: book, book, title: '石桥', content: text, category: 'wi_global' as const });
+    const r = attribute(baseInput({ chat: [{ role: 'system', content: text }, { role: 'system', content: text }], identifiers: ['worldInfoBefore', 'worldInfoAfter'], wiEntries: [entry('甲'), entry('乙')] as AttributionInput['wiEntries'] }));
+    expect(r.messages.map((m) => m.segments[0].refKey)).toEqual(['甲', '乙']);
+  });
+
+  it('splits system prompts SillyTavern merged into one message', () => {
+    const p = (identifier: string, content: string) => ({ identifier, name: identifier, content, marker: false, absolute: false, depth: 4 });
+    const chat = [{ role: 'system', content: '你是说书人。\n艾琳是守塔人。\n每次写三段。' }, { role: 'user', content: '每次写三段。' }];
+    const r = attribute(baseInput({ squashed: true, chat, identifiers: ['main', 'chatHistory-1'], presetPrompts: [p('main', '你是说书人。'), p('style', '每次写三段。')],
+      card: { name: '艾琳', fields: { charDescription: '艾琳是守塔人。' } }, chatMessages: [{ index: 0, isUser: true, name: 'x', text: '每次写三段。' }] }));
+    expect(r.messages[0].segments.filter((s) => s.tokens > 0).map((s) => s.refKey ?? s.category)).toEqual(['main', 'character', 'style']);
+    expect(r.messages[1].category).toBe('chat_user');
+  });
+
+  it('merged prompts: whole lines only, macro prompts do not cover the next one, utility messages stay whole', () => {
+    const p = (identifier: string, content: string) => ({ identifier, name: identifier, content, marker: false, absolute: false, depth: 4 });
+    const macro = 'Stay in character at all times.\n{{setvar::tone::Keep dialogue terse and avoid all exposition.}}\nSpeak softly.';
+    const r = attribute(baseInput({ squashed: true, identifiers: ['main', 'newMainChat'],
+      chat: [{ role: 'system', content: 'You tell a Chat story.\nStay in character at all times.\n\nSpeak softly.\nOnly speak in French.' }, { role: 'system', content: '[Start a new Chat]' }],
+      presetPrompts: [p('main', 'You tell a Chat story.'), p('macro', macro), p('french', 'Only speak in French.'), p('word', 'Chat')] }));
+    expect(r.messages[0].segments.filter((s) => s.tokens > 0).map((s) => s.refKey)).toEqual(['main', 'macro', 'french']);
+    expect(r.messages[1].segments).toHaveLength(1);
+    const long = (n: string) => `${n} opens the scene with weather and light.\n{{setvar::${n}::${'a long hidden note '.repeat(6)}}}\nKeep it short.`;
+    const two = attribute(baseInput({ squashed: true, identifiers: ['main', 'dialogueExamples-0'],
+      chat: [{ role: 'system', content: 'Begin.\nFirst opens the scene with weather and light.\n\nKeep it short.\nSecond opens the scene with weather and light.\n\nKeep it short.' }, { role: 'system', content: 'Hello.\nBegin.' }],
+      presetPrompts: [p('main', 'Begin.'), p('a', long('First')), p('b', long('Second'))] }));
+    expect(two.messages[0].segments.filter((s) => s.tokens > 0).map((s) => s.refKey)).toEqual(['main', 'a', 'b']);
+    expect(two.messages[1].segments).toHaveLength(1);
+  });
+
+  it('names an extension insert by its original key', () => {
+    const r = attribute(baseInput({ chat: [{ role: 'system', content: '电量 62%' }], identifiers: ['phone_sms'], extensionPrompts: [{ key: 'phone-sms', value: '电量 62%', inChat: false, depth: 0 }] }));
+    expect(r.messages[0].segments[0].refKey).toBe('phone-sms');
+  });
+});

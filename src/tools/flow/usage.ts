@@ -518,7 +518,7 @@ const LINE = 'rbt-mes-usage';
 
 /**
  * 一条消息名字下面（手机）或头像下面（电脑）那一行：用时 · tokens · 花费。
- * short 是电脑上头像下面那一窄栏用的短写法（和酒馆原来的「42t」一样短）。
+ * short 是电脑上头像下面那一窄栏用的短写法（「42tk」）。
  */
 export function lineParts(m: Any): { full: string; short: string }[] {
   const u = readUsage(m.extra);
@@ -528,7 +528,7 @@ export function lineParts(m: Any): { full: string; short: string }[] {
     const t = readTiming(m, tokens);
     if (t?.ok) { const d = fmtDuration(t.total); parts.push({ full: d, short: d.replace(/ /g, '') }); }
   }
-  if (tokensOn() && tokens) parts.push({ full: `${fmtTokens(tokens)} tokens`, short: `${fmtTokens(tokens)}t` });
+  if (tokensOn() && tokens) parts.push({ full: `${fmtTokens(tokens)} tokens`, short: `${fmtTokens(tokens)}tk` });
   // 写一个总数（这条回复 + 插件在后台为它花的），括号里说清插件那部分
   const money = costOn() && u ? moneyOf(u) : null;
   if (money) parts.push(money);

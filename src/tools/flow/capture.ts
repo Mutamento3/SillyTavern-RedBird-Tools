@@ -1,6 +1,7 @@
 /**
  * 信息流：capture every real chat-completion request and attribute its pieces to sources.
  */
+import { withFormat } from '../../core/macros';
 import { historySlot } from '../../core/budget';
 import { t } from '../../i18n/i18n';
 import { signal } from '@preact/signals';
@@ -17,6 +18,7 @@ import {
 } from '../../core/attribute';
 import { contentToText } from '../../core/text';
 import { charaFileName, chatId, ctx, currentCharacter, loaded, substitute, type Any } from '../../st/st';
+import { currentPersona } from '../../st/personas';
 import { slow } from '../../st/perf';
 import type { ReplyUsage } from '../../core/usage';
 
@@ -36,6 +38,9 @@ export interface Capture {
   targetFloor: number | null;
   presetName: string;
   cardName: string;
+  /** 角色卡和用户人设的头像文件，发这一轮时的 */
+  cardAvatar?: string;
+  personaId?: string;
   result: AttributionResult;
   wi: ActivatedWI[];
   rawChat: { role: string; content: string }[];
@@ -328,7 +333,7 @@ function presetName(): string {
 // ------------------------------------------------------------- capture ---
 
 /** chatLen：拼好提示词那一刻聊天有几楼（分析是等页面空闲才做的，那时 AI 这一楼可能已经开始写、加进聊天了） */
-function buildCapture(id: number, chatOut: Any[], structured: StructuredMessage[], wiRaw: Any[], type: string, chatLen: number, custom: boolean): Capture {
+function buildCapture(id: number, chatOut: Any[], structured: StructuredMessage[], wiRaw: Any[], type: string, chatLen: number, custom: boolean, squashed: boolean): Capture {
   const c = ctx();
   const char = currentCharacter();
   const scopes = currentBookScopes();
@@ -336,6 +341,7 @@ function buildCapture(id: number, chatOut: Any[], structured: StructuredMessage[
   const chat: Any[] = (c.chat ?? []).slice(0, type === 'swipe' ? chatLen - 1 : chatLen);
   const wi = collectWI(wiRaw, scopes, chat);
   const { prompts, overridden } = presetPrompts();
+  const oai: Any = c.chatCompletionSettings;
   const chatMessages: ChatMessageInfo[] = chat
     .map((m: Any, index: number) => ({ index, isUser: !!m.is_user, name: String(m.name ?? ''), text: String(m.mes ?? ''), narrator: m.extra?.type === 'narrator', sys: !!m.is_system }))
     .filter((m) => !m.sys)
@@ -343,6 +349,7 @@ function buildCapture(id: number, chatOut: Any[], structured: StructuredMessage[
 
   const result = attribute({
     custom,
+    squashed,
     chat: chatOut,
     identifiers: structured.length ? alignIdentifiers(chatOut, structured) : null,
     presetPrompts: prompts,
@@ -350,7 +357,8 @@ function buildCapture(id: number, chatOut: Any[], structured: StructuredMessage[
     wiEntries: wi,
     extensionPrompts: extensionPrompts(),
     chatMessages,
-    card: char ? { name: char.name, depthPrompt: substitute(char.data?.extensions?.depth_prompt?.prompt ?? '') } : null,
+    card: char ? { name: char.name, depthPrompt: substitute(char.data?.extensions?.depth_prompt?.prompt ?? ''),
+      fields: { charDescription: substitute(char.description ?? ''), charPersonality: substitute(withFormat(oai?.personality_format, 'personality', char.personality ?? '')), scenario: substitute(withFormat(oai?.scenario_format, 'scenario', c.chatMetadata?.scenario || char.scenario || '')) } } : null,
     persona: substitute(c.powerUserSettings?.persona_description ?? ''),
   });
 
@@ -367,6 +375,8 @@ function buildCapture(id: number, chatOut: Any[], structured: StructuredMessage[
     targetFloor,
     presetName: presetName(),
     cardName: char?.name ?? (c.groupId ? t('群聊') : ''),
+    cardAvatar: char?.avatar,
+    personaId: currentPersona(),
     result,
     wi,
     rawChat: chatOut.map((m: Any) => ({ role: String(m.role), content: contentToText(m.content) })),
@@ -429,6 +439,8 @@ export function installFlowCapture(): void {
     const at = chatId();
     const budget = readBudget();
     const custom = !root || !fromChat.has(root);
+    // 酒馆只在真的发送时合并系统消息，预览不合并
+    const squashed = own && !dry && !!ctx().chatCompletionSettings?.squash_system_messages;
     if (budget) budget.custom = custom;
     const history = root ? logs.get(root) : undefined;
     // 酒馆刚用模型的分词器把这一轮算过一遍（在发这个事件之前），总数以它为准
@@ -446,7 +458,7 @@ export function installFlowCapture(): void {
       if (chatId() !== at) return;
       const t0 = performance.now();
       try {
-        const cap = buildCapture(id, chatOut, structured, wiRaw, type, chatLen, custom);
+        const cap = buildCapture(id, chatOut, structured, wiRaw, type, chatLen, custom, squashed);
         cap.result = scaleTokens(cap.result, stTokens);
         if (budget && history) {
           const slots = cap.result.messages.filter((m) => m.kind === 'chat' && m.chatIndex !== undefined).map((m) => historySlot(m.identifier)).filter((n) => n !== null);

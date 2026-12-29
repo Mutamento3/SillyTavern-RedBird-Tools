@@ -71,6 +71,14 @@ export function openDrawer(key: DrawerKey): void {
 let presetFieldOpener: (field: 'context' | 'reply') => boolean = () => false;
 export function setPresetFieldOpener(fn: typeof presetFieldOpener): void { presetFieldOpener = fn; }
 
+/** 红鸟版预设面板用：直接展开某一条提示词。原版界面没有这个，只打开面板 */
+let presetPromptOpener: (id: string) => void = () => {};
+export function setPresetPromptOpener(fn: typeof presetPromptOpener): void { presetPromptOpener = fn; }
+export function openPresetPrompt(id: string): void {
+  openDrawer('preset');
+  presetPromptOpener(id);
+}
+
 /**
  * 打开「预设」面板，并滚到某一栏让它亮一下（上下文长度 / 最大回复长度）。这两栏在面板中间，
  * 只打开面板的话，手机上要往下翻好一段才找得到。Chat Completion 和 Text Completion 用的是不同的两组输入框。
@@ -243,7 +251,7 @@ function syncCharacterTokens(): void {
   if (!editing || !total) return;
   const tok = document.createElement('span');
   tok.className = 'rbt-char-tokens';
-  tok.textContent = perm ? t('{total} tokens · 常驻 {perm}', { total, perm }) : `${total} tokens`;
+  tok.textContent = perm ? t('{total} tk · 常驻 {perm}', { total, perm }) : `${total} tk`;
   tok.title = perm
     ? t('这张卡一共约 {total} tokens，其中 {perm} 每次都会发给 AI（描述、性格、场景等）；开场白和对话示例不是每次都发。只是估算。', { total, perm })
     : t('这张卡一共约 {total} tokens。只是估算。', { total });
