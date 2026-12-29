@@ -32,7 +32,7 @@ function metaText(block: Element): string {
   const date = block.querySelector('.chat_messages_date')?.textContent?.trim() ?? '';
   const size = (block.querySelector('.chat_file_size')?.textContent ?? '').replace(/[(),\s]/g, '').replace(/([\d.]+)\s*([KMG]?B)/i, '$1 $2');
   const num = (block.querySelector('.chat_messages_num')?.textContent ?? '').replace(/[^\d]/g, '');
-  return [date && shortDate(date), size, num && t('{n} 条消息', { n: num })].filter(Boolean).join(' · ');
+  return [Number(num) > 0 && t('{n} 楼', { n: num }), date && shortDate(date), size].filter(Boolean).join(' · ');
 }
 
 function press(el: Element | null): void {
@@ -68,10 +68,19 @@ function enhance(block: Element): void {
   more.innerHTML = '<i class="fa-solid fa-ellipsis"></i>';
   // 点「⋯」不要顺带打开这个存档（整条点一下是打开）
   more.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); openMenu(block, more); });
+  // 酒馆的键盘操作会把回车当成点外面那一整条：在「⋯」上按回车只开菜单
+  more.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.stopPropagation(); });
   const meta = document.createElement('div');
   meta.className = 'rbt-chat-meta';
   meta.textContent = metaText(block);
   block.append(more, meta);
+  // 酒馆在正在聊的这个存档上写 highlight
+  if (block.hasAttribute('highlight')) {
+    const now = document.createElement('span');
+    now.className = 'rbt-tag tone-now';
+    now.textContent = t('当前');
+    block.append(now);
+  }
 }
 
 let installed = false;

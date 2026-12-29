@@ -489,6 +489,12 @@ function syncChatsHead(): void {
   const text = chatsTitle();
   const span = head.querySelector<HTMLElement>('.rbt-titlebar-text')!;
   if (span.textContent !== text) span.textContent = text;
+  const find = pop.querySelector<HTMLInputElement>('#select_chat_search');
+  if (find) {
+    // 切回原版界面时还给酒馆原来的提示字
+    find.dataset.rbtPh ??= find.placeholder;
+    find.placeholder = document.body.classList.contains('rbt-shell') ? t('搜索存档') : find.dataset.rbtPh;
+  }
 }
 
 let installed = false;
