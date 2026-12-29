@@ -10,9 +10,10 @@
  * 插件（酒馆不能在运行中开关）提示一键启用并刷新。
  */
 import { t } from '../../i18n/i18n';
+import { cancelQueued, opensBusy, queueOpen, type Turn } from '../../core/openQueue';
 import { signal } from '@preact/signals';
 import { presetScriptLine } from '../scripts/notice';
-import { ctx, currentCharacter, loaded, settings, toast, type Any } from '../../st/st';
+import { canSwitchChat, ctx, currentCharacter, loaded, settings, toast, type Any } from '../../st/st';
 import { cardInfo, currentPresetName, findChar, extStatus, importCardWorld, installedExtensions, presetApi, presetNames, requiredExtensions } from '../cards/cards';
 import { refreshEnv } from './env';
 import { activeConnection, apiConnected, currentModel, modelLabel, modelsApply, sameModel, type ModelChoice } from '../model';
@@ -227,15 +228,33 @@ let waitSeq = 0;
 /** 等浏览器把刚改的界面画出来（页面在后台时不出帧，最多等 150 毫秒）。 */
 const afterPaint = () => new Promise<void>((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 150); });
 
+type Target = { name: string; char?: Any; group?: string; chat?: string };
+const waitFor = (id: number, who: Target): Waiting => ({ id, name: who.name, avatar: who.char?.avatar, group: who.group, chat: who.chat, loaded: false });
+
+/** 玩家回首页、点了已经开着的卡：还在排队的不开，「正在打开」也收掉。loading = 点的可能就是正在开的这张，还没读完时提示要留着 */
+export function cancelOpening(loading = false): void {
+  cancelQueued();
+  if (waiting.value && !(loading && arrived(waiting.value))) waiting.value = null;
+}
+
+/** 同一张卡里换存档很快，不显示「正在打开」。前面还有一个没开完时要等，就照常显示 */
+export function openQuietly(who: Target, job: (turn: Turn) => Promise<unknown>): Promise<boolean> {
+  if (opensBusy()) return opening(who, job);
+  const w = waitFor(0, who);
+  return queueOpen(() => arrived(w), job);
+}
+
 /**
  * 打开一张卡或一个群聊（job）。点了以后酒馆要忙几秒、页面不动，所以先把「正在打开谁」画出来，再让酒馆开始。
- * 画在哪见 Shell.tsx 的 OpeningWho。
+ * 画在哪见 Shell.tsx 的 OpeningWho。返回 false = 等的时候玩家又点了别的，没有开。
  */
-export async function opening<T>(who: { name: string; char?: Any; group?: string; chat?: string }, job: () => Promise<T>): Promise<T> {
+export async function opening(who: Target, job: (turn: Turn) => Promise<unknown>): Promise<boolean> {
   const id = ++waitSeq;
-  waiting.value = { id, name: who.name, avatar: who.char?.avatar, group: who.group, chat: who.chat, loaded: false };
-  await afterPaint();
-  try { return await job(); } finally { if (waiting.value?.id === id) waiting.value = null; }
+  const w = waitFor(id, who);
+  waiting.value = w;
+  try {
+    return await queueOpen(() => arrived(w), async (turn) => { await afterPaint(); if (turn.latest()) await job(turn); });
+  } finally { if (waiting.value?.id === id) waiting.value = null; }
 }
 
 /**
@@ -245,18 +264,32 @@ export async function opening<T>(who: { name: string; char?: Any; group?: string
 export async function openCard(avatar: string, name?: string): Promise<boolean> {
   const char = findChar(avatar)?.char;
   if (!char) return false;
-  return opening({ name: name ?? String(char.name), char }, async () => {
+  await opening({ name: name ?? String(char.name), char }, async (turn) => {
     const at = findChar(avatar);
-    if (at) await ctx().selectCharacterById(at.chid);
-    return !!at;
+    // 排队的时候可能开始生成了：再问一次，不然酒馆什么也不做，玩家不知道为什么
+    if (!at || !canSwitchChat()) return;
+    await ctx().selectCharacterById(at.chid);
+    // 读到一半列表刷新、卡的位置变了：酒馆丢掉了读到的内容，聊天是空的。重新读一次
+    const c = ctx();
+    const here = currentCharacter();
+    if (turn.shown() || here?.avatar !== avatar || c.chat?.length) return;
+    turn.hold();
+    await c.openCharacterChat(String(here.chat));
   });
+  return !!findChar(avatar);
+}
+
+/** 换到这张卡时会自动导入它自带的世界书（要写卡） */
+export function willImportBook(char: Any): boolean {
+  const w = cardInfo(char).world;
+  return !!settings().autoImportWorld && !!w.embedded && (w.state === 'missing' || w.state === 'unbound');
 }
 
 async function applyForCard(char: Any, openStatus: () => void): Promise<void> {
   // The card's own lorebook first (same rule as 角色档案: only creates, never overwrites).
   const imported: string[] = [];
   const w = cardInfo(char).world;
-  if (settings().autoImportWorld && w.embedded && (w.state === 'missing' || w.state === 'unbound')) {
+  if (willImportBook(char)) {
     chatLoaded();
     mark('换配套：导入卡里的世界书');
     if ((await importCardWorld(char.avatar, { quiet: true })) === 'imported') imported.push(t('从卡里导入并绑定了世界书「{name}」', { name: w.importName }));

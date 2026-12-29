@@ -17,7 +17,7 @@ import { panelOpen } from '../ui/Panel';
 import { openGlobal, sheetOpen, shellActive } from '../ui/views';
 import { DRAWERS, drawerButtonHandlers, extButtonHandlers, extDrawers, openDrawers, openExt, type DrawerKey, type ExtDrawer } from './drawers';
 import { ToolboxButton } from './EnvStatus';
-import { applyingCard, applyingPreset, arrived, waiting, type Waiting } from '../tools/env/autoapply';
+import { cancelOpening, applyingCard, applyingPreset, arrived, waiting, type Waiting } from '../tools/env/autoapply';
 import { lookApplying } from '../look/cardLook';
 import { openPersonaPicker, personaStatus, StatusBar, worldStatus } from './StatusBar';
 import { personaThumb } from '../st/personas';
@@ -157,6 +157,7 @@ function inChat(): boolean {
 }
 
 function goHome(): void {
+  cancelOpening();
   if (inChat()) trigger('#option_close_chat');
 }
 
@@ -259,9 +260,9 @@ function recentMenu(r: RecentChat, anchor: HTMLElement): void {
     { label: t('重命名存档'), icon: 'fa-pen', run: () => renameRecentChat(r) },
     { label: r.group ? t('本群组所有存档') : t('本角色所有存档'), icon: 'fa-clock-rotate-left', run: async () => {
       await openRecentChat(r);
-      // 等真的换到这个聊天再打开存档页（大聊天载入慢，不等的话会列出上一张卡的存档）
-      for (let i = 0; i < 50 && String(ctx().getCurrentChatId?.() ?? '') !== r.chatId; i++) await new Promise((ok) => setTimeout(ok, 100));
       await new Promise((ok) => setTimeout(ok, 300));
+      // 没换到这个聊天（没开成，或玩家又点了别的）：不打开存档页，不然列的是别的卡的存档
+      if (!isCurrentChat(r)) return;
       trigger('#option_select_chat');
     } },
     { label: t('删除存档'), icon: 'fa-trash-can', danger: true, run: () => deleteRecentChat(r) },

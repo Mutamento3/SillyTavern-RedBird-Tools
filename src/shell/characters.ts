@@ -10,7 +10,7 @@ import { signal } from '@preact/signals';
 import { cleanPreview } from './recent';
 import { canSwitchChat, charaFileName, ctx, escHtml, listThumb, loaded, openGroup, stModule, toast, type Any } from '../st/st';
 import { openDrawer } from './drawers';
-import { openCard, opening } from '../tools/env/autoapply';
+import { cancelOpening, openCard, opening } from '../tools/env/autoapply';
 import { cardFacts, cardInfo, extStatus, installedExtensions, requiredExtensions, worldNames } from '../tools/cards/cards';
 import { trash } from '../tools/trash';
 import { isFolderTag, type FolderType, type RawTag } from '../core/tagFolders';
@@ -184,9 +184,9 @@ export function isCurrent(it: Pick<CharItem, 'kind' | 'ref'>): boolean {
 export async function openCharacter(it: Pick<CharItem, 'kind' | 'ref' | 'name'>): Promise<void> {
   const c = ctx();
   try {
-    if (isCurrent(it)) return;
+    if (isCurrent(it)) { cancelOpening(true); return; }
     if (it.kind === 'group') {
-      await opening({ name: it.name, group: it.ref }, () => openGroup(it.ref));
+      await opening({ name: it.name, group: it.ref }, (turn) => openGroup(it.ref, undefined, turn.shown));
     } else if (canSwitchChat()) {
       await openCard(it.ref, it.name);
     }
@@ -201,6 +201,8 @@ export async function openSaves(it: CharItem): Promise<void> {
   await openCharacter(it);
   // 换卡时会关掉开着的面板，等它关完再打开存档页
   await new Promise((r) => setTimeout(r, 400));
+  // 没换到这张卡（没开成，或玩家又点了别的）：不打开，不然看的是别的卡
+  if (!isCurrent(it)) return;
   const $ = window.jQuery;
   if ($) $('#option_select_chat').first().trigger('click');
   else document.getElementById('option_select_chat')?.click();
@@ -209,6 +211,7 @@ export async function openSaves(it: CharItem): Promise<void> {
 /** Edit = select it, then show ST's character editor as an overlay. */
 export async function editCharacter(it: CharItem): Promise<void> {
   await openCharacter(it);
+  if (!isCurrent(it)) return;
   openDrawer('characters');
 }
 
