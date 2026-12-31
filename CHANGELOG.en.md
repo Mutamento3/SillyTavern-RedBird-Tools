@@ -2,6 +2,29 @@
 
 What's new, changed and fixed in each version, newest first. English entries start at 0.7.36. For earlier versions, see the [Chinese changelog](CHANGELOG.md). For the main features, see [README.en.md](README.en.md).
 
+## 0.7.38 — 2026-12-31
+
+**Menus**
+
+- Fixed: With the dark RedBird theme, pointing at a menu item barely changed its background, or made it darker, so you couldn't tell which item you were on. The item now gets lighter.
+
+**Extensions and Regex panels**
+
+- Changed: Each row in the extension list now has its own background, like the regex list, so rows are easier to tell apart.
+- Changed: In the extension and regex lists, the row you have open now stands out much more.
+
+**Lorebook panel**
+
+- Changed: When no lorebook is open, the page shows the red bird instead of the old icon, has less explanatory text, and its buttons match the other panels.
+
+**Global Toolbox**
+
+- Fixed: When Tavern Helper isn't installed, the link to it on the Scripts page used the orange dialogue colour. It now matches other links.
+
+**All panels**
+
+- Changed: Heading sizes, small text sizes, corners and backgrounds now follow one set of values. They used to differ slightly between panels.
+
 ## 0.7.37 — 2026-12-31
 
 **Home**
