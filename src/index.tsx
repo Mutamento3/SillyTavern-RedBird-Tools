@@ -142,20 +142,24 @@ function addSettingsDrawer(): void {
         <div class="rbt-set-group">
           <div class="rbt-set-item rbt-set-go" id="rbt_open_chat" role="button" tabindex="0">
             <span class="rbt-set-ico"><i class="fa-solid fa-toolbox"></i></span>
-            <span class="rbt-set-text"><span>${t('聊天工具箱')}</span><small>${t('当前这张卡')}</small></span>
+            <span class="rbt-set-text"><span>${t('聊天工具箱')}</span><small>${t('管理当前聊天和角色卡的设置，查看花费明细')}</small></span>
             <i class="fa-solid fa-chevron-right rbt-set-chev"></i>
           </div>
           <div class="rbt-set-item rbt-set-go" id="rbt_open_global" role="button" tabindex="0">
             <span class="rbt-set-ico"><i class="fa-solid fa-globe"></i></span>
-            <span class="rbt-set-text"><span>${t('全局工具箱')}</span><small>${t('所有卡共用的预设、世界书、正则等')}</small></span>
+            <span class="rbt-set-text"><span>${t('全局工具箱')}</span><small>${t('管理所有角色卡共用的预设、世界书、正则等')}</small></span>
             <i class="fa-solid fa-chevron-right rbt-set-chev"></i>
           </div>
         </div>
         <div class="rbt-set-title">${t('常用')}</div>
         <div class="rbt-set-group">
-          ${row('rbt_shell_switch', t('三栏界面'), t('左边导航，中间聊天，右边工具箱'))}
+          ${row('rbt_shell_switch', t('三栏界面'), t('导航、聊天和工具箱并排显示'))}
           ${row('rbt_look_switch', LOOK_COPY.lookLabel, LOOK_COPY.lookDesc)}
-          ${row('rbt_tap_twice', t('防止误触发送和停止'), t('输入框空着时点发送、生成时点停止，都要点两次'))}
+        </div>
+        <div class="rbt-set-title">${t('防误触')}</div>
+        <div class="rbt-set-group">
+          ${row('rbt_tap_twice', t('防止误触发送和停止'), t('输入框为空时发送、AI 回复时停止，都需点两次'))}
+          ${row('rbt_no_swipe', `${t('关闭滑动切换回复')} <span class="rbt-tag"><span>${t('手机')}</span></span>`, `${t('左右滑动不再切换回复或重roll，仍可点箭头')}<br>${t('会同步关闭酒馆的「手势」')}`)}
         </div>
         <!-- 不常改的都收在这里。以后加设置，先放进这一组 -->
         <div class="rbt-set-group rbt-set-more">
@@ -240,6 +244,7 @@ function addSettingsDrawer(): void {
   langSel.addEventListener('change', () => { setLangChoice(langSel.value as LangChoice); location.reload(); });
   bind('rbt_auto_world', () => settings().autoImportWorld, (v) => { settings().autoImportWorld = v; saveSettings(); });
   bind('rbt_tap_twice', () => !!settings().tapTwice, (v) => { settings().tapTwice = v; saveSettings(); });
+  bindNoSwipe(wrap, bind);
   bindThinkFold(wrap, bind);
   const ver = wrap.querySelector<HTMLElement>('#rbt_version');
   if (ver) ver.textContent = installedVersion() || '?';
@@ -251,6 +256,18 @@ function addSettingsDrawer(): void {
     if (title && v) title.textContent = t('有新版本 {v}', { v: v.version });
     wrap.querySelector<HTMLElement>('#rbt_update_row')?.toggleAttribute('hidden', !v);
   });
+}
+
+/** 「关闭滑动切换回复」就是酒馆的「手势」反过来：直接读写酒馆那一项，自己不存。酒馆里改了，这里跟着变。 */
+function bindNoSwipe(wrap: HTMLElement, bind: (id: string, get: () => boolean, set: (v: boolean) => void) => HTMLInputElement): void {
+  const native = document.querySelector<HTMLInputElement>('#gestures-checkbox');
+  if (!native) { wrap.querySelector('#rbt_no_swipe')!.closest('label')!.hidden = true; return; }
+  const cb = bind('rbt_no_swipe', () => !native.checked, (v) => {
+    native.checked = !v;
+    native.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  // 用 jQuery 听：别的扩展或酒馆自己用 jQuery 触发的 change，addEventListener 收不到
+  window.jQuery?.(native).on('change', () => { cb.checked = !native.checked; });
 }
 
 /** 设置里：收起思考过程的开关，和当作思考的标签名单（看得见、改得了、能恢复默认）。 */
