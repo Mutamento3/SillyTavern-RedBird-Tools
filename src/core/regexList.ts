@@ -43,23 +43,36 @@ export function putBack<T extends RegexLike>(list: T[], gone: { s: T; index: num
 
 const escaped = (s: string): string => s.replace(/[\n\r\t\v\f\0.^$*+?{}[\]\\/|()]/g, (c) => ({ '\n': '\\n', '\r': '\\r', '\t': '\\t', '\v': '\\v', '\f': '\\f', '\0': '\\0' })[c] ?? `\\${c}`);
 
+export interface RegexHit { /** 在原文里的位置 */ at: number; from: string; to: string }
+
+/** author：这条消息是谁发的。酒馆显示消息时，「去掉的文字」里的 {{char}} 按它换 */
+export interface RegexNames { user: string; char: string; author?: string }
+const fillNames = (s: string, names: RegexNames, f: (v: string) => string = (v) => v): string => s.replace(/{{(user|char)}}/gi, (_, k: string) => f(k.toLowerCase() === 'user' ? names.user : names.char));
+/** 真正拿去查找的写法：先换名字再编译，和酒馆一样。写法对不对也要按换好以后的看 */
+export function findSource(script: RegexLike, names: RegexNames): string {
+  const src = String(script.findRegex ?? '');
+  const mode = Number(script.substituteRegex ?? 0);
+  return mode === 1 ? fillNames(src, names) : mode === 2 ? fillNames(src, names, escaped) : src;
+}
+
 /**
  * 试一试：和酒馆 runRegexScript 一样地替换，但宏只换 {{user}} 和 {{char}}，别的原样留着。
  * 酒馆的宏里有会改聊天变量的（{{setvar}}），不能为了看一眼结果就真的运行。
  */
-export function previewRegex(script: RegexLike, text: string, names: { user: string; char: string }): string {
-  const fill = (s: string, f: (v: string) => string = (v) => v): string => s.replace(/{{(user|char)}}/gi, (_, k: string) => f(k.toLowerCase() === 'user' ? names.user : names.char));
-  const src = String(script.findRegex ?? '');
-  const mode = Number(script.substituteRegex ?? 0);
-  const re = parseRegex(mode === 1 ? fill(src) : mode === 2 ? fill(src, escaped) : src);
+export function previewRegex(script: RegexLike, text: string, names: RegexNames, hits?: RegexHit[]): string {
+  const fill = (s: string): string => fillNames(s, names);
+  const re = parseRegex(findSource(script, names));
   if (!re || !text) return text;
-  const trims = (Array.isArray(script.trimStrings) ? script.trimStrings : []).map((x) => fill(String(x))).filter(Boolean);
+  const trims = (Array.isArray(script.trimStrings) ? script.trimStrings : []).map((x) => fillNames(String(x), { ...names, char: names.author ?? names.char })).filter(Boolean);
   return text.replace(re, (...args: unknown[]) => {
     const groups = args[args.length - 1];
     const out = String(script.replaceString ?? '').replace(/{{match}}/gi, '$0').replace(/\$(\d+)|\$<([^>]+)>/g, (_, num?: string, name?: string) => {
       const hit = num ? args[Number(num)] : groups && typeof groups === 'object' ? (groups as Record<string, unknown>)[name ?? ''] : '';
       return typeof hit === 'string' ? trims.reduce((s, x) => s.replaceAll(x, ''), hit) : '';
     });
-    return fill(out);
+    const to = fill(out);
+    // 参数是：整段、各个括号、位置、原文，有名字的括号时最后再多一个对象
+    hits?.push({ at: Number(args[args.length - (typeof groups === 'object' ? 3 : 2)]), from: String(args[0]), to });
+    return to;
   });
 }
