@@ -89,10 +89,10 @@ export function connectingApi(): string | null {
 }
 
 /** ST's temporary assistant chat has no character and fires no CHAT_CHANGED; we know it only because we opened it. */
-let inTempChat = false;
+const inTempChat = signal(false);
 /** 正在临时聊天：没有角色卡和存档，但不是首页 */
 export const isTempChat = (): boolean => {
-  if (inTempChat) return true;
+  if (inTempChat.value) return true;
   // 从酒馆欢迎页开的：按酒馆自己的办法认（没有卡、没有群，对方叫 Assistant）
   const c = ctx();
   return (c.characterId ?? null) === null && !c.groupId && c.name2 === 'Assistant' && (c.chat?.length ?? 0) > 0;
@@ -110,7 +110,7 @@ function applyBodyClasses(): void {
   b.toggle('rbt-nav-open', navOpen.value);
   b.toggle('rbt-shell-lcollapsed', leftCollapsed.value && !compact.value);
   const c = ctx();
-  const home = (c.characterId === undefined || c.characterId === null) && !c.groupId && !inTempChat;
+  const home = (c.characterId === undefined || c.characterId === null) && !c.groupId && !inTempChat.value;
   b.toggle('rbt-home', home);
   homeActive.value = home;
   shellActive.value = shellOn.value;
@@ -156,7 +156,7 @@ function inSavedChat(): boolean {
 }
 
 function inChat(): boolean {
-  return inSavedChat() || inTempChat;
+  return inSavedChat() || inTempChat.value;
 }
 
 function goHome(): void {
@@ -418,7 +418,7 @@ function CharList({ q, by }: { q: string; by: 'chars' | 'added' }) {
 function openTemporaryChat(): void {
   const click = () => {
     trigger('.openTemporaryChat');
-    inTempChat = true;
+    inTempChat.value = true;
     applyBodyClasses();
   };
   if (!inChat()) { click(); return; }
@@ -637,7 +637,7 @@ function NavBar() {
         </button>
         <div class="rbt-nav-title">
           {open ? <OpeningWho w={open} /> : home ? (
-            <span class="rbt-nav-name">{inTempChat ? t('临时聊天') : t('首页')}</span>
+            <span class="rbt-nav-name">{inTempChat.value ? t('临时聊天') : t('首页')}</span>
           ) : (
             /* 点头像和名字：和多数聊天软件一样，打开这个角色（编辑角色）。名字下面一行灰字是现在的存档 */
             <button type="button" class="rbt-nav-who" title={t('编辑角色「{name}」', { name })} {...drawerButtonHandlers('characters')}>
@@ -675,7 +675,7 @@ function NavBar() {
       )}
       <div class="rbt-nav-title">
         {open ? <OpeningWho w={open} /> : home ? (
-          <span class="rbt-nav-name">{inTempChat ? t('临时聊天') : t('首页')}</span>
+          <span class="rbt-nav-name">{inTempChat.value ? t('临时聊天') : t('首页')}</span>
         ) : (
           <>
             {/* 点头像和名字：打开编辑角色（和手机一样） */}
@@ -785,7 +785,7 @@ export function initShellState(): void {
   setTimeout(() => document.body.classList.add('rbt-shell-ready'), 800);
   const c = ctx();
   const bump = () => {
-    inTempChat = false;
+    inTempChat.value = false;
     chatTick.value++;
     applyBodyClasses();
     if (shellActive.value && document.body.classList.contains('rbt-home')) panelOpen.value = false;

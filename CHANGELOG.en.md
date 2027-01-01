@@ -2,6 +2,40 @@
 
 What's new, changed and fixed in each version, newest first. English entries start at 0.7.36. For earlier versions, see the [Chinese changelog](CHANGELOG.md). For the main features, see [README.en.md](README.en.md).
 
+## 0.7.39 — 2027-01-01
+
+**Message menu › View regex changes**
+
+- You can now open and edit every regex listed under “Regexes that changed nothing here”. Before, you could see that a regex was off but couldn't open it, and “Open the Regex panel” showed only the enabled ones first, so it was missing there too.
+- The note “Same as “…” above, and changed the text again” is now grey instead of orange. It tells you what happened; it doesn't mean something is wrong.
+
+**Global Toolbox › Characters**
+
+- Fixed: the line under the Model column now shows the model that characters without their own settings really use. When the global preset has its own model, it says “Global preset: X”. Before, it always showed the global model, even when the preset's model was the one in use.
+
+**Chat Toolbox › Character profile (changing presets)**
+
+- Fixed: when you give the character you're chatting with a preset that has no linked model, the global model comes back. Before, the previous preset's model stayed in use.
+- Fixed: when a character's linked preset has been deleted, the model shown here is the one the chat will really use.
+
+**Preset › Prompts**
+
+- A group that is turned off now shows “0/26” and “Restores 2”, so the groups add up to the “On” count at the top. Before, it still said “2/26”, as if it hadn't been turned off.
+- When you edit a preset with no chat open, the bar at the bottom says “Applies when you chat”. Before, it said “Active in chat” there too.
+
+**Extensions · Regex**
+
+- For regexes with an empty replacement, the list now says what happens: “Hidden” or “Not sent to the AI”. Only the ones that change the saved text say “Delete”. Before, all of them said “Delete”, as if the original text was gone.
+
+**Global Toolbox on phones**
+
+- When the selected tab is at the edge of the row, part of the next tab stays visible, so you can see there are more.
+
+**Chat Toolbox › Profile**
+
+- Next to “Global” in Lorebooks and Regexes, “Shared by all characters” is now “Switches affect this character only”. Before, it looked as if turning one off would turn it off for every character.
+- Next to “Global” in Scripts, it now says “Switches affect all characters”, because turning off a global script turns it off for everyone.
+
 ## 0.7.38 — 2026-12-31
 
 **Menus**

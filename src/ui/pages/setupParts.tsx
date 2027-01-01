@@ -381,7 +381,8 @@ export function PresetModelSection({ info }: { info: CardInfo }) {
   const pickModel = (m: ModelChoice) => run({ k: 'model', value: m.model, sub: SOURCE_LABEL[m.source] ?? m.source }, () => setCardItem(info.avatar, info.name, 'model', m));
 
   // 模型：本卡专用 > 预设专用模型 > 全局
-  const fromPreset = presetModel(preset) ?? undefined;
+  // 本卡预设已经删掉的，进卡时用的是全局预设（和 planFor、角色列表一致）
+  const fromPreset = presetModel(names.includes(preset) ? preset : globalPreset) ?? undefined;
   const model: ModelChoice | null = live ? currentModel() : p?.model ?? fromPreset ?? (globalValue('model') as ModelChoice | null);
   const modelKind: PillKind = p?.model ? 'card' : fromPreset && sameModel(fromPreset, model) ? 'preset' : 'global';
   const globalModel = globalValue('model') as ModelChoice | null;
@@ -614,7 +615,7 @@ export function WorldSetupSection({ info, openWorld, cardBook }: { info: CardInf
         {attached.map((w) => <UseRow key={`x${w}`} name={w} on={exists(w)} sub={exists(w) ? entriesText(w) : t('这本已经不在了')} action={{ label: t('移除'), onClick: () => detach(w) }} onEdit={exists(w) ? () => openWorld(w) : undefined} />)}
       </div>}
       {globals.length > 0 && <div class="rbt-use-group">
-        <GroupHead title={t('全局')} count={t('{n} 本', { n: globals.length })} note={t('所有卡共用')} />
+        <GroupHead title={t('全局')} count={t('{n} 本', { n: globals.length })} note={t('开关只影响这张卡')} />
         {globals.map((w) => {
           const key = `w:${w}`;
           const on = !!cardUses(avatar, key);
@@ -738,7 +739,7 @@ export function RegexSetupSection({ info, openScoped }: { info: CardInfo; openSc
           )} />
         </div>}
         {globRows.length > 0 && <div class="rbt-use-group">
-          <GroupHead title={t('全局')} count={t('{n} 条@@正则', { n: globRows.length })} note={t('所有卡共用')} />
+          <GroupHead title={t('全局')} count={t('{n} 条@@正则', { n: globRows.length })} note={t('开关只影响这张卡')} />
           <RxRows at={{ kind: 'global' }} rows={globRows} q={q} onGroup={(g, v) => setCardGroup(avatar, info.name, g, globRows.filter((r) => g.items.includes(r.key)).map((r) => r.key), v)} row={(r, nested) => (
             <UseRow key={`g${r.key}`} nested={nested} lead={<OwnerIcon kind="global" />} name={r.name} on={r.on} sub={r.sub} onEdit={() => editRegex('global', r.key)}
               onToggle={(v) => { void setCardUse(avatar, info.name, `r:${r.key}`, v); }} />
